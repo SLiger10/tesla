@@ -833,6 +833,66 @@ for _k, _t in JX2_LANES_TXT.items():
     JX2['jx2_%s_day' % _k] = (('ref/jx2_%s.png' % _k,), _e % _t, JX_DAY)
     JX2['jx2_%s_night' % _k] = (('ref/jx2_%s.png' % _k,), _e % _t, JX_NIGHT)
 
+# v298 곳마다 그림 (부모 세션 '곳마다 그림 만들어' — keys 네이버 330m 낮 2026-11-29, 밑그림 tools/jx_scene2.py SPOTS · 부모 세션 승인 review2_spots5):
+#   그 분기점에서만 쓰는 그림 jxs_<junc_dest id>. 차로 수 · 고어 자리 · 휘는 모양 · 화살표 · 표지판 수를 곳마다 글로도 못박는다
+_GEO_HEAD = 'GEOMETRY IS CRITICAL (like the junction view of a navigation app about 300 m before this junction, matching the sketch exactly): '
+_BOARD1 = ('Sign board: ONLY ONE plain dark-green Korean expressway direction board (#0B7A43) with a thin white inner border, hanging from the '
+           'gantry exactly where the sketch has it, with no other board anywhere on the gantry, completely BLANK')
+_BOARDS_R = ('Sign boards: two plain dark-green Korean expressway direction boards (#0B7A43) with a thin white inner border, hanging side by side '
+             'from the RIGHT half of the gantry exactly where the sketch has them (nothing hangs over the left lanes), completely BLANK')
+JXS_SPOT = {
+    # 1060 신갈JC 북행 '인천 인천 원주'
+    '1060': ('the road has exactly 7 lanes in the foreground: 4 grey lanes go straight on the left and 3 green lanes (the exit, side by side, '
+             'separated by dashed white lines) on their right; the outermost lanes may be cut by the image edge.',
+             _GEO_HEAD + 'in the foreground all lanes run straight and parallel; the three green exit lanes are separated from the four grey through '
+             'lanes by a SOLID white line from the very bottom of the image. The road splits close ahead, in the middle of the picture, exactly '
+             'where the sketch has it, with white chevron hatching in the gore. After the gore the three green exit lanes bend to the right '
+             'together; the left two of them then straighten and run on toward the horizon on the right side of the picture, while the rightmost '
+             'green lane splits off at a second white chevron-hatched gore and curves away sharply to the right edge. The grey through lanes '
+             'continue straight to the horizon. The through lanes and the left two exit lanes have straight-ahead arrows; the rightmost exit lane '
+             'has one white arrow that goes up and then bends to the right, exactly as in the sketch. ', 2),
+    # 1020 판교JC 서울TG 쪽 '일산·안양 | 구리·성남 ×2' (1020k 는 같은 그림, 경로 = 본선)
+    '1020': ('the road has exactly 7 lanes in the foreground: 4 grey lanes go straight on the left and 3 green lanes (the route, side by side, '
+             'separated by dashed white lines) exit on their right; the outermost lanes may be cut by the image edge.', None, 1),
+    '1020k': ('the road has exactly 7 lanes in the foreground: 4 green lanes (the route) go straight on the left and 3 grey lanes (side by '
+              'side, separated by dashed white lines) exit on their right; the outermost lanes may be cut by the image edge.', None, 1),
+    # 303 수원신갈IC 남행 '수원 신갈 ×2'
+    '303': ('the road has exactly 6 lanes in the foreground: 4 grey lanes go straight on the left and 2 green lanes (the route, separated by '
+            'a dashed white line) exit on their right; the outermost lanes may be cut by the image edge.',
+            _GEO_HEAD + 'in the whole foreground and middle of the image every lane runs straight ahead and parallel toward the same vanishing '
+            'point; the two green exit lanes run straight beside the four grey through lanes, separated from them by a SOLID white line from '
+            'the very bottom of the image. The road splits only far ahead, close to the horizon, exactly where the sketch has it, and the exit '
+            'lanes bend gently to the right only there. A tall transparent sound wall (glass panels between steel posts) runs along the right '
+            'edge of the exit lanes, exactly as in the sketch. The through lanes have straight-ahead arrows; each of the two green exit lanes '
+            'has one white arrow that goes up and then bends to the right, exactly as in the sketch. ', 1),
+    # 839 서하남IC 북동행 '강동 서하남 ×2'
+    '839': ('the road has exactly 6 lanes in the foreground: 4 grey lanes go straight on the left and 2 green lanes (the route, separated by '
+            'a dashed white line) exit on their right; the outermost lanes may be cut by the image edge.',
+            _GEO_HEAD + 'in the foreground all lanes run straight and parallel; the two green exit lanes are the rightmost lanes, separated from '
+            'the four grey through lanes by a dashed white line. The road splits close ahead, a little below the middle of the picture, exactly '
+            'where the sketch has it, at a gore with white chevron hatching; after the gore the two green exit lanes bend strongly to the right '
+            'and leave the picture at the right edge, while the grey through lanes bend slightly to the LEFT in the distance on their way to the '
+            'horizon. Every lane, including the two exit lanes, has a straight-ahead arrow. ', 'r'),
+}
+_GEO_1020 = (_GEO_HEAD + 'in the foreground all lanes run straight and parallel; the three exit lanes are separated from the four through lanes by '
+             'a SOLID white line from the very bottom of the image. The road splits close ahead, a little below the middle of the picture, '
+             'exactly where the sketch has it, at a gore with white chevron hatching; right after the gore the three exit lanes bend strongly to '
+             'the right together in one wide curve and leave the picture at the right edge, while the through lanes continue straight to the '
+             'horizon. The through lanes and the left exit lane have straight-ahead arrows; the two right exit lanes each have one white arrow '
+             'that goes up and then bends to the right, exactly as in the sketch. ')
+_BOARDS2 = ('Sign boards: two plain dark-green Korean expressway direction boards (#0B7A43) with a thin white inner border, hanging from the '
+            'gantry exactly where the sketch has them, completely BLANK')
+assert JX2_EDIT.count(_BOARDS2) == 1
+JXS = {}
+for _id, (_t, _g, _b) in JXS_SPOT.items():
+    _e = JX2_EDIT.replace(JX2_GEO_OLD, _g or _GEO_1020)
+    if _b == 1:
+        _e = _e.replace(_BOARDS2, _BOARD1).replace('the exact position and size of the two sign boards', 'the exact position and size of the one sign board')
+    elif _b == 'r':
+        _e = _e.replace(_BOARDS2, _BOARDS_R)
+    JXS['jxs_%s_day' % _id] = (('ref/jxs_%s.png' % _id,), _e % _t, JX_DAY)
+    JXS['jxs_%s_night' % _id] = (('ref/jxs_%s.png' % _id,), _e % _t, JX_NIGHT)
+
 
 def _gpt25(model):
     return (model, 0.005, lambda p, imgs, wide=False: {'prompt': p, 'images': imgs, 'size': '1536x1024' if wide else '1024x1024',
@@ -1029,6 +1089,8 @@ def main():
         JOBS.update(JX)   # 네이버식 분기점 그림 (2026-11-25)
     if 'jx2' in a.icons.split(',') or any(i.startswith('jx2_') for i in a.icons.split(',')):
         JOBS.update(JX2)   # 2판 (v256, 정사각형 → 앱이 4:3)
+    if 'jxs' in a.icons.split(',') or any(i.startswith('jxs_') for i in a.icons.split(',')):
+        JOBS.update(JXS)   # v298 곳마다 그림
     if 'junc3' in a.icons.split(','):
         JOBS.update(JUNC3)   # 분기점 그림 14장: 길게 이어진 화살표·은은한 파란 빛
     models = [m for m in (a.models or 'flare,sunburst,flare26,sunburst26').split(',') if m in MODELS]
@@ -1038,7 +1100,7 @@ def main():
     groups = {'cars': [k for k in JOBS if is_car(k)], 'signs': [k for k in JOBS if is_sign(k)],
               'guide': [k for k in JOBS if not is_car(k) and not is_sign(k)],
               'roads': ROADS, 'rb': RBS, 'redo': ROADS + RBS,
-              'fix': RBS + ['inr', 'outs', 'ins', 'under_s', 'side_l', 'side_r'], 'fix2': RBS + ['under_s'], 'fix3': ['outs', 'ins', 'over_r', 'under_s', 'under_r', 'side_r', 'oside_r'], 'grass': RBS, 'junc': sorted(PANO), 'green': list(GREEN_KIND), 'junc2': JV2, 'soft': list(SOFT), 'rbdepth': list(RBDEPTH), 'junc3': list(JUNC3), 'clean': list(CLEAN), 'klbold': ['kl'], 'sharp': ['sharp_r'], 'slbold': ['sl'], 'fix4': list(FIX4), 'fix5': list(FIX5), 'fix6': list(FIX6), 'under3d': list(UNDER3D), 'grade3': list(GRADE3), 'grade4': list(GRADE4), 'mainline': list(MAINLINE), 'jc': ['jc'], 'cams': list(CAMS), 'camnum': list(CAMNUM), 'jbg': list(JBG), 'jx': list(JX), 'jx2': list(JX2)}
+              'fix': RBS + ['inr', 'outs', 'ins', 'under_s', 'side_l', 'side_r'], 'fix2': RBS + ['under_s'], 'fix3': ['outs', 'ins', 'over_r', 'under_s', 'under_r', 'side_r', 'oside_r'], 'grass': RBS, 'junc': sorted(PANO), 'green': list(GREEN_KIND), 'junc2': JV2, 'soft': list(SOFT), 'rbdepth': list(RBDEPTH), 'junc3': list(JUNC3), 'clean': list(CLEAN), 'klbold': ['kl'], 'sharp': ['sharp_r'], 'slbold': ['sl'], 'fix4': list(FIX4), 'fix5': list(FIX5), 'fix6': list(FIX6), 'under3d': list(UNDER3D), 'grade3': list(GRADE3), 'grade4': list(GRADE4), 'mainline': list(MAINLINE), 'jc': ['jc'], 'cams': list(CAMS), 'camnum': list(CAMNUM), 'jbg': list(JBG), 'jx': list(JX), 'jx2': list(JX2), 'jxs': list(JXS)}
     want = []
     for i in a.icons.split(','):
         want += groups.get(i, [i])

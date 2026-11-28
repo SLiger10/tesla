@@ -147,6 +147,50 @@ def _curve2():
 
 
 SHAPES['x42c'] = _curve2()
+
+# v298 곳마다 그림 (부모 세션 계획 '곳마다 그림 만들어' 3단계 — keys 네이버 330m 낮, 2026-11-29 jx-spots/README.md): 그 분기점(junc_dest 줄 번호)에서만
+#   모양 그림 대신 쓰는 그림 jxs_<id>. 차로 수 · 고어 자리(네이버 그림에서 지평선부터 길 바닥 높이 비율 f → Z ≈ 6.33 / f) · 휘는 정도 ·
+#   표지판 수와 자리를 네이버에 맞춘다. 모양 그림(x41·x42·x43 …)은 다른 곳에서 그대로 쓴다
+#   gore_hatch: 본선 | 출구 사이 고어를 빗금으로 (벌어짐 6m 까지) · turn_lanes: ↱ 로 그리는 차로 번호(lanes 순서) · wall: 오른쪽 방음벽 높이(m)
+
+
+def _spot(T, E, zs, bend, boards, k=None, go_exit=True, lz=None, turn_lanes=(), solid=True, hatch=True, wall=None, zs2=None):
+    sh = _exit(T, E, go_exit, lz=lz or {1: 8.0, 2: 8.6, 3: 9.6}[E], split=('half', k, 'all') if k else None)
+    sh['bend'] = bend
+    sh['zs'] = zs
+    if zs2:
+        sh['zs2'] = zs2
+    sh['turn_lanes'] = set(turn_lanes)
+    sh['solid_split'] = solid
+    sh['gore_hatch'] = hatch
+    sh['boards'] = boards
+    if wall:
+        sh['wall'] = wall
+    return sh
+
+
+_BY = (0.335, 0.515)   # 표지판 높이는 모든 그림이 같다 (문형 틀 BEAM 아래)
+SPOTS = {
+    # 1060 신갈JC 북행 '인천 · 원주' (네이버 355m): 본선 서울 ×4 + 출구 3 '인천 인천 원주'. 고어 f 0.26 (Z 24) — 출구는 맨 앞부터 실선으로 갈라져
+    #   고어 뒤 셋이 함께 오른쪽으로 휘고, 맨 오른쪽 원주 한 차로가 곧 더 오른쪽으로 갈라진다(f 0.18, Z 35). 인천 ↑ ↑ · 원주 ↱.
+    #   표지판 2: 본선 위 '서울 ↓↓↓' · 출구 위 '인천 원주 ↗'
+    #   인천 두 차로는 고어 뒤 휘었다가 곧게 (지평선에서 그림 오른쪽 1/4 쯤 — 휘는 항을 12m 뒤에 되돌려 곧은 길로), 원주는 곧 오른쪽 끝으로
+    'jxs_1060': _spot(4, 3, 24.0, {0: [], 1: [(0.08, 0.02, 24.0), (0.0, -0.02, 36.0)], 2: [(0.08, 0.02, 24.0), (0.0, -0.02, 36.0), (0.10, 0.06, 30.0)]},
+                      ((0.12, _BY[0], 0.53, _BY[1]), (0.57, _BY[0], 0.86, _BY[1])), k=2, turn_lanes=(6,), zs2=30.0),
+    # 1020 판교JC 서울TG 쪽 '일산·안양 | 구리·성남 ×2' (네이버 342m): 본선 서울 ×4 곧게 + 출구 3. 고어 f 0.375 (Z 17, 빗금) 바로 뒤에서 출구 셋이
+    #   함께 크게 오른쪽으로 (그림 가운데 높이에서 오른쪽 끝으로). 일산 ↑ · 구리 ↱ ↱. 표지판 1: 출구 위 '수도권제1순환 고속도로 ↗'
+    'jxs_1020': _spot(4, 3, 17.0, {0: [], 1: [(0.22, 0.030, 17.0)]}, ((0.58, _BY[0], 0.96, _BY[1]),), turn_lanes=(5, 6)),
+    # 1020k 같은 곳 서울(양재) 본선 유지 (네이버 352m): 같은 그림, 경로는 본선 4 차로
+    'jxs_1020k': _spot(4, 3, 17.0, {0: [], 1: [(0.22, 0.030, 17.0)]}, ((0.58, _BY[0], 0.96, _BY[1]),), go_exit=False, turn_lanes=(5, 6)),
+    # 303 수원신갈IC 남행 '수원 신갈 ×2' (네이버 334m): 본선 대전 ×4 + 출구 2 — 맨 앞부터 실선, 고어는 멀리(f 0.125, Z 50) 방음벽을 따라
+    #   지평선 가까이에서야 완만하게 오른쪽으로. 출구 ↱ ↱. 오른쪽 높은 투명 방음벽. 표지판 1: 본선 | 출구 경계 위 '42 수원 신갈 ↗'
+    'jxs_303': _spot(4, 2, 44.0, {0: [], 1: [(0.06, 0.004, 44.0)]}, ((0.36, _BY[0], 0.72, _BY[1]),), turn_lanes=(4, 5), hatch=False, wall=5.0),
+    # 839 서하남IC 북동행 '강동 서하남 ×2' (네이버 322m): 본선 구리·대전 ×4 는 멀리서 조금 왼쪽으로 휘고, 출구 2 는 점선으로 붙어 가다
+    #   고어(f 0.40, Z 16, 빗금) 뒤에서 크게 오른쪽으로. 출구 ↑ ↑. 표지판 2 (둘 다 오른쪽): '구리 / 하남분기점 ↑' · '강동 서하남 ↗'
+    'jxs_839': _spot(4, 2, 16.0, {0: [(-0.04, -0.0025, 18.0)], 1: [(0.20, 0.030, 16.0)]},
+                     ((0.44, _BY[0], 0.68, _BY[1]), (0.70, _BY[0], 0.94, _BY[1])), solid=False),
+}
+SHAPES.update(SPOTS)
 GO_N = {k: sum(1 for ln in v['lanes'] if ln[2] in v['go'] and len(ln) < 4) for k, v in SHAPES.items()}
 
 
@@ -156,6 +200,11 @@ def lane_za(ln):
 
 def proj(X, Z):
     return (W / 2 + F * X / Z, HZ + F * CAM_H / Z)
+
+
+def proj_h(X, Z, h):
+    """땅에서 h m 높이의 점 (방음벽 윗선)"""
+    return (W / 2 + F * X / Z, HZ + F * (CAM_H - h) / Z)
 
 
 def shift(Z, side, sh):
@@ -368,12 +417,43 @@ def draw_base(name):
         else:
             lane_line(x0, 1, sh, True, d, white, 0.13, Z0, sh.get('zs2', ZS2))   # 출구 안 두 무리: 다시 갈리기 전까지는 같은 연결로
     # 노면 화살표: 앞쪽은 모두 곧게 (네이버 330m — 출구 차로도 아직 감속 차로). v293 x41c: 출구 차로는 오른쪽으로 꺾이는 ↱
-    for ln in sh['lanes']:
+    for li, ln in enumerate(sh['lanes']):
         if lane_za(ln):
             continue
         x0, x1, s = ln[:3]
-        tn = sh.get('turn', {}).get(s, 0)
+        tn = sh.get('turn', {}).get(s, 0) or (li in sh.get('turn_lanes', ()))
         d.polygon(arrow_glyph((x0 + x1) / 2, 12.0) if tn else arrow_poly((x0 + x1) / 2, s, sh, 10.2, 14.5, 0), fill=white)
+    if sh.get('gore_hatch'):
+        # v298 곳마다 그림: 본선 | 출구 고어 — 두 갈래 사이 벌어진 자리를 길 바닥으로 채우고 흰 빗금 (벌어짐 6m 까지, 네이버 판교JC·서하남IC)
+        xb = [ln for ln in sh['lanes'] if ln[2] != 0][0][0]
+        zg = zs0
+        while zg < zs0 + 120 and shift(zg, 1, sh) - shift(zg, 0, sh) < 6.0:
+            zg += 0.5
+        Zs = [z for z in zs() if zs0 < z < zg] + [zg]
+        d.polygon([proj(xb + shift(z, 0, sh), z) for z in [zs0] + Zs] + [proj(xb + shift(z, 1, sh), z) for z in Zs[::-1]], fill=asphalt)
+        lane_line(xb, 0, sh, False, d, white, 0.16, zs0, zg + 40)
+        lane_line(xb, 1, sh, False, d, white, 0.16, zs0, zg + 40)
+        z = zs0 + 1.5
+        while z < zg - 1.0:
+            g = shift(z, 1, sh) - shift(z, 0, sh)
+            if g > 0.6:
+                a0, a1 = xb + shift(z, 0, sh) + 0.25, xb + shift(z, 1, sh) - 0.25
+                d.polygon([proj(a0, z), proj(a1, z + 1.6), proj(a1, z + 2.3), proj(a0, z + 0.7)], fill=white)
+            z += 2.2
+    if sh.get('wall'):
+        # v298 곳마다 그림 (네이버 수원신갈IC): 출구 오른쪽 가장자리를 따라 높은 투명 방음벽 (기둥 4m 마다)
+        hw = sh['wall']
+        xr = max(ln[1] for ln in sh['lanes'] if not lane_za(ln)) + 1.2
+        sr = sh['lanes'][-1][2]
+        Zs = [z for z in zs() if z < 260]
+        top = [proj_h(xr + shift(z, sr, sh), z, hw) for z in Zs]
+        bot = [proj(xr + shift(z, sr, sh), z) for z in Zs]
+        d.polygon(bot + top[::-1], fill=(196, 210, 214))
+        z = Z0 + 1.0
+        while z < 200:
+            d.line([proj(xr + shift(z, sr, sh), z), proj_h(xr + shift(z, sr, sh), z, hw)], fill=(150, 160, 168), width=max(1, int(28 / z)))
+            z += 4.0
+        d.line(top, fill=(150, 160, 168), width=3)
     if zs2:
         # v297 x42c: 다시 갈리는 곳 빗금 고어 (두 갈래 사이 벌어진 자리, 벌어짐 6m 까지)
         xb = [ln for ln in sh['lanes'] if ln[2] == 2][0][0]
@@ -596,7 +676,7 @@ def check(path, name):
 def main():
     os.makedirs(REF, exist_ok=True)
     for name in SHAPES:
-        p = os.path.join(REF, 'jx2_%s.png' % name)
+        p = os.path.join(REF, ('%s.png' if name.startswith('jxs_') else 'jx2_%s.png') % name)
         draw_base(name).save(p)
         ok, why, go, ot = check(p, name)
         print('%-4s → %s  (밑그림 검사 %s %s, 경로 %.2f 다른 %.2f)' % (name, os.path.relpath(p, ROOT), 'OK' if ok else '✗', why, go, ot))

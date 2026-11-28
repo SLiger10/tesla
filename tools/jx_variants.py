@@ -29,8 +29,8 @@ for slot, f in re.findall(r'"(jx_(?:exit2|exit42|fork)_(?:day|night))": "([^"]+)
         out = os.path.join(ROOT, 'img', 'ai', f[:-5] + '_' + a + b + '.webp')
         jx_scene.recolor_lanes(im, shape, [a, b]).save(out, 'WEBP', quality=86)
         n += 1
-for slot, f in re.findall(r'"(jx2_[a-z0-9]+_(?:day|night))": "([^"]+)"', picks):
-    shape = slot[4:].rsplit('_', 1)[0]
+for slot, f in re.findall(r'"((?:jx2|jxs)_[a-z0-9]+_(?:day|night))": "([^"]+)"', picks):   # v298: 곳마다 그림 jxs_<id> 도
+    shape = (slot[4:] if slot.startswith('jx2_') else slot).rsplit('_', 1)[0]
     ngo = jx_scene2.GO_N[shape]
     if ngo < 2:
         continue
@@ -38,6 +38,8 @@ for slot, f in re.findall(r'"(jx2_[a-z0-9]+_(?:day|night))": "([^"]+)"', picks):
     im = Image.open(src).convert('RGB')
     im.thumbnail((640, 640), Image.LANCZOS)
     combos = set()
+    if shape.startswith('jxs_') and jx_scene2.SHAPES[shape]['go'] == (0,):
+        continue   # v298: 곳마다 그림의 본선 그대로(1020k)는 하늘색 한 가지 (build_ai_icons 의 '_b')
     if shape[0] == 's':
         for c in 'gpb':
             combos.add('n' + c * (ngo - 1)); combos.add(c * (ngo - 1) + 'n')

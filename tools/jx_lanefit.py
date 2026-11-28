@@ -170,8 +170,8 @@ def finish(res, shape):
 def main():
     picks = open(os.path.join(ROOT, 'img', 'ai', 'picks.js'), encoding='utf-8').read()
     out, sheet = {}, []
-    for slot, f in re.findall(r'"(jx2_[a-z0-9]+_(?:day|night))": "([^"]+)"', picks):
-        shape = slot[4:].rsplit('_', 1)[0]
+    for slot, f in re.findall(r'"((?:jx2|jxs)_[a-z0-9]+_(?:day|night))": "([^"]+)"', picks):   # v298: 곳마다 그림 jxs_<id> 도
+        shape = (slot[4:] if slot.startswith('jx2_') else slot).rsplit('_', 1)[0]
         src = os.path.join(ROOT, 'tools', 'icon-src', 'ai', f[:-5] + '.png')
         res, geo = fit(src, shape)
         if f[:-5] in MANUAL:
