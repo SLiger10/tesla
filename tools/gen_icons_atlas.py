@@ -878,8 +878,7 @@ _GEO_1020 = (_GEO_HEAD + 'in the foreground all lanes run straight and parallel;
              'a SOLID white line from the very bottom of the image. The road splits close ahead, a little below the middle of the picture, '
              'exactly where the sketch has it, at a gore with white chevron hatching; right after the gore the three exit lanes bend strongly to '
              'the right together in one wide curve and leave the picture at the right edge, while the through lanes continue straight to the '
-             'horizon. The through lanes and the left exit lane have straight-ahead arrows; the two right exit lanes each have one white arrow '
-             'that goes up and then bends to the right, exactly as in the sketch. ')
+             'horizon. Every lane, including the three exit lanes, has a straight-ahead arrow. ')
 _BOARDS2 = ('Sign boards: two plain dark-green Korean expressway direction boards (#0B7A43) with a thin white inner border, hanging from the '
             'gantry exactly where the sketch has them, completely BLANK')
 assert JX2_EDIT.count(_BOARDS2) == 1
