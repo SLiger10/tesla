@@ -899,6 +899,12 @@ for _id, (_t, _g, _b) in JXS_SPOT.items():
         _e = _e.replace(_BOARDS2, _BOARDS_R)
     JXS['jxs_%s_day' % _id] = (('ref/jxs_%s.png' % _id,), _e % _t, JX_DAY)
     JXS['jxs_%s_night' % _id] = (('ref/jxs_%s.png' % _id,), _NIGHT_HEAD + _e % _t, JX_NIGHT)
+# v298 1060 밤: 운전자가 동그라미 친 낮 그림(flare26p 2, ↱ 몸통은 차로 따라 기울고 끝만 위로)을 그대로 밤으로 — 밤 후보의 ↱ 가 그 모양이 안 나와서
+JXS['jxs_1060_nightd'] = (('ai/jxs_1060_day__flare26p__2.png',),
+                          _NIGHT_HEAD + 'Redraw THIS EXACT picture as the same scene at night. Keep everything else identical: the camera, every lane and '
+                          'lane line, the green lane paint, every white road arrow exactly as drawn (above all the bent arrow in the rightmost green '
+                          'lane: its shaft leans along the lane and only its tip turns up), the gore hatching, the gantry and the exact position, '
+                          'size and blank faces of the sign boards. Only the light and the sky change. ', JX_NIGHT)
 # v298: 2판 모양 그림 밤도 같은 머리말 (x42c 밤을 처음 그리기 전에 — 26e 모델은 밤 글이 맨 끝이면 낮으로 그리기 쉽다)
 for _k in [k for k in JX2 if k.endswith('_night')]:
     JX2[_k] = (JX2[_k][0], _NIGHT_HEAD + JX2[_k][1], JX2[_k][2])

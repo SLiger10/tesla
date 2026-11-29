@@ -544,14 +544,21 @@
   // v250: 네이버식 분기점 그림(jx)을 고른 뒤에도 예전 AI 그림(junc_<종류>) 흐름을 보는 시험은 jx 고름을 잠깐 뺀다 (jx 는 S162·S166)
   function stashJx() {
     const t = T(), keep = {};
-    Object.keys(t.iconPicks).filter((k) => /^jx2?_/.test(k)).forEach((k) => { keep[k] = t.iconPicks[k]; delete t.iconPicks[k]; });   // v261: 2판(jx2_)도
+    Object.keys(t.iconPicks).filter((k) => /^jx[2s]?_/.test(k)).forEach((k) => { keep[k] = t.iconPicks[k]; delete t.iconPicks[k]; });   // v261: 2판(jx2_)도, v298: 곳마다 그림(jxs_)도
     t.juncState.key = '';
     return () => { Object.assign(t.iconPicks, keep); t.juncState.key = ''; };
   }
   // v261: 1판 네이버식 그림(jx_)을 보는 시험은 2판 고름(jx2_)만 잠깐 뺀다 (2판이 있으면 1판보다 먼저 쓰인다)
   function stashJx2() {
     const t = T(), keep = {};
-    Object.keys(t.iconPicks).filter((k) => /^jx2_/.test(k)).forEach((k) => { keep[k] = t.iconPicks[k]; delete t.iconPicks[k]; });
+    Object.keys(t.iconPicks).filter((k) => /^jx[2s]_/.test(k)).forEach((k) => { keep[k] = t.iconPicks[k]; delete t.iconPicks[k]; });   // v298: 곳마다 그림(jxs_)은 2판보다도 먼저라 같이 뺀다
+    t.juncState.key = '';
+    return () => { Object.assign(t.iconPicks, keep); t.juncState.key = ''; };
+  }
+  // v298: 2판 모양 그림(jx2_)을 보는 시험은 곳마다 그림(jxs_ — 판교분기점·신갈분기점 북행 …)만 잠깐 뺀다
+  function stashJxs() {
+    const t = T(), keep = {};
+    Object.keys(t.iconPicks).filter((k) => /^jxs_/.test(k)).forEach((k) => { keep[k] = t.iconPicks[k]; delete t.iconPicks[k]; });
     t.juncState.key = '';
     return () => { Object.assign(t.iconPicks, keep); t.juncState.key = ''; };
   }
@@ -2975,6 +2982,8 @@
     { id: 'S188', name: "S188 junction pictures never draw more lanes than we know (v292–v293, note 09:04 '2차선인데도 불구하고 4차선 팝업이 뜨면서 1,2차선은 직진, 3,4차선은 빠지는'): the fork inside 수원신갈IC ('오산, 신갈', 3 lanes in), 판교IC '분당' and 하남IC '서울, 판교' (inside the ramp, lanes unknown) and 여수사거리 (ordinary road, no data) use the plain fork picture instead of 2 + 2; 보정교차로삼거리 '신갈' shows no picture, like Naver; 성남IC with a 2-lane approach and unknown branches uses the plain 2-lane exit picture instead of 4 + 1; 성남IC (4 in) stays 4 + 1, 하남분기점 4 + 2, and 서하남교차로 '강동' (checked against Naver) stays 2 + 2", fn: s188 },
     { id: 'S189', name: "S189 Naver-style curving exit picture only where checked against Naver (v293, driver '신갈JC원주는 왼쪽처럼 보여주는게 더 좋아보이는데'): 신갈분기점 '원주, 인천' uses x41c (gore close, ramp curving sharply right) once that picture exists and x41 until then; 성남IC is not in the table and keeps x41", fn: s189 },
     { id: 'S190', name: "S190 a route shield only on the branch that really is that road (v294, parent session: 하남IC in-ramp board showed ㉟ on '서울 판교' where Naver has ⑩⓪ — ㉟ belongs to '대전 호법'): no shield on in-ramp splits (하남IC '서울, 판교') or after leaving the expressway (수원신갈IC '오산, 신갈', 송파IC '위례'); 신갈분기점 '대전' ①, '원주, 인천' ⑤⓪, 하남분기점 ⑩⓪ and the 하남IC '서울, 대전' entry ㉟ stay", fn: s190 },
+    { id: 'S191', name: "S191 the junction picture stays through an in-ramp split right after it, as Naver does (v298, parent session; keys' Naver 신갈분기점 남행: after '원주, 인천' the card turns to '↑ 58m 원주' and the picture stays): 60 m and 20 m before 신갈분기점 '원주' 직진 the '원주, 인천' picture is still up; 판교분기점 '구리, 성남' (more than 250 m on) is not held", fn: s191 },
+    { id: 'S192', name: "S192 per-spot junction pictures where the driver drives (v298, parent session '곳마다 그림 만들어', keys' Naver 330 m): 판교분기점 '일산, 구리' on the 구리 route shows jxs_1020 with only the two 구리 lanes painted pink, lane names 서울 ×4 · 일산 안양 · 구리 성남 ×2 and the one exit board '수도권제1순환 고속도로'; 수원신갈IC keeps the shape picture until both day and night jxs_303 exist, then 대전 ×4 · 수원 신갈 ×2 under one centred board; 서하남IC jxs_839 has both boards on the right", fn: s192 },
     { id: 'S184', name: "S184 a passed camera switches off at once (v289, driver '과속 단속이 지나 갔는데도 계속 속도가 떠 있는 경우가 있어서 … 지나가면 그냥 신호 과속 표시를 꺼 줘야'): two synthetic 60 cameras at 72 km/h — at the first fix past the pole the red over-speed card, the speed row and the red speedometer go off and '통과' lasts no more than 30 m or 2 s; a camera point 90 m off the road clears within 25 m of the closest approach (it used to stay 120 m more behind the 80 m gate); a 20 m GPS jump back after passing does not bring it back; with fixes every 2 s it is gone at the next fix", fn: s184 },
     { id: 'S183', name: "S183 arrival near the destination (v288, driver '어느순간 길안내를 계속 못찾아서 이거 확인좀 해주고 개선해 줘'): synthetic block — the car leaves a route that loops around the block and comes up the side street to the route end; one reroute, the loop answer is shown with a '목적지 근처예요 · 안내 종료' button, and 40 m from the end it says '목적지 부근입니다'; a rejected answer is not re-asked at once and a stop 110 m away ends guidance after 3 s; crawling on a direct route does not end early; a start 200 m away does not end; an OSM parking entrance and GPS loss end it; a loop answer inside 150 m ends it without showing", fn: s183 },
     { id: 'S182', name: "S182 section card like Naver (v286, driver '구간 평균 나와있는 숫자는 노란색으로 네이버지도랑 맞춰 주고 몇 키로 구간 단속인지 안 나와 있어서 … 평균속도 밑으로 표기'): 900 m into the 서울TG 100 section, day and night, the speed row's 구간평균 number is yellow on a dark chip and the section card shows a red-ring '100' sign in dark ink (the old '제한 100' text was white on the light card), 남은 구간 and the time; the card touches neither the route strip nor the docked bar", fn: s182 },
@@ -8822,6 +8831,9 @@
       const g = R.route.guide.find((x) => re.test(x.s)), sg = R.cum[Math.min(g.i, R.cum.length - 1)];
       for (let s = Math.max(0, sg - before - 900); s <= sg - before; s += 20) { const a = pointAt(R, s); feed(a.p, 20, a.h); }
       const a = pointAt(R, sg - before); feed(a.p, 20, a.h);
+      // v298: 운전자 x42c 그림이 들어온 뒤로는 x42c 가 x41c 보다 먼저 — x41c · x41 차례를 볼 때는 x42c 를 잠깐 뺀다
+      const K2 = ['jx2_x42c_day', 'jx2_x42c_night'], keep2 = {};
+      for (const k of K2) { keep2[k] = t.iconPicks[k]; delete t.iconPicks[k]; }
       setC(true); t.renderNav(); await sleep(60); t.renderNav(); await sleep(30);
       const on = view();
       setC(false); t.renderNav(); await sleep(60); t.renderNav(); await sleep(30);
@@ -8831,8 +8843,17 @@
       t.juncState.key = ''; t.renderNav(); await sleep(60); t.renderNav(); await sleep(30);
       const real = { shape: t.jxShape2(t.juncInfo(t.nav.next), t.nav.next), side: [...document.querySelectorAll('#juncSvg .jx-side')].map((e) => e.textContent),
         lanes: [...document.querySelectorAll('#juncSvg .jx-lane.jv-day:not(.jx-side)')].map((e) => e.textContent) };
+      // v297: 출구 두 차로 그림(x42c)이 있으면 그것 — 표지판 세 장(대전 | 원주 ↓ | 인천 ↓), 차로 글자 원주·인천, 경로(원주) 차로만 칠한 그림('_gn')
+      for (const k of K2) t.iconPicks[k] = /_night$/.test(k) ? 'jxn2__t__1.webp' : 'jxd2__t__1.webp';
+      t.juncState.key = ''; t.renderNav(); await sleep(60); t.renderNav(); await sleep(30);
+      const img2 = document.querySelector('#juncSvg img.jv-day');
+      const two = { shape: t.jxShape2(t.juncInfo(t.nav.next), t.nav.next), src: img2 ? img2.getAttribute('src').replace(/^.*\/img\/ai\//, '').replace(/\?.*$/, '') : '',
+        b1: text('#juncLabel'), b2: text('#juncLabel2'), b3: document.getElementById('juncLabel3').hidden ? null : text('#juncLabel3'),
+        lanes: [...document.querySelectorAll('#juncSvg .jx-lane')].map((e) => (e.classList.contains('go') ? '*' : '') + e.textContent) };
+      for (const k of K2) { if (keep2[k]) t.iconPicks[k] = keep2[k]; else delete t.iconPicks[k]; }
+      t.juncState.key = ''; t.renderNav();
       t.endNav();
-      return { on, off, real };
+      return { on, off, real, two };
     };
     try {
       await waitFor(() => t.jdData.loaded && t.forksData.loaded, 10000, 100);
@@ -8848,7 +8869,123 @@
       a.off && a.off.shown && a.off.shape === 'x41' && /^jx2_x41_day/.test(a.off.src) &&
       c.on && c.on.shown && !c.on.curve && /^x41/.test(c.on.shape || '') && c.on.shape !== 'x41c' &&
       (!a.real || a.real.shape !== 'x41c' || (a.real.side.length === 2 && a.real.side.every((x) => x === '인천') && a.real.lanes[a.real.lanes.length - 1] === '원주')) &&
-      !(c.real && c.real.side.length);
+      !(c.real && c.real.side.length) &&
+      a.two && a.two.shape === 'x42c' && /^jxd2__t__1_gn\.webp$/.test(a.two.src) && /원주/.test(a.two.b1) && !/인천/.test(a.two.b1) && /대전/.test(a.two.b2) && /인천/.test(a.two.b3 || '') &&
+      a.two.lanes.join(',') === '대전,대전,대전,대전,*원주,인천' &&
+      c.two && c.two.shape !== 'x42c' && c.two.b3 === null;
+    return { pass: !!ok, detail: JSON.stringify(r) };
+  }
+
+  // S192 (v298 곳마다 그림, 부모 세션 '곳마다 그림 만들어' — keys 네이버 330m): 표(JX_SPOT)에 있는 갈림점에서 낮·밤 그림이 다 있으면 모양 그림 대신 그곳 그림
+  //   (a) 판교분기점 '일산, 구리' (구리 길, 색깔 유도선 분홍): jxs_1020 '_npp', 차로 글자 서울 ×4 · 일산 안양 · 구리 성남 ×2 (구리 둘만 경로),
+  //       표지는 출구 위 한 장 '수도권제1순환 고속도로', 본선 쪽 표지 없음
+  //   (b) 수원신갈IC '수원, 신갈': 밤 그림이 없으면 예전 모양 그림, 있으면 jxs_303 (대전 ×4 · 수원 신갈 ×2, 표지 한 장 가운데)
+  //   (c) 서하남IC '강동, 서하남': jxs_839 (구리 대전 ×4 · 강동 서하남 ×2, 표지 둘 다 오른쪽 — 경로 표지 70% · 다른 갈래 44%)
+  async function s192() {
+    const t = T(), r = {};
+    const fixture = async (f) => {
+      const fx = await (await realFetch(harnessDir + 'fixtures/' + f, { cache: 'no-store' })).json();
+      const P = fx.path.map((x) => ({ lat: x[1], lng: x[0] }));
+      const cum = [0]; for (let k = 1; k < P.length; k++) cum.push(cum[k - 1] + hav(P[k - 1], P[k]));
+      return { route: fx, P, cum, total: cum[cum.length - 1], dest: { name: '시험', addr: '', lat: P[P.length - 1].lat, lng: P[P.length - 1].lng } };
+    };
+    const left = (sel) => { const e = document.querySelector(sel); return e && e.style.left ? Math.round(parseFloat(e.style.left)) : null; };
+    const view = () => {
+      const img = document.querySelector('#juncSvg img.jv-day');
+      return { shown: visible('#juncCard'), shape: t.jxShape2(t.juncInfo(t.nav.next), t.nav.next), src: img ? img.getAttribute('src').replace(/^.*\/img\/ai\//, '').replace(/\?.*$/, '') : '',
+        lanes: [...document.querySelectorAll('#juncSvg .jx-lane:not(.jv-night)')].map((e) => (e.classList.contains('go') ? '*' : '') + e.textContent).join(','),
+        b1: text('#juncLabel'), b2: text('#juncLabel2'), x1: left('#juncLabel'), x2: document.getElementById('juncLabel2').innerHTML ? left('#juncLabel2') : null };
+    };
+    const keep = {};
+    const fake = (k, v) => { if (!(k in keep)) keep[k] = t.iconPicks[k]; if (v) t.iconPicks[k] = v; else delete t.iconPicks[k]; };
+    const at = async (f, re, before, picks) => {
+      const R = await fixture(f);
+      await resetApp(); softReset(); await planAndStart(R);
+      const g = R.route.guide.find((x) => re.test(x.s)), sg = R.cum[Math.min(g.i, R.cum.length - 1)];
+      for (let s = Math.max(0, sg - before - 900); s <= sg - before; s += 20) { const a = pointAt(R, s); feed(a.p, 20, a.h); }
+      const a = pointAt(R, sg - before); feed(a.p, 20, a.h);
+      const out = {};
+      for (const [nm, set] of Object.entries(picks)) {
+        for (const [k, v] of Object.entries(set)) fake(k, v);
+        t.juncState.key = ''; t.renderNav(); await sleep(60); t.renderNav(); await sleep(30);
+        out[nm] = view();
+      }
+      t.juncState.key = '';
+      t.endNav();
+      return out;
+    };
+    try {
+      await waitFor(() => t.jdData.loaded && t.forksData.loaded && t.clData.loaded, 10000, 100);
+      r.a = await at('route-seoultg-n.json', /판교분기점에서 '일산, 구리'/, 330, { real: {} });
+      r.b = await at('route-suwonsingal-s.json', /수원신갈IC에서 '수원, 신갈'/, 330, { nonight: { jxs_303_night: null }, both: { jxs_303_day: 'jxsd__t__1.webp', jxs_303_night: 'jxsn__t__1.webp' } });
+      r.c = await at('route-seohanam-ic-n.json', /서하남IC에서 '강동, 서하남'/, 330, { both: { jxs_839_day: 'jxsd__t__2.webp', jxs_839_night: 'jxsn__t__2.webp' } });
+      // (d)·(e) 신갈분기점 북행: 원주 길은 원주 한 칸 분홍('_nnp'), 인천 길은 인천 두 칸 초록('_ggn') — 같은 그림 · 같은 차로 글자 (keys 네이버 355m · 313m)
+      r.d = await at('route-singal-jc-n-wonju.json', /신갈분기점에서 '인천, 원주'/, 330, { real: {} });
+      r.e = await at('route-singal-jc-n-incheon.json', /신갈분기점에서 '인천, 원주'/, 330, { real: {} });
+      // (f) 판교분기점 일산 길: 일산 두 칸 초록('_ggn'), 차로 글자 일산 안양 ×2 · 구리 성남 (keys 네이버 308m) · (g) 서울 유지: jxs_1020k 본선 하늘색, 경로 표지 없음
+      r.f = await at('route-pangyo-jc-ilsan.json', /판교분기점에서 '일산, 구리'/, 330, { real: {} });
+      r.g = await at('route-pangyo-jc-seoul.json', /판교분기점에서 '서울'/, 330, { real: {} });
+    } finally {
+      for (const [k, v] of Object.entries(keep)) { if (v) t.iconPicks[k] = v; else delete t.iconPicks[k]; }
+      t.juncState.key = '';
+      softReset();
+    }
+    const a = (r.a || {}).real || {}, b0 = (r.b || {}).nonight || {}, b1 = (r.b || {}).both || {}, c = (r.c || {}).both || {};
+    const ok = a.shown && a.shape === 'jxs_1020' && /^jxs_1020_day__.*_npp\.webp$/.test(a.src) &&
+      a.lanes === '서울,서울,서울,서울,일산안양,*구리성남,*구리성남' && /수도권제1순환/.test(a.b1) && !a.b2 && a.x1 >= 55 &&
+      b0.shown && !/^jxs_/.test(b0.shape || '') &&
+      b1.shown && b1.shape === 'jxs_303' && /^jxsd__t__1(_b)?\.webp$/.test(b1.src) && b1.lanes === '대전,대전,대전,대전,*수원신갈,*수원신갈' && /수원/.test(b1.b1) && !b1.b2 && b1.x1 >= 33 && b1.x1 <= 38 &&
+      c.shown && c.shape === 'jxs_839' && c.lanes === '구리대전,구리대전,구리대전,구리대전,*강동서하남,*강동서하남' && /강동/.test(c.b1) && c.x1 >= 67 && c.x1 <= 71 && c.x2 >= 41 && c.x2 <= 45;
+    const d = (r.d || {}).real || {}, e = (r.e || {}).real || {}, f = (r.f || {}).real || {}, gg = (r.g || {}).real || {};
+    const ok2 = d.shown && d.shape === 'jxs_1060' && /^jxs_1060_day__.*_nnp\.webp$/.test(d.src) && d.lanes === '서울,서울,서울,서울,인천,인천,*원주' && /서울/.test(d.b2) &&
+      e.shown && e.shape === 'jxs_1060' && /^jxs_1060_day__.*_ggn\.webp$/.test(e.src) && e.lanes === '서울,서울,서울,서울,*인천,*인천,원주' &&
+      f.shown && f.shape === 'jxs_1020' && /^jxs_1020_day__.*_ggn\.webp$/.test(f.src) && f.lanes === '서울,서울,서울,서울,*일산안양,*일산안양,구리성남' &&
+      gg.shown && gg.shape === 'jxs_1020k' && /^jxs_1020k_day__.*_b\.webp$/.test(gg.src) && gg.lanes === '*서울,*서울,*서울,*서울,일산안양,구리성남,구리성남' && !gg.b1 && /수도권제1순환/.test(gg.b2);
+    return { pass: !!(ok && ok2), detail: JSON.stringify(r) };
+  }
+
+  // S191 (v298, 부모 세션 · keys 네이버 신갈분기점 남행 2435 '↑ 58m 원주'): 그림을 띄운 분기점을 지나 250m 안에서 연결로가 다시 갈리면 앞 그림을 그대로
+  //   (a) 신갈분기점 '원주' 직진(2435) 60m·20m 앞: 1994 '원주, 인천' 그림(x41c) 그대로, 보이는 안내는 1994
+  //   (b) 판교분기점 '구리, 성남' 직진(연결로 안, 1020 에서 250m 넘게): 앞 그림을 붙잡지 않는다 (예전대로)
+  async function s191() {
+    const t = T(), r = {};
+    const fixture = async (f) => {
+      const fx = await (await realFetch(harnessDir + 'fixtures/' + f, { cache: 'no-store' })).json();
+      const P = fx.path.map((x) => ({ lat: x[1], lng: x[0] }));
+      const cum = [0]; for (let k = 1; k < P.length; k++) cum.push(cum[k - 1] + hav(P[k - 1], P[k]));
+      return { route: fx, P, cum, total: cum[cum.length - 1], dest: { name: '시험', addr: '', lat: P[P.length - 1].lat, lng: P[P.length - 1].lng } };
+    };
+    const view = () => {
+      const img = document.querySelector('#juncSvg img.jv-day'), g = t.nav.next, gi = t.nav.guides.indexOf(g), pg = gi > 0 ? t.nav.guides[gi - 1] : null;
+      return { shown: visible('#juncCard'), src: img ? img.getAttribute('src').replace(/^.*\/img\/ai\//, '').replace(/\?.*$/, '') : '',
+        next: (g && g.s || '').slice(0, 24), held: (t.juncState.g && t.juncState.g.s || '').slice(0, 24), hold: !!(pg && t.jxHoldPrev(pg, g)) };
+    };
+    const at = async (f, re, befores) => {
+      const R = await fixture(f);
+      await resetApp(); softReset(); await planAndStart(R);
+      const g = R.route.guide.find((x) => re.test(x.s)), sg = R.cum[Math.min(g.i, R.cum.length - 1)];
+      const out = [];
+      for (let s = Math.max(0, sg - befores[0] - 900), k = 0; k < befores.length; k++) {
+        for (; s <= sg - befores[k]; s += 20) { const a = pointAt(R, s); feed(a.p, 20, a.h); }
+        const a = pointAt(R, sg - befores[k]); feed(a.p, 20, a.h);
+        t.renderNav(); await sleep(60); t.renderNav(); await sleep(30);
+        out.push(view());
+      }
+      t.juncState.key = '';
+      t.endNav();
+      return out;
+    };
+    try {
+      await waitFor(() => t.jdData.loaded && t.forksData.loaded, 10000, 100);
+      r.a = await at('route-singal-jc-s.json', /신갈분기점에서 '원주' 방면으로 직진/, [60, 20]);
+      r.b = await at('route-seoultg-n.json', /판교분기점에서 '구리, 성남' 방면으로 직진/, [100]);
+    } finally {
+      t.juncState.key = '';
+      softReset();
+    }
+    const a = r.a || [], b = r.b || [];
+    const ok = a.length === 2 && a.every((v) => v.shown && v.hold && /^jx2_x4(1c?|2c)_day/.test(v.src) && /'원주' 방면으로 직진/.test(v.next) && /'원주, 인천'/.test(v.held)) &&
+      b.length === 1 && !b[0].hold && !/'일산, 구리'/.test(b[0].held);
     return { pass: !!ok, detail: JSON.stringify(r) };
   }
 
@@ -9831,6 +9968,7 @@
       t.endNav();
       return o;
     };
+    const unJxs = stashJxs();   // v298: 판교분기점은 곳마다 그림(jxs_1020 · S192)이 먼저 — 여기서는 2판 모양(x43)을 본다
     try {
       await waitFor(() => t.jdData.loaded && t.forksData.loaded && t.clData.loaded, 10000, 100);
       r.a = await at('route-paldang-hanamic-s.json', /성남IC에서 '성남, 광주'/, 330);
@@ -9861,6 +9999,7 @@
       r.f = await at('route-giheung-ic-s.json', /기흥IC에서 '기흥'/, 330);
     } finally {
       for (const k of K2) { if (keep[k]) t.iconPicks[k] = keep[k]; else delete t.iconPicks[k]; }
+      unJxs();
       await resetApp(); softReset();
     }
     const { a = {}, b = {}, b2 = {}, c = {}, d = {}, e = {}, f = {} } = r;
@@ -9989,7 +10128,7 @@
       c.shown && c.shape === 'stay' && /인천/.test(c.other) && /원주/.test(c.other) &&
       d.shown && /왼쪽 방향/.test(d.turn) && !/직진/.test(d.turn) && /하남/.test(d.other) && !/^\d/.test(d.sign) &&
       e.shown && e.shape === 'exit2' && e.lc === 'p' &&
-      f.shown && f.shape === 'exit4' && f.lc === 'g' &&
+      f.shown && f.shape === 'exit4' && (f.lc === 'g' || f.lc === 'gn') &&   /* v298: 운전자 x42c 그림이 있으면 원주 한 칸만 ('_gn') */
       g.shown && g.shape === 'exit2' && g.lanes.split(' ').filter((x) => x[0] === '*').every((x) => x === '*분당/판교');
     return { pass: !!ok, detail: JSON.stringify(r) };
   }
