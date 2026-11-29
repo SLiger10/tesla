@@ -807,8 +807,9 @@ JX2_LANES_TXT = {
 #   x41c 는 고어가 그림 가운데쯤 가깝고 출구가 고어 바로 뒤에서 급하게 오른쪽으로 휜다. 다른 2판 그림의 '앞쪽 곧게, 고어는 지평선 가까이'(v258)
 #   문단만 바꾼다
 # v298 (부모 세션: 'goes up and then bends to the right' 은 303 · 1060 후보 대부분이 갈고리·유턴 모양 — 네이버 ↱ 는 곧은 몸통 끝만 45° 오른쪽 위로)
-_ARROW45 = ('one white road arrow shaped like ↱: a straight shaft going up the lane, whose tip turns about 45 degrees to the upper right, '
-            'with the arrowhead pointing up-right. The arrowhead never points right, down or back (no hook, no cane, no U-turn shape). ')
+_ARROW45 = ('one white road arrow shaped like ↱, painted flat on the lane in perspective: a straight shaft that lies along its lane and leans '
+            'exactly like the straight-ahead arrows in the neighbouring lanes, and only its tip turns about 45 degrees to the right of the shaft, '
+            'so on the picture the arrowhead points almost straight up. The arrowhead never points right, down or back (no hook, no cane, no U-turn shape). ')
 JX2_GEO_CURVE = ('GEOMETRY IS CRITICAL (like the junction view of a navigation app about 300 m before this exit): in the foreground all lanes run '
                  'straight and parallel; the green exit lane is the rightmost lane beside the grey through lanes, separated from them by a SOLID '
                  'white line from the very bottom of the image (not dashed), and that solid line curves away to the right with the ramp. The road splits (the gore with white chevron hatching) close ahead, in the middle of the picture, exactly where the '
@@ -952,6 +953,7 @@ MODELS = {
 MODELS['flare26b'], MODELS['sunburst26b'] = MODELS['flare26'], MODELS['sunburst26']        # 3판(굵은 화살표)
 MODELS['flare26g'], MODELS['sunburst26g'] = MODELS['flare26e'], MODELS['sunburst26e']      # 회전교차로 잔디
 MODELS['flare26n'], MODELS['sunburst26n'] = MODELS['flare26e'], MODELS['sunburst26e']      # v298 jxs 밤 다시 (같은 모델, 앞 후보를 덮어쓰지 않게 파일 이름만 다르게)
+MODELS['flare26p'], MODELS['sunburst26p'] = MODELS['flare26e'], MODELS['sunburst26e']      # v298b ↱ 원근 (운전자 빨간 그림) — 지금 고른 26n 그림을 덮어쓰지 않게
 MODELS['flare26v'], MODELS['sunburst26v'] = MODELS['flare26e'], MODELS['sunburst26e']      # 초록 길·입체감 (2026-11-15)
 MODELS['flare26s'], MODELS['sunburst26s'] = MODELS['flare26e'], MODELS['sunburst26e']      # 분기점 그림 파란 빛 은은하게
 MODELS['flare26d'], MODELS['sunburst26d'] = MODELS['flare26e'], MODELS['sunburst26e']      # 회전교차로 거리감

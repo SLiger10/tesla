@@ -315,18 +315,25 @@ def arrow_glyph(cx, z):
     return Lp + head + Rp[::-1]
 
 
-def arrow_bend45(cx, z):
-    """v298 (부모 세션, 네이버 수원신갈IC 334m): 네이버 ↱ — 곧은 몸통이 차로를 따라 올라가고 끝만 오른쪽 위로 45° 꺾여 머리가 오른쪽 위를 가리킨다.
-    arrow_glyph 처럼 머리가 오른쪽을 가리키면 AI 가 갈고리·지팡이(유턴처럼 보임)로 그렸다 (303 낮 후보 넷 중 셋)"""
-    x0, y0 = proj(cx, z)
+def arrow_bend45(cx, z, side=1, sh=None):
+    """v298 (부모 세션, 네이버 수원신갈IC 334m): 네이버 ↱ — 곧은 몸통 끝만 45° 오른쪽으로 꺾인다 (머리가 오른쪽을 가리키면 AI 가 갈고리·지팡이로 그렸다).
+    v298b (운전자가 1060 그림 위에 빨간 화살표를 그려 보냄): 몸통은 옆 차로 화살표처럼 차로를 따라 원근대로 기울고, 끝은 그 몸통에서 45° 오른쪽 —
+    오른쪽 차로에서는 머리가 화면에서 거의 위를 가리킨다"""
+    xc = cx + (shift(z, side, sh) if sh else 0.0)
+    x0, y0 = proj(xc, z)
+    # 차로가 화면에서 올라가는 방향 (앞뒤 1.5m 를 투영) — s 는 위쪽, r 은 그 오른쪽 수직
+    xa, ya = proj(cx + (shift(z - 1.5, side, sh) if sh else 0.0), z - 1.5)
+    xb, yb = proj(cx + (shift(z + 1.5, side, sh) if sh else 0.0), z + 1.5)
+    n0 = math.hypot(xb - xa, yb - ya) or 1.0
+    sx, sy = (xb - xa) / n0, (yb - ya) / n0
+    rx, ry = -sy, sx
     k = F / z / 30.0
     Hh, wd, hl, hw = 92 * k, 10 * k, 27 * k, 22 * k
-    lean = -0.18
     ys, L = 0.12 * Hh, 0.30 * Hh
     c = math.sqrt(0.5)
     path = [(0.0, -Hh / 2 + i * (Hh / 2 + ys) / 6) for i in range(7)] + [(L * c * i / 4, ys + L * c * i / 4) for i in range(1, 5)]
     ou = -L * c / 2
-    pts = [(x0 + u + ou + lean * v, y0 - v) for u, v in path]
+    pts = [(x0 + (u + ou) * rx + v * sx, y0 + (u + ou) * ry + v * sy) for u, v in path]
     Lp, Rp = [], []
     for i, (x, y) in enumerate(pts):
         xa, ya = pts[max(0, i - 1)]
@@ -457,7 +464,7 @@ def draw_base(name):
             continue
         x0, x1, s = ln[:3]
         tn = sh.get('turn', {}).get(s, 0) or (li in sh.get('turn_lanes', ()))
-        glyph = arrow_bend45 if sh.get('arrow45') else arrow_glyph
+        glyph = (lambda c, z: arrow_bend45(c, z, s, sh)) if sh.get('arrow45') else arrow_glyph
         d.polygon(glyph((x0 + x1) / 2, 12.0) if tn else arrow_poly((x0 + x1) / 2, s, sh, 10.2, 14.5, 0), fill=white)
     if sh.get('gore_hatch'):
         # v298 곳마다 그림: 본선 | 출구 고어 — 두 갈래 사이 벌어진 자리를 길 바닥으로 채우고 흰 빗금 (벌어짐 6m 까지, 네이버 판교JC·서하남IC)
@@ -663,14 +670,31 @@ def recolor_lanes(im, name, cols):
     rows = np.zeros(full.shape, bool)
     rows[max(0, hz - 8):hz + int(0.12 * im.size[1])] = True
     full = full | (far & rows)
+    # v298b (1060 · 839 밤 그림에 초록 얼룩): 그림자 진 어두운 칠(G 110 아래)도 — 경로 둘레 안에서, 칠과 같은 색조(초록 표지판은 더 푸르러 빠진다)
+    rr, gg, bb = a[..., 0].astype(int), a[..., 1].astype(int), a[..., 2].astype(int)
+    hh, ss_, vv = hsv[..., 0].astype(int), hsv[..., 1].astype(int), hsv[..., 2].astype(int)
+    paint = paint | (full & (hh >= 82) & (hh <= 101) & (ss_ >= 110) & (vv >= 55) & (gg - rr > 25) & (gg - bb > 5))
+    paint[: int(TOP * a.shape[0])] = False
     regs = [np.array(lane_region(name, k, im.size)) > 0 for k in range(len(cols))]
     xs = np.arange(im.size[0])[None, :].repeat(im.size[1], 0)
-    cx = [xs[rg].mean() if rg.any() else 0 for rg in regs]
+    # 차로 영역 밖 칠은 같은 줄에서 가운데가 가장 가까운 차로로 (예전엔 그림 전체 평균 가운데 — 원근으로 기운 차로에서 틀렸다)
+    rowc = []
+    for rg in regs:
+        cnt = rg.sum(axis=1)
+        c_ = np.where(cnt > 0, (rg * xs).sum(axis=1) / np.maximum(1, cnt), np.nan)
+        ok = ~np.isnan(c_)
+        if ok.any():
+            c_ = np.interp(np.arange(len(c_)), np.flatnonzero(ok), c_[ok])
+        else:
+            c_ = np.zeros(len(c_))
+        rowc.append(c_[:, None])
+    dist = [np.abs(xs - c_) for c_ in rowc]
+    dmin = np.min(dist, axis=0)
     grey = []
     for k, c in enumerate(cols):
         if c == 'g':
             continue
-        own = regs[k] | (full & ~np.any(regs, axis=0) & (np.abs(xs - cx[k]) <= np.min([np.abs(xs - x) for x in cx], axis=0)))
+        own = regs[k] | (full & ~np.any(regs, axis=0) & (dist[k] <= dmin))
         mask = own & paint
         if c == 'n':
             grey.append(mask)
