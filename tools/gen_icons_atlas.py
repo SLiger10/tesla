@@ -806,14 +806,16 @@ JX2_LANES_TXT = {
 # v293 (운전자 '신갈JC원주는 왼쪽처럼 보여주는게 더 좋아보이는데', '바로 오른쪽 커브길인데 두개다 직진처럼 그려놓은' — 네이버 신갈분기점 '원주'):
 #   x41c 는 고어가 그림 가운데쯤 가깝고 출구가 고어 바로 뒤에서 급하게 오른쪽으로 휜다. 다른 2판 그림의 '앞쪽 곧게, 고어는 지평선 가까이'(v258)
 #   문단만 바꾼다
+# v298 (부모 세션: 'goes up and then bends to the right' 은 303 · 1060 후보 대부분이 갈고리·유턴 모양 — 네이버 ↱ 는 곧은 몸통 끝만 45° 오른쪽 위로)
+_ARROW45 = ('one white road arrow shaped like ↱: a straight shaft going up the lane, whose tip turns about 45 degrees to the upper right, '
+            'with the arrowhead pointing up-right. The arrowhead never points right, down or back (no hook, no cane, no U-turn shape). ')
 JX2_GEO_CURVE = ('GEOMETRY IS CRITICAL (like the junction view of a navigation app about 300 m before this exit): in the foreground all lanes run '
                  'straight and parallel; the green exit lane is the rightmost lane beside the grey through lanes, separated from them by a SOLID '
                  'white line from the very bottom of the image (not dashed), and that solid line curves away to the right with the ramp. The road splits (the gore with white chevron hatching) close ahead, in the middle of the picture, exactly where the '
                  'sketch has it. After the gore the green exit ramp bends GENTLY to the right with a large radius (v293b, driver: like Naver) and sweeps '
                  'in a wide curve to the right edge of the picture just below the horizon, while the grey through lanes continue straight to the horizon. From the gore on, the ramp has two lanes: '
                  'the green route lane on the left and one grey lane on its right, separated by a dashed white line, with a solid white edge on the '
-                 'outside. The grey through lanes have straight-ahead arrows; the green exit lane has one white arrow that goes up and then bends '
-                 'to the right, exactly as in the sketch. ')
+                 'outside. The grey through lanes have straight-ahead arrows. Each green exit lane has ' + _ARROW45)
 JX2_LANES_TXT['x41c'] = ('the road has exactly 5 lanes in the foreground: 4 grey lanes go straight on the left and 1 green lane (the route) on '
                          'their right, which runs straight beside them in the lower part of the picture, then leaves at the gore and bends gently to the right.')
 # v297 x42c (운전자 거리뷰 신갈JC 원주 '출구 두 차로로'): 출구 두 차로가 함께 완만하게 휘다가 빗금 고어에서 다시 갈린다. 표지판 세 장
@@ -850,7 +852,7 @@ JXS_SPOT = {
              'together; the left two of them then straighten and run on toward the horizon on the right side of the picture, while the rightmost '
              'green lane splits off at a second white chevron-hatched gore and curves away sharply to the right edge. The grey through lanes '
              'continue straight to the horizon. The through lanes and the left two exit lanes have straight-ahead arrows; the rightmost exit lane '
-             'has one white arrow that goes up and then bends to the right, exactly as in the sketch. ', 2),
+             'has ' + _ARROW45, 2),
     # 1020 판교JC 서울TG 쪽 '일산·안양 | 구리·성남 ×2' (1020k 는 같은 그림, 경로 = 본선)
     '1020': ('the road has exactly 7 lanes in the foreground: 4 grey lanes go straight on the left and 3 green lanes (the route, side by side, '
              'separated by dashed white lines) exit on their right; the outermost lanes may be cut by the image edge.', None, 1),
@@ -863,9 +865,7 @@ JXS_SPOT = {
             'point; the two green exit lanes run straight beside the four grey through lanes, separated from them by a SOLID white line from '
             'the very bottom of the image. The road splits only far ahead, close to the horizon, exactly where the sketch has it, and the exit '
             'lanes bend gently to the right only there. A tall transparent sound wall (glass panels between steel posts) runs along the right '
-            'edge of the exit lanes, exactly as in the sketch. The through lanes have straight-ahead arrows. Each green exit lane has one white '
-            'road arrow shaped like ↱: a straight shaft going up the lane, whose tip turns about 45 degrees to the upper right, with the '
-            'arrowhead pointing up-right. The arrowhead never points right, down or back (no hook, no cane, no U-turn shape). ', 1),
+            'edge of the exit lanes, exactly as in the sketch. The through lanes have straight-ahead arrows. Each green exit lane has ' + _ARROW45, 1),
     # 839 서하남IC 북동행 '강동 서하남 ×2'
     '839': ('the road has exactly 6 lanes in the foreground: 4 grey lanes go straight on the left and 2 green lanes (the route, separated by '
             'a dashed white line) exit on their right; the outermost lanes may be cut by the image edge.',
@@ -898,6 +898,9 @@ for _id, (_t, _g, _b) in JXS_SPOT.items():
         _e = _e.replace(_BOARDS2, _BOARDS_R)
     JXS['jxs_%s_day' % _id] = (('ref/jxs_%s.png' % _id,), _e % _t, JX_DAY)
     JXS['jxs_%s_night' % _id] = (('ref/jxs_%s.png' % _id,), _NIGHT_HEAD + _e % _t, JX_NIGHT)
+# v298: 2판 모양 그림 밤도 같은 머리말 (x42c 밤을 처음 그리기 전에 — 26e 모델은 밤 글이 맨 끝이면 낮으로 그리기 쉽다)
+for _k in [k for k in JX2 if k.endswith('_night')]:
+    JX2[_k] = (JX2[_k][0], _NIGHT_HEAD + JX2[_k][1], JX2[_k][2])
 
 
 def _gpt25(model):
