@@ -794,6 +794,9 @@
   #app.tesla .stat small { color: #d3d8df; }
   /* 왼쪽 위: 길안내 패널 바로 밑에 단속 경고 → 다음 단속 (배경 없이 표지·글자만) */
   #app.tesla .alerts { left: 14px; top: var(--tl-top); width: 300px; display: flex; flex-direction: column; gap: 8px; }
+  /* v300: 길안내가 아닐 때 경고 묶음은 맨 위, 터치로 검색 버튼(높이 40px)이 보이는 동안만 그 밑 4px 로 미끄러져 내려간다 */
+  #app.tesla.al-free .alerts { transition: transform .25s ease; }
+  #app.tesla.al-free.chrome-on .alerts { transform: translateY(44px); }
   #app.tesla .camcard, #app.tesla .seccard, #app.tesla .tollcard {
     background: none; border: 0; box-shadow: none; padding: 0; -webkit-backdrop-filter: none; backdrop-filter: none;
   }
@@ -969,20 +972,22 @@
   .updbtn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
   .nt-ver { position: absolute; right: 2px; top: -26px; font-size: 12px; font-weight: 700; color: #e6e9ee; white-space: nowrap; background: rgba(11, 13, 16, .72); padding: 3px 9px; border-radius: 9px; }
   .nt-ver:empty { display: none; }
-  /* v299 음량 칸: 버튼 줄 바로 위 가운데 (− 막대 +) */
-  .nt-vol { position: absolute; left: 50%; bottom: calc(100% + 34px); transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
-    padding: 8px 10px; border-radius: 16px; background: rgba(11, 13, 16, .86); box-shadow: 0 6px 18px rgba(0, 0, 0, .3); }
+  /* v300 음량 막대: '음량' 버튼 바로 위 세로 막대 (아래 0% · 가운데 눈금 100% · 위 200%) */
+  .nt-volwrap { position: relative; display: flex; }
+  .nt-vol { position: absolute; left: 50%; bottom: calc(100% + 12px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px;
+    width: 86px; padding: 10px 0 14px; border-radius: 22px; background: rgba(11, 13, 16, .86); box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
   .nt-vol[hidden] { display: none; }
-  .navtray .nt-vol button { min-width: 0; width: 56px; height: 48px; padding: 0; font-size: 30px; font-weight: 800; line-height: 1; }
-  .navtray .nt-vol button:disabled { opacity: .35; }
-  .nv-bar { position: relative; width: 190px; height: 36px; border-radius: 10px; background: rgba(255, 255, 255, .14); overflow: hidden; }
-  .nv-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 50%; background: #03c75a; }
-  .nv-bar::after { content: ''; position: absolute; left: 50%; top: 6px; bottom: 6px; width: 2px; background: rgba(255, 255, 255, .7); }
-  .nv-bar b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 900; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
-  #app.tesla .nt-vol { background: #fff; box-shadow: var(--nv-shadow-lg); }
-  #app.tesla .nv-bar { background: #e9edf1; }
-  #app.tesla .nv-bar::after { background: rgba(0, 0, 0, .25); }
-  #app.tesla .nv-bar b { color: #222; text-shadow: none; }
+  .navtray:has(.nt-vol:not([hidden])) .nt-ver { display: none; }   /* 음량 막대를 여는 동안 버전 글자는 숨긴다 (막대 아래에 겹친다) */
+  .nt-vol > b { font-size: 19px; font-weight: 900; color: #fff; font-variant-numeric: tabular-nums; }
+  .nv-bar { position: relative; width: 58px; height: 190px; border-radius: 18px; background: rgba(255, 255, 255, .16); overflow: hidden; touch-action: none; cursor: ns-resize; }
+  .nv-bar i { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; background: linear-gradient(#26d97a, #03c75a); }
+  .nv-bar u { position: absolute; left: 10px; right: 10px; top: 50%; height: 2px; margin-top: -1px; background: rgba(255, 255, 255, .75); }
+  .nv-bar s { position: absolute; left: 8px; right: 8px; bottom: 50%; height: 6px; margin-bottom: -3px; border-radius: 3px; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); }
+  .nv-bar.drag s { left: 4px; right: 4px; }
+  #app.tesla .nt-vol { background: rgba(255, 255, 255, .96); box-shadow: var(--nv-shadow-lg); }
+  #app.tesla .nt-vol > b { color: #1e2329; }
+  #app.tesla .nv-bar { background: #e6eaee; }
+  #app.tesla .nv-bar u { background: rgba(0, 0, 0, .28); }
   .navtray svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
   /* ================= 네이버 지도 느낌 (2026-11-14 요청) =================
@@ -1613,8 +1618,9 @@
   /* v267: 2판 그림은 그림마다 글자 크기 하나(--fs, 그림 폭 %) — 두 줄은 86% (app.js labelSet) */
   .jx-lane.fs { transform: translate(-50%, -50%) skewX(var(--sk, 0deg)); }   /* v268: 네이버처럼 세로로 펴서 (예전 scaleY .84) */
   .jx-lane.fs b { font-size: calc(var(--fs, 7) * 1cqw); }
-  /* v299: 휘어 나가는 차로 글자는 네이버 신갈JC '원주'처럼 줄만 오른쪽 위로 오르고 획은 똑바로 (돌린 만큼 반대로 밀어 세로획을 세운다 — 운전자 '글씨가 이상한' 돌리기+기울이기 겹침) */
-  .jx-lane.fs.rot { transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) skewX(var(--rot, 0deg)); }
+  /* v300 (운전자 '원주만 네이버지도처럼 도로 각도에 맞춰서', 네이버 '1번처럼만'): 휘어 나가는 차로 글자는 네이버 신갈JC '원주'처럼 바닥에 칠한 글씨 —
+     줄은 가로 그대로, 획은 차로 선과 나란히 크게 기울고(--rot = skewX 각도) 납작하게, 차로 가운데로 조금 옮기고(--rdx). 획 굵기·테두리는 서울·인천 글자와 같게 (운전자 '서울 인천처럼 획 맞춰주면') */
+  .jx-lane.fs.rot { transform: translate(calc(-50% + var(--rdx, 0cqw)), -50%) skewX(var(--rot, 0deg)) scale(1.45, .85); }
   .jx-lane.fs.two b { font-size: calc(var(--fs, 7) * .86cqw); }
   .jx-lane-sh.fs .sg-shield svg { width: calc(var(--fs, 7) * 1.2cqw); }
   .jx-lane.fs b.tt { letter-spacing: -.08em; }   /* v268: 세 글자 줄('서하남')은 줄이기 전에 자간부터 좁힌다 */
@@ -2181,7 +2187,10 @@
   #app.tesla.docked .navbar.on .road { order: 2; flex: 1 1 auto; min-width: 0; padding: 0 30px 0 12px; height: 100%; display: flex; align-items: center;
     border-left: 1px solid var(--nv-line); font-size: 14px; }
   #app.tesla.docked .navbar.on .road .rn-clip { flex: 1 1 auto; min-width: 0; }
-  #app.tesla.docked .navbar.on .road::after { right: 12px; }
+  /* v300 (운전자 '저 독바 표시는 주소 오른쪽에 나타나도록'): ^ 표시는 띠 오른쪽 끝이 아니라 주소 글자 바로 오른쪽 */
+  #app.tesla.docked .navbar.on .road { justify-content: center; padding-right: 12px; }
+  #app.tesla.docked .navbar.on .road .rn-clip { flex: 0 1 auto; }
+  #app.tesla.docked .navbar.on .road::after { position: relative; right: auto; top: auto; flex: none; margin: 4px 0 0 10px; }
   #app.tesla.docked .nb-meta button { order: 3; margin-left: 8px; min-height: 30px; }
   #app.tesla.docked #map .attrib { bottom: calc(var(--dock-h) + 4px); }
   #app.tesla.docked .trip { bottom: var(--trip-b); }
@@ -2230,6 +2239,12 @@
   #app.tesla .fbcorner .cam-miss.sent.saved { background: #4b5563; }
   #app.tesla .fbcorner .cam-miss.undo { background: rgba(20, 24, 30, .78); color: #fff; box-shadow: inset 0 0 0 2px #fff; }
   #app.tesla .fbcorner .fbwrap { flex: none; }
+  /* v300: '업데이트'는 '의견' 오른쪽, 같은 크기 동그라미 (초록 바탕, 아이콘 + 글자) */
+  #app.tesla .fbcorner .updbtn { position: relative; inset: auto; flex: none; width: 50px; height: 50px; padding: 0; border-radius: 25px; pointer-events: auto;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: var(--nv-green); color: #fff; box-shadow: var(--nv-shadow); }
+  #app.tesla .fbcorner .updbtn[hidden] { display: none; }
+  #app.tesla .fbcorner .updbtn svg { width: 20px; height: 20px; }
+  #app.tesla .fbcorner .updbtn span { font-size: 10px; font-weight: 800; line-height: 1; letter-spacing: -.03em; white-space: nowrap; }
   #app.tesla .fbcorner .fb-label { left: 0; right: auto; }
   #app.tesla .fbpanel:not([hidden]) { left: calc(100% + 10px); right: auto; bottom: 0; width: calc(4 * 66px + 3 * 6px + 16px); }
   #app.tesla .fbcorner .fbp-row { flex-wrap: wrap; }
@@ -2538,9 +2553,9 @@
       <button id="ntCompare"><svg viewBox="0 0 24 24"><path d="M6 21V11a4 4 0 0 1 4-4h9"/><path d="M15 3l4 4-4 4"/><path d="M6 21V3"/></svg><span>경로 비교</span></button>
       <button id="ntReroute"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg><span>재추천</span></button>
       <button id="ntVia"><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><path d="M12 7.5v6M9 10.5h6"/></svg><span id="ntViaLabel">경유지 추가</span></button>
-      <!-- v299 음량: 누르면 위에 − · + 칸 (안내 음성·경고음 0~200%) -->
-      <button id="ntVol"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6"/><path d="M18 6.5a7.8 7.8 0 0 1 0 11"/></svg><span id="ntVolLabel">음량 100%</span></button>
-      <div id="ntVolBox" class="nt-vol" hidden><button id="ntVolDown" type="button" aria-label="작게">−</button><div class="nv-bar"><i id="ntVolFill"></i><b id="ntVolPct">100%</b></div><button id="ntVolUp" type="button" aria-label="크게">+</button></div>
+      <!-- v299 음량 (v300 운전자 'UI가 구려가지고 스와이프나 터치 잡고 올렸다 내렸다'): 누르면 버튼 위에 세로 막대 — 잡고 올리고 내리거나 톡 눌러 그 높이로 (0~200%, 가운데 눈금 100%) -->
+      <div class="nt-volwrap"><button id="ntVol"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6"/><path d="M18 6.5a7.8 7.8 0 0 1 0 11"/></svg><span id="ntVolLabel">음량 100%</span></button>
+        <div id="ntVolBox" class="nt-vol" hidden><b id="ntVolPct">100%</b><div id="ntVolBar" class="nv-bar" role="slider" aria-label="음량" aria-valuemin="0" aria-valuemax="200" aria-valuenow="100"><i id="ntVolFill"></i><u></u><s id="ntVolKnob"></s></div></div></div>
       <div id="ntVer" class="nt-ver"></div>
       <button id="ntSearch"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><span>목적지 검색</span></button>
       <!-- 새 버전이 나와 있을 때만: 누르면 새 버전으로 (길안내 중이었으면 같은 목적지로 이어서 안내) -->
@@ -2741,8 +2756,8 @@
 </div>
 
 <!-- 버전을 붙여 새 index.html 이 예전 app.js(브라우저 캐시)와 섞여 로딩되지 않게 한다. 배포 때마다 올린다. -->
-<script src="icons.js?v=2026.11.16-299"></script>
-<script src="img/ai/picks.js?v=2026.11.16-299"></script>
-<script src="app.js?v=2026.11.16-299"></script>
+<script src="icons.js?v=2026.11.16-300"></script>
+<script src="img/ai/picks.js?v=2026.11.16-300"></script>
+<script src="app.js?v=2026.11.16-300"></script>
 </body>
 </html>

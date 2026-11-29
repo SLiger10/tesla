@@ -71,7 +71,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-299'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-300'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -1186,6 +1186,10 @@
       N.Event.addListener(this.map, 'dragstart', onUserPan);
       // 배율이 바뀌면 회전 화살표의 화살촉 크기를 다시 맞춘다
       N.Event.addListener(this.map, 'zoom_changed', () => { clearTimeout(this._arrowT); this._arrowT = setTimeout(() => { this.routeZoom(); this.drawArrow(); this.drawLeg(); }, 120); });
+      // v300 (운전자 '확대 축소에 따라서 생긴게 너무 달라져' — 화살촉이 몸통의 3~4배): 화살촉은 미터로, 몸통은 화면 픽셀로 그린다. 확대·축소
+      //   애니메이션이 120ms 보다 길면 중간 배율로 그린 화살표가 그대로 남아 화살촉만 커지거나 작아졌다 — 지도가 멈출(idle) 때마다
+      //   마지막으로 그린 뒤 배율이 바뀌었으면 그 배율로 다시 그린다
+      N.Event.addListener(this.map, 'idle', () => { const z = this.map.getZoom(); if (this._idleZ !== z) { this._idleZ = z; this.routeZoom(); this.drawArrow(); this.drawLeg(); } });
       this.setTraffic(prefs.traffic);
       // v230: 밤에 GL 지도를 만들면 다크 스타일이 준비될 때까지 지도 그림을 숨긴다(낮 스타일이 먼저 번쩍이지 않게, 최대 12초)
       if (this.gl && state.night && !state.tnFilter) {
@@ -1431,7 +1435,9 @@
       if (g.shaft.length >= 2) this._legObjs.push(line(H.inner, '#ffffff', 69));
       this._legObjs.push(head(g.headIn, '#ffffff', 69));
     },
-    pxZoom(z) { return this.gl ? z + 1 : z; },   // v211: GL 지도는 같은 배율에서 래스터의 두 배 크기로 그린다 (화살촉 크기 계산용)
+    // v211: GL 지도는 같은 배율에서 옛 래스터 식의 두 배 크기로 그린다 (화살촉 크기 계산용). v300 (운전자 사진 — 화살촉이 몸통의 3~4배):
+    //   지금은 네이버 그림(래스터) 지도도 같은 배율로 그린다 — 지도에서 잰 화살촉이 래스터에서만 두 배(배율 14: 18.5 → 37px)였다. 둘 다 배율 + 1
+    pxZoom(z) { return z + 1; },
     // v208: 배율이 바뀌면 경로선 굵기를 맞춘다 (0.1px 넘게 달라진 조각만)
     routeZoom() {
       if (!this.route || !this.map) return;
@@ -5907,33 +5913,41 @@
     setTimeout(() => { if (!el.classList.contains('open')) el.hidden = true; }, 200);
   }
   const toggleTray = () => ($('#navTray').classList.contains('open') ? closeTray() : openTray());
-  // v299 음량 (위치 띠를 눌러 올라온 버튼 줄의 '음량'): − · + 로 10% 씩, 누를 때마다 그 크기로 '띵' 한 번. 버튼 줄은 만지는 동안 내려가지 않는다
+  // v299 음량 (위치 띠를 눌러 올라온 버튼 줄의 '음량'). v300 (운전자 'UI가 구려가지고 스와이프나 터치 잡고 올렸다 내렸다 할 수 있게'):
+  //   '음량'을 누르면 버튼 위에 세로 막대 — 잡고 올리고 내리거나 톡 눌러 그 높이로. 0~200% (5% 단위), 가운데 눈금 100%.
+  //   움직이는 동안 0.35초마다, 손을 떼면 한 번 그 크기로 '띵'. 버튼 줄은 만지는 동안 내려가지 않는다
   const volPct = () => Math.round(prefs.vol * 100);
+  const volUi = { drag: false, beepAt: 0 };
   function volShow(on) {
     const box = $('#ntVolBox');
     if (!box) return;
-    box.hidden = !on;
-    $('#ntVol').classList.toggle('on', !!on);
+    if (on != null) { box.hidden = !on; $('#ntVol').classList.toggle('on', !!on); }
+    const f = Math.min(1, prefs.vol / 2) * 100;
     $('#ntVolLabel').textContent = '음량 ' + volPct() + '%';
     $('#ntVolPct').textContent = volPct() + '%';
-    $('#ntVolFill').style.width = Math.min(100, prefs.vol * 50) + '%';
-    $('#ntVolDown').disabled = prefs.vol <= 0.001; $('#ntVolUp').disabled = prefs.vol >= 1.999;
+    $('#ntVolFill').style.height = f + '%';
+    $('#ntVolKnob').style.bottom = f + '%';
+    $('#ntVolBar').setAttribute('aria-valuenow', volPct());
   }
-  function volSet(v) {
-    prefs.vol = Math.round(Math.max(0, Math.min(2, v)) * 10) / 10;
+  function volBeep() {
+    if (!actx || prefs.vol <= 0) return;
+    if (actx.state === 'suspended') { try { actx.resume(); } catch (e) { /* 잠김 */ } }
+    const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + 0.02;
+    o.type = 'sine'; o.frequency.value = 880;
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.5, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.2);
+    o.connect(g); g.connect(outNode()); o.start(t0); o.stop(t0 + 0.22);
+  }
+  // quiet: 끄는 중(움직이는 동안)은 0.35초에 한 번만 '띵'
+  function volSet(v, quiet) {
+    prefs.vol = Math.round(Math.max(0, Math.min(2, v)) * 20) / 20;
     store.set('vol', prefs.vol === 1 ? '' : String(prefs.vol));
     if (master.g) master.g.gain.value = prefs.vol;
-    volShow(true);
+    volShow();
     clearTimeout(tray.timer); tray.timer = setTimeout(closeTray, 8000);
-    // 들어보기: 경고음을 꺼 둔 설정이어도 이 한 번은 낸다
-    if (actx && prefs.vol > 0) {
-      if (actx.state === 'suspended') { try { actx.resume(); } catch (e) { /* 잠김 */ } }
-      const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + 0.02;
-      o.type = 'sine'; o.frequency.value = 880;
-      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.5, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.2);
-      o.connect(g); g.connect(outNode()); o.start(t0); o.stop(t0 + 0.22);
-    }
+    const now = Date.now();
+    if (!quiet || now - volUi.beepAt > 350) { volUi.beepAt = now; volBeep(); }
   }
+  const volFromY = (y) => { const r = $('#ntVolBar').getBoundingClientRect(); return 2 * Math.max(0, Math.min(1, (r.bottom - y) / Math.max(1, r.height))); };
   function startNav(quiet) {
     if (!nav.pts) return;
     // v192 (2026-11-23 09:57 테슬라 오류 'Cannot read properties of null (reading 'name')' — 경로 카드의 '안내 시작'을 눌렀는데 목적지가 비어 있었다):
@@ -7145,8 +7159,8 @@
     { id: 1060, at: [37.28315, 127.10385], h: 360, why: "네이버 신갈분기점 북행 '인천, 원주' 355m(원주 길) · 313m(인천 길): 본선 서울 4 + 출구 인천·인천·원주, 표지 2",
       br: { 1: { pic: 'jxs_1060', lanes: [['서울'], ['서울'], ['서울'], ['서울'], ['인천'], ['인천'], ['원주']], cols: { p: 'nnp', g: 'ggn' },
         next: [['원주', 'p'], ['인천', 'g']], sign: { l: [['서울'], 1, 'd'], r: [['인천', '원주'], 50, 'r'] },
-        // v299 (운전자가 네이버 그림의 '원주'를 가리키며 '네이버처럼 저렇게 글씨가 나와줘야지'): 오른쪽으로 휘어 나가는 원주 차로 글자는 차로 바닥을 따라 위로 기울여
-        rot: { 6: -26 } } },
+        // v299 (운전자가 네이버 그림의 '원주'를 가리키며 '네이버처럼 저렇게 글씨가 나와줘야지'), v300 ('1번처럼만'): 원주 차로 글자는 네이버처럼 바닥에 칠한 글씨 (skewX 52°)
+        rot: { 6: 52 } } },
       boards: { l: JXB(0.12, 0.53), r: JXB(0.57, 0.86) }, vy: 0.32 },   // v298c: 네이버처럼 지평선이 높은 그림 (tools/jx_scene2.py use · SPOTS vy)
     { id: 1020, at: [37.400568, 127.100206], h: 337, why: "네이버 판교분기점 서울TG 쪽 '일산, 구리' 342m(구리 길) · 308m(일산 길) · 서울 352m: 본선 서울 4 + 출구 3, 표지 1",
       br: {
@@ -7630,7 +7644,7 @@
           }
           const rt = jxSp && jxSp.rot && jxSp.rot[k];
           const fs = (set ? ' fs' : '') + (rt ? ' rot' : '');
-          if (rt) pos += ';--rot:' + (mir ? -rt : rt) + 'deg';
+          if (rt) pos += ';--rot:' + (mir ? -rt : rt) + 'deg;--rdx:' + (mir ? -4 : 4) + 'cqw';
           // v259: 이름이 없으면 비우지 않고 그 갈래의 노선 방패 (네 글자 넘는 길 이름에 짧은 이름도 없을 때)
           if (!nm.length) {
             const no = p[2] ? goNo : otNo;
@@ -9063,7 +9077,10 @@
     const np = $('#navPanel'), sb = $('#searchBtn');
     // 안내 패널(맨 밑 '안내 종료' 줄)과 그 밑 경고 사이를 조금 띄운다 (2026-11-14: 너무 붙어 보임)
     // 단속 서랍은 패널 바로 밑에 붙는다. 그 밑의 다음 단속 등은 서랍 아래 여백(14px)+간격(8px)만큼 떨어진다
-    setVar('--tl-top', !np.hidden ? np.getBoundingClientRect().bottom - base.top : 58);
+    // v300 (운전자 '목적지 설정 안 하고 과속단속이나 안내가 나왔을 때 … 평소에는 위로 보이다가 터치하면서 목적지 검색이 나오면 슬라이드로 밑으로'):
+    //   길안내가 아니면 경고 묶음은 맨 위(검색 버튼 자리)에 두고, 터치로 검색 버튼이 보이는 동안만 CSS 가 그 밑으로 미끄러뜨린다(al-free · chrome-on)
+    setVar('--tl-top', !np.hidden ? np.getBoundingClientRect().bottom - base.top : 14);
+    app.classList.toggle('al-free', np.hidden);
     const anchor = !np.hidden ? np : !sb.hidden ? sb : null;
     if (anchor) {
       const r = anchor.getBoundingClientRect();
@@ -10912,6 +10929,7 @@
   let chromeTimer = 0;
   function showChrome() {
     $('#map').classList.remove('chrome-hidden');
+    $('#app').classList.add('chrome-on');   // v300: 경고 묶음이 검색 버튼 밑으로 비킨다
     clearTimeout(chromeTimer);
     chromeTimer = setTimeout(hideChrome, CHROME_MS);
   }
@@ -10922,8 +10940,10 @@
       return;
     }
     $('#map').classList.add('chrome-hidden');
+    $('#app').classList.remove('chrome-on');
   }
   document.addEventListener('pointerdown', showChrome, { capture: true, passive: true });
+  if (!$('#map').classList.contains('chrome-hidden')) $('#app').classList.add('chrome-on');   // v300: 처음엔 버튼이 보인다
 
   // 지도 방향: 진행 방향이 위(주행 화면) ↔ 북쪽 고정. 지도 오른쪽 버튼으로 바로 바꾼다.
   const ICON_HUP = '<svg viewBox="0 0 24 24"><path d="M12 3.5 18 19l-6-3.4L6 19z" fill="currentColor" stroke="none"/></svg>';
@@ -11444,8 +11464,18 @@
   };
   $('#ntSearch').onclick = () => { closeTray(); openSearch('dest'); };
   $('#ntVol').onclick = () => { volShow($('#ntVolBox').hidden); clearTimeout(tray.timer); tray.timer = setTimeout(closeTray, 8000); };
-  $('#ntVolDown').onclick = () => volSet(prefs.vol - 0.1);
-  $('#ntVolUp').onclick = () => volSet(prefs.vol + 0.1);
+  (() => {
+    const bar = $('#ntVolBar');
+    const end = (e) => { if (!volUi.drag) return; volUi.drag = false; bar.classList.remove('drag'); volSet(volFromY(e.clientY)); };
+    bar.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      try { bar.setPointerCapture(e.pointerId); } catch (err) { /* 시험 이벤트 */ }
+      volUi.drag = true; bar.classList.add('drag'); volSet(volFromY(e.clientY), true);
+    });
+    bar.addEventListener('pointermove', (e) => { if (volUi.drag) volSet(volFromY(e.clientY), true); });
+    bar.addEventListener('pointerup', end);
+    bar.addEventListener('pointercancel', end);
+  })();
   $('#ntUpdate').onclick = () => { closeTray(); goUpdate(); };
   $('#updBtn').onclick = goUpdate;
   $('#navEnd').onclick = () => { endNav(); say('안내를 종료합니다.', 1); };
@@ -11461,6 +11491,9 @@
     const mb = $('#camMissBtn');
     if (mb) corner.appendChild(mb);
     corner.appendChild(fw);
+    // v300 (운전자 '업데이트 버튼은 이제 의견 오른쪽에 나타나도록'): 새 버전이 있을 때만 '의견' 바로 오른쪽에 동그란 '업데이트'
+    const ub = $('#updBtn');
+    if (ub) corner.appendChild(ub);
     if (fp) corner.appendChild(fp);
   })();
   // ---------- v202 '잘못된 정보 신고' 하나로 (2026-11-24 운전자 '틀림 놓침에서 틀림 없애고 놓침을 잘못 된 정보 신고로 바꾸고') ----------

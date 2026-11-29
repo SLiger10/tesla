@@ -1719,10 +1719,9 @@
       r.noButton = !vis('#ntUpdate') && !vis('#updBtn');
       t.closeTray(); await wait(220);
       t.upd.newer = '2026.11.14-99'; t.renderUpdBtn();
-      // 작은 '업데이트' 버튼은 띠를 안 눌러도 오른쪽 위에 늘 보인다 (운전 중에도)
-      const ub = document.getElementById('updBtn').getBoundingClientRect(), app = document.getElementById('app').getBoundingClientRect();
-      const trb = document.querySelector('.trip').getBoundingClientRect();
-      r.smallBtn = vis('#updBtn') && ub.height <= 34 && ub.right > app.right - 80 && ub.bottom <= trb.top + 1 && ub.bottom > trb.top - 30; // v263: 오른쪽 아래 주행 기록 카드 바로 위
+      // 작은 '업데이트' 버튼은 띠를 안 눌러도 늘 보인다 (운전 중에도). v300 (운전자 '업데이트 버튼은 이제 의견 오른쪽에'): 왼쪽 아래 '의견' 바로 오른쪽, 같은 크기
+      const ub = document.getElementById('updBtn').getBoundingClientRect(), fb = document.querySelector('.fbcorner .fbbtn').getBoundingClientRect();
+      r.smallBtn = vis('#updBtn') && ub.left >= fb.right && ub.left - fb.right <= 14 && Math.abs(ub.bottom - fb.bottom) <= 3 && Math.abs(ub.height - fb.height) <= 2;
       t.openTray(); await wait(40);
       r.button = vis('#ntUpdate') && /새 버전 11\.14-99/.test(text('#ntVer'));
       t.closeTray(); await wait(220);
@@ -2984,7 +2983,7 @@
     { id: 'S190', name: "S190 a route shield only on the branch that really is that road (v294, parent session: 하남IC in-ramp board showed ㉟ on '서울 판교' where Naver has ⑩⓪ — ㉟ belongs to '대전 호법'): no shield on in-ramp splits (하남IC '서울, 판교') or after leaving the expressway (수원신갈IC '오산, 신갈', 송파IC '위례'); 신갈분기점 '대전' ①, '원주, 인천' ⑤⓪, 하남분기점 ⑩⓪ and the 하남IC '서울, 대전' entry ㉟ stay", fn: s190 },
     { id: 'S191', name: "S191 the junction picture stays through an in-ramp split right after it, as Naver does (v298, parent session; keys' Naver 신갈분기점 남행: after '원주, 인천' the card turns to '↑ 58m 원주' and the picture stays): 60 m and 20 m before 신갈분기점 '원주' 직진 the '원주, 인천' picture is still up; 판교분기점 '구리, 성남' (more than 250 m on) is not held", fn: s191 },
     { id: 'S192', name: "S192 per-spot junction pictures where the driver drives (v298, parent session '곳마다 그림 만들어', keys' Naver 330 m): 판교분기점 '일산, 구리' on the 구리 route shows jxs_1020 with only the two 구리 lanes painted pink, lane names 서울 ×4 · 일산 안양 · 구리 성남 ×2 and the one exit board '수도권제1순환 고속도로'; 수원신갈IC keeps the shape picture until both day and night jxs_303 exist, then 대전 ×4 · 수원 신갈 ×2 under one centred board; 서하남IC jxs_839 has both boards on the right", fn: s192 },
-    { id: 'S193', name: "S193 navigation volume from the bottom strip (v299, driver feedback 2026-11-29 '내비게이션 음량 조절을 했으면 좋겠습니다', '독바쪽 누르면 설정 가능하게끔'): tapping the strip opens the button row with '음량 100%'; '음량' opens − / +; each press moves 10% between 0% and 200%, is kept on the device, and sets the gain every beep and recorded voice goes through (browser speech gets the same volume up to 100%)", fn: s193 },
+    { id: 'S193', name: "S193 navigation volume from the bottom strip (v299, driver feedback 2026-11-29 '내비게이션 음량 조절을 했으면 좋겠습니다', '독바쪽 누르면 설정 가능하게끔'; v300 'UI가 구려가지고 스와이프나 터치 잡고 올렸다 내렸다'): tapping the strip opens the button row with '음량 100%'; '음량' opens a vertical bar you drag or tap (0% bottom, 100% middle, 200% top, 5% steps); the value is kept on the device, and sets the gain every beep and recorded voice goes through (browser speech gets the same volume up to 100%)", fn: s193 },
     { id: 'S194', name: "S194 one off-route, one reroute (v300, driver 2026-11-30 '이탈이 너무 잦은데?' · '2번 3번 계속 경로 이탈을 하는 거 같더라고 새 경로를 찾으면서'; tester trips #7rol 14:14 and #u0cs 23:42 of 11-29: the held reroute answer was dropped 2 s after it came while the car was still turning onto it 6-21 m away, then '경로를 벗어났습니다' again 20 s later): (a) a car turning slowly onto the new road (60° off, 14 km/h, fixes every 0.2 s) keeps the held answer and gets on it — one route call, one '경로를 벗어났습니다', one '새 경로로 안내합니다'; (b) when two held answers on a parallel road 40 m away are dropped and the app asks again 20 s later, '경로를 벗어났습니다' is still said once; (c) an answer on a road the car only crosses is still dropped soon after, and the first departure is still caught within 50 m", fn: s194 },
     { id: 'S184', name: "S184 a passed camera switches off at once (v289, driver '과속 단속이 지나 갔는데도 계속 속도가 떠 있는 경우가 있어서 … 지나가면 그냥 신호 과속 표시를 꺼 줘야'): two synthetic 60 cameras at 72 km/h — at the first fix past the pole the red over-speed card, the speed row and the red speedometer go off and '통과' lasts no more than 30 m or 2 s; a camera point 90 m off the road clears within 25 m of the closest approach (it used to stay 120 m more behind the 80 m gate); a 20 m GPS jump back after passing does not bring it back; with fixes every 2 s it is gone at the next fix", fn: s184 },
     { id: 'S183', name: "S183 arrival near the destination (v288, driver '어느순간 길안내를 계속 못찾아서 이거 확인좀 해주고 개선해 줘'): synthetic block — the car leaves a route that loops around the block and comes up the side street to the route end; one reroute, the loop answer is shown with a '목적지 근처예요 · 안내 종료' button, and 40 m from the end it says '목적지 부근입니다'; a rejected answer is not re-asked at once and a stop 110 m away ends guidance after 3 s; crawling on a direct route does not end early; a start 200 m away does not end; an OSM parking entrance and GPS loss end it; a loop answer inside 150 m ends it without showing", fn: s183 },
@@ -7163,9 +7162,10 @@
       // (b) GL 배율: 화살촉 밑변을 미터로 재서 그 배율(GL 이면 + 1)의 1px 미터와 비교
       r.b = { gl: !!m.gl, px18: m.pxZoom ? m.pxZoom(18) : null };
       if (naverOn && m._arrowObjs && m._arrowObjs[1]) {
-        const h = tri(m._arrowObjs[1]), z = m.map.getZoom(), zp = m.pxZoom(z);
-        const mpp = 156543.03392 * Math.cos(h[0].lat * Math.PI / 180) / Math.pow(2, zp);
-        r.b.z = z; r.b.headPx = Math.round(hav(h[1], h[2]) / mpp * 10) / 10; r.b.want = Math.round(2 * t.arrowPx(z).half * 10) / 10;
+        // v300: 화살촉 밑변을 지도의 화면 좌표로 잰다 (배율 식으로 재면 앱과 같은 가정이라 틀려도 맞게 나왔다 — 래스터에서 두 배였다)
+        const h = tri(m._arrowObjs[1]), z = m.map.getZoom(), pr = m.map.getProjection();
+        const o1 = pr.fromCoordToOffset(new naver.maps.LatLng(h[1].lat, h[1].lng)), o2 = pr.fromCoordToOffset(new naver.maps.LatLng(h[2].lat, h[2].lng));
+        r.b.z = z; r.b.headPx = Math.round(Math.hypot(o1.x - o2.x, o1.y - o2.y) * 10) / 10; r.b.want = Math.round(2 * t.arrowPx(z).half * 10) / 10;
         r.b.shaft = m._arrowObjs[0].getOptions('strokeWeight'); r.b.wantShaft = t.arrowPx(z).shaft;
       }
       // (c) 지운 화살표를 다시 붙여 본다 (네이버 GL 이 잠시 뒤 다시 붙이는 것 흉내)
@@ -7199,7 +7199,7 @@
     }
     const a = r.a || {}, b = r.b || {}, c = r.c || {}, d = r.d || {}, e = r.e || {}, da = d.after || {};
     const ok = a.w18 === 16 && a.w19 === 16 && a.w20 === 16 && a.w21 === 16 && a.a18 === a.a20 &&
-      b.px18 === (b.gl ? 19 : 18) && (!b.gl || (Math.abs(b.headPx - b.want) <= 1 && b.shaft === b.wantShaft)) &&
+      b.px18 === 19 && (b.headPx == null || (Math.abs(b.headPx - b.want) <= 1.5 && b.shaft === b.wantShaft)) &&
       (c.n == null || (c.n === 4 && c.hidden && c.gone && c.now === 4)) &&
       d.arrow === 4 && d.leg === 0 && d.joined && d.tipToBld >= 36 && d.tipToBld <= 44 /* v246: 건물(60m) 쪽으로 20m 까지만, 나머지는 점선 */ &&
       da.arrow === 0 && da.leg === 0 && !da.joined && !da.active &&
@@ -9002,26 +9002,27 @@
   //   (c) 서하남IC '강동, 서하남': jxs_839 (구리 대전 ×4 · 강동 서하남 ×2, 표지 둘 다 오른쪽 — 경로 표지 70% · 다른 갈래 44%)
   async function s193() {
     const t = T(), r = {};
-    const click = async (sel, n) => { for (let i = 0; i < (n || 1); i++) { $(sel).click(); await sleep(20); } };
     const st = () => ({ label: text('#ntVolLabel'), pct: text('#ntVolPct'), box: visible('#ntVolBox'), vol: t.prefs.vol, kept: localStorage.getItem(Object.keys(localStorage).find((k) => /vol$/.test(k)) || '__none'),
-      gain: t.volGain(), down: $('#ntVolDown').disabled, up: $('#ntVolUp').disabled });
+      gain: t.volGain(), fill: $('#ntVolFill').style.height });
+    // 막대 위 높이 f(0 = 아래 끝, 1 = 위 끝)에서 누르고(·끌고) 뗀다
+    const ptr = (type, f) => { const b = $('#ntVolBar').getBoundingClientRect(); $('#ntVolBar').dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, clientX: b.left + b.width / 2, clientY: b.bottom - f * b.height })); };
     try {
       await resetApp(); softReset();
       t.volSet(1); t.closeTray(); await sleep(250);
       $('#roadName').click(); await sleep(300);
       r.a = Object.assign(st(), { tray: visible('#navTray'), btn: visible('#ntVol') });
-      await click('#ntVol'); await sleep(50); r.b = st();
-      await click('#ntVolUp', 3); r.c = st();
-      await click('#ntVolDown', 20); r.d = st();
-      await click('#ntVolUp', 25); r.e = st();
+      $('#ntVol').click(); await sleep(50); r.b = st();
+      ptr('pointerdown', 0.65); r.c0 = st(); ptr('pointermove', 0.4); ptr('pointermove', 0.25); r.c1 = st(); ptr('pointerup', 0.25); r.c = st();
+      ptr('pointerdown', -0.2); ptr('pointerup', -0.2); r.d = st();
+      ptr('pointerdown', 1.3); ptr('pointerup', 1.3); r.e = st();
+      r.open = visible('#navTray');
     } finally {
       t.volSet(1); t.closeTray(); softReset();
     }
-    const a = r.a || {}, b = r.b || {}, c = r.c || {}, d = r.d || {}, e = r.e || {};
-    const ok = a.tray && a.btn && a.label === '음량 100%' && !a.box && b.box && b.label === '음량 100%' &&
-      c.label === '음량 130%' && c.pct === '130%' && Math.abs(c.vol - 1.3) < 1e-9 && c.kept === '1.3' && Math.abs(c.gain - 1.3) < 1e-6 &&
-      d.vol === 0 && d.label === '음량 0%' && d.down && !d.up && d.gain === 0 &&
-      e.vol === 2 && e.label === '음량 200%' && e.up && !e.down && Math.abs(e.gain - 2) < 1e-6;
+    const a = r.a || {}, b = r.b || {}, c0 = r.c0 || {}, c1 = r.c1 || {}, c = r.c || {}, d = r.d || {}, e = r.e || {};
+    const ok = a.tray && a.btn && a.label === '음량 100%' && !a.box && b.box && b.pct === '100%' && b.fill === '50%' &&
+      Math.abs(c0.vol - 1.3) < 1e-9 && Math.abs(c1.vol - 0.5) < 1e-9 && c.label === '음량 50%' && c.kept === '0.5' && Math.abs(c.gain - 0.5) < 1e-6 && c.fill === '25%' &&
+      d.vol === 0 && d.label === '음량 0%' && d.gain === 0 && e.vol === 2 && e.label === '음량 200%' && e.fill === '100%' && Math.abs(e.gain - 2) < 1e-6 && r.open;
     return { status: ok ? 'PASS' : 'FAIL', detail: JSON.stringify(r) };
   }
   async function s192() {
