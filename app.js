@@ -71,7 +71,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-300'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-301'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -555,7 +555,9 @@
   function pickVoice() {
     if (!hasTTS) return;
     const vs = speechSynthesis.getVoices();
-    koVoice = vs.find((v) => /^ko/i.test(v.lang)) || null;
+    // v300 (운전자 'PC에서 음량을 줄이는데 경고음만 줄고'): 크롬의 인터넷 음성('Google 한국의')은 음량 값을 무시한다 — 이 기기 음성(Microsoft 등)을 먼저
+    const ko = vs.filter((v) => /^ko/i.test(v.lang));
+    koVoice = ko.find((v) => v.localService) || ko[0] || null;
   }
   let voicesSettled = false; // 음성 목록이 늦게 오는 기기 대비: 2.5초 뒤에도 비어 있으면 음성 없음으로 본다
   // v183: 음성 목록이 늦게 오는지 기록한다 (리눅스 크롬은 첫 말하기 때 음성 엔진을 띄우고 그 뒤에야 목록을 채울 수 있다)
@@ -620,6 +622,8 @@
   function speak(text, urgent, onFail, onEnd, force) {
     if (!prefs.voice || !audioUnlocked) return false;
     if (vcUse()) return vcSpeak(text, urgent, onFail, onEnd);   // v278: 음성이 안 되는 브라우저(테슬라)는 녹음 조각
+    // v300: 브라우저 음성이 이 음량을 못 내면(100% 넘게, 또는 음량을 무시하는 인터넷 음성) 녹음 조각으로 — 조각에 없는 문장만 브라우저 음성
+    if (prefs.vol !== 1 && vcOn() && actx && (prefs.vol > 1 || (koVoice && koVoice.localService === false)) && vcSpeak(text, urgent, onFail, onEnd)) return true;
     text = unmark(text);
     if (!hasTTS || (tts.broken && !force)) { ttsNotice(); return false; }   // force: 소리 테스트는 늘 말해 본다
     // 한국어 음성이 없는 기기(다른 말 음성만 있음)에서 외국어 음성으로 읽으면 알아들을 수 없으므로 경고음으로 대신한다.
