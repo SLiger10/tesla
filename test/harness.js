@@ -2985,6 +2985,7 @@
     { id: 'S191', name: "S191 the junction picture stays through an in-ramp split right after it, as Naver does (v298, parent session; keys' Naver 신갈분기점 남행: after '원주, 인천' the card turns to '↑ 58m 원주' and the picture stays): 60 m and 20 m before 신갈분기점 '원주' 직진 the '원주, 인천' picture is still up; 판교분기점 '구리, 성남' (more than 250 m on) is not held", fn: s191 },
     { id: 'S192', name: "S192 per-spot junction pictures where the driver drives (v298, parent session '곳마다 그림 만들어', keys' Naver 330 m): 판교분기점 '일산, 구리' on the 구리 route shows jxs_1020 with only the two 구리 lanes painted pink, lane names 서울 ×4 · 일산 안양 · 구리 성남 ×2 and the one exit board '수도권제1순환 고속도로'; 수원신갈IC keeps the shape picture until both day and night jxs_303 exist, then 대전 ×4 · 수원 신갈 ×2 under one centred board; 서하남IC jxs_839 has both boards on the right", fn: s192 },
     { id: 'S193', name: "S193 navigation volume from the bottom strip (v299, driver feedback 2026-11-29 '내비게이션 음량 조절을 했으면 좋겠습니다', '독바쪽 누르면 설정 가능하게끔'): tapping the strip opens the button row with '음량 100%'; '음량' opens − / +; each press moves 10% between 0% and 200%, is kept on the device, and sets the gain every beep and recorded voice goes through (browser speech gets the same volume up to 100%)", fn: s193 },
+    { id: 'S194', name: "S194 one off-route, one reroute (v300, driver 2026-11-30 '이탈이 너무 잦은데?' · '2번 3번 계속 경로 이탈을 하는 거 같더라고 새 경로를 찾으면서'; tester trips #7rol 14:14 and #u0cs 23:42 of 11-29: the held reroute answer was dropped 2 s after it came while the car was still turning onto it 6-21 m away, then '경로를 벗어났습니다' again 20 s later): (a) a car turning slowly onto the new road (60° off, 14 km/h, fixes every 0.2 s) keeps the held answer and gets on it — one route call, one '경로를 벗어났습니다', one '새 경로로 안내합니다'; (b) when two held answers on a parallel road 40 m away are dropped and the app asks again 20 s later, '경로를 벗어났습니다' is still said once; (c) an answer on a road the car only crosses is still dropped soon after, and the first departure is still caught within 50 m", fn: s194 },
     { id: 'S184', name: "S184 a passed camera switches off at once (v289, driver '과속 단속이 지나 갔는데도 계속 속도가 떠 있는 경우가 있어서 … 지나가면 그냥 신호 과속 표시를 꺼 줘야'): two synthetic 60 cameras at 72 km/h — at the first fix past the pole the red over-speed card, the speed row and the red speedometer go off and '통과' lasts no more than 30 m or 2 s; a camera point 90 m off the road clears within 25 m of the closest approach (it used to stay 120 m more behind the 80 m gate); a 20 m GPS jump back after passing does not bring it back; with fixes every 2 s it is gone at the next fix", fn: s184 },
     { id: 'S183', name: "S183 arrival near the destination (v288, driver '어느순간 길안내를 계속 못찾아서 이거 확인좀 해주고 개선해 줘'): synthetic block — the car leaves a route that loops around the block and comes up the side street to the route end; one reroute, the loop answer is shown with a '목적지 근처예요 · 안내 종료' button, and 40 m from the end it says '목적지 부근입니다'; a rejected answer is not re-asked at once and a stop 110 m away ends guidance after 3 s; crawling on a direct route does not end early; a start 200 m away does not end; an OSM parking entrance and GPS loss end it; a loop answer inside 150 m ends it without showing", fn: s183 },
     { id: 'S182', name: "S182 section card like Naver (v286, driver '구간 평균 나와있는 숫자는 노란색으로 네이버지도랑 맞춰 주고 몇 키로 구간 단속인지 안 나와 있어서 … 평균속도 밑으로 표기'): 900 m into the 서울TG 100 section, day and night, the speed row's 구간평균 number is yellow on a dark chip and the section card shows a red-ring '100' sign in dark ink (the old '제한 100' text was white on the light card), 남은 구간 and the time; the card touches neither the route strip nor the docked bar", fn: s182 },
@@ -8641,6 +8642,123 @@
       b.held === 1 && b.heldNow && b.kept && !b.cand && b.reroutes === 0 && !b.parShown && b.onRoute && b.spoke === 0 &&
       c.applied && !c.cand && c.spoke === 1 &&
       d.heldD && d.eastAt !== null && d.ok === 1 && d.eastShown && d.spoke === 1 && d.onRoute;
+    return { pass: !!ok, detail: JSON.stringify(r) };
+  }
+
+  // S194 (v300, 운전자 2026-11-30 '이탈이 너무 잦은데?', '목적지대로 가지 않고 갈 때 … 2번 3번 계속 경로 이탈을 하는 거 같더라고 새 경로를 찾으면서'):
+  //   11-29 테스터 주행 #7rol 14:14 · #u0cs 23:42 과 /events v280 뒤 6쌍: 이탈 → 새 경로 지켜보기 → 2초 만에 버림(차가 그 길 6~21m 옆에서
+  //   59~86° 비스듬히 돌아 들어가는 중) → 20초 뒤 '경로를 벗어났습니다' 또. 테슬라 GPS 는 1초에 10번(여기서도 0.2초마다).
+  //   (a) 시속 14km 로 천천히 오른쪽 길로 돌아 들어가는 차: 새 경로를 버리지 않고 올라타면 쓴다 — 길찾기 한 번, '벗어났습니다' 한 번
+  //   (b) 지켜보던 답 둘이 옆 40m 나란한 길이라 버려지고 20초 뒤 다시 물어도 '경로를 벗어났습니다'는 한 번만 (새 경로 안내는 그대로)
+  //   (c) 차가 가로지르기만 하는 길(교차로에서 직진)의 답은 지나간 뒤 곧 버린다 · 처음 벗어남은 예전처럼 빨리 (꺾고 50m 안에서 다시 찾기)
+  async function s194() {
+    const t = T(), r = {};
+    const mk = (pts, name, guideTxt) => {
+      const P = pts.map((q) => ({ lat: round6(q.lat), lng: round6(q.lng) }));
+      const cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + hav(P[i - 1], P[i]));
+      const total = cum[cum.length - 1], n = P.length;
+      const guide = (guideTxt ? [{ i: 3, t: 3, s: guideTxt, d: r0(cum[3]), ms: r0(cum[3] / 14 * 1000) }] : []).concat([{ i: n - 1, t: 88, s: '목적지', d: r0(total), ms: r0(total / 14 * 1000) }]);
+      return { route: { distance: r0(total), duration: r0(total / 14 * 1000), tollFare: 0, fuelPrice: 0, path: P.map((q) => [q.lng, q.lat]), guide,
+        sections: [{ i: 0, n, name, speed: 50, cong: 1 }] }, P, cum, total, dest: { name: '시험 목적지', addr: '', lat: P[n - 1].lat, lng: P[n - 1].lng } };
+    };
+    const line = (from, h, len, step) => { const out = []; for (let s = 0; s <= len; s += step || 20) out.push(dest(from, h, s)); return out; };
+    const O = dest(NAV_ORIGIN, 90, 94000);
+    const R = mk(line(O, 0, 3000), '곧은로', '곧은로에서 좌회전');
+    const voices = (mark, re) => t.alertLog.slice(mark ? t.alertLog.indexOf(mark) + 1 : 0).map((e) => e.text).filter((x) => re.test(x)).length;
+    const markLog = () => t.alertLog[t.alertLog.length - 1] || null;
+    const OFF = /경로를 벗어났습니다/, NEW = /새 경로로 안내/;
+    const routeName = () => (t.nav.route && t.nav.route.sections && t.nav.route.sections[0].name) || '';
+    const settle = async () => { await new Promise((res) => setTimeout(res, 0)); await waitFor(() => !t.nav.busy, 3000, 10); };
+    const start = async () => {
+      await resetApp(); softReset();
+      stub.canned['/route'] = R.route;
+      await planAndStart(R);
+      for (let m = 20; m <= 400; m += 16) feed(dest(O, 0, m), 14, 0);
+    };
+    const turnPt = dest(O, 0, 400);
+    try {
+      // (a) 400m 에서 30° 쪽으로 천천히(4m/s, 0.2초마다) 빠진다. 다시 찾을 때 답: 차 9m 북쪽에서 동쪽으로 가는 길(차는 60° 비스듬)
+      await start();
+      let road = null, calls = 0;
+      stub.canned['/route'] = () => {
+        calls++;
+        if (!road) { const C = t.state.fix; road = mk(line(dest(dest(C, 0, 9), 270, 10), 90, 1500, 10), '동쪽길', '동쪽길에서 우회전'); }
+        return road.route;
+      };
+      const logA = markLog(), heldA = t.nav.heldN, rejA = t.nav.heldRej, okA = t.nav.heldOk;
+      let p = turnPt, askedAt = null, roadAt = null, k = 0;
+      for (let s = 0.8; s <= 140 && k < 400; s += 0.8, k++) {
+        if (askedAt === null) {
+          p = dest(turnPt, 30, s);
+          feed(p, 4, 30, { dt: 200 });
+          await settle();
+          if (calls) askedAt = s;
+        } else if (k - Math.round(askedAt / 0.8) <= 12) {   // 답을 받은 뒤 2.4초 더 비스듬히 (교차로를 천천히 도는 중)
+          p = dest(p, 30, 0.8);
+          feed(p, 4, 30, { dt: 200 });
+          await settle();
+        } else {   // 그 길에 올라 동쪽으로
+          const C = road.P[0];
+          p = dest(C, 90, hav(C, p) + 0.8);
+          feed(p, 4, 90, { dt: 200 });
+          await settle();
+          if (roadAt === null && routeName() === '동쪽길') roadAt = k;
+          if (roadAt !== null && k - roadAt > 10) break;
+        }
+      }
+      r.a = { askedAt, calls, held: t.nav.heldN - heldA, rej: t.nav.heldRej - rejA, ok: t.nav.heldOk - okA, roadAt: roadAt !== null, route: routeName(),
+        off: voices(logA, OFF), neu: voices(logA, NEW), onRoute: t.nav.onRoute };
+      t.endNav();
+
+      // (b) 동쪽으로 꺾어 12m/s. 답 1·2: 40m 북쪽 나란한 길(버려짐), 답 3: 차가 가는 길
+      await start();
+      const bogus = mk(line(dest(dest(turnPt, 90, 120), 0, 40), 90, 1500), '가짜길', '가짜길에서 우회전');
+      const real = mk(line(turnPt, 90, 2000), '진짜길', '진짜길에서 좌회전');
+      let n = 0, firstAt = null;
+      stub.canned['/route'] = () => (++n <= 2 ? bogus.route : real.route);
+      const logB = markLog(), rejB = t.nav.heldRej;
+      let bogusRoute = false, realAt = null;
+      for (let e = 12; e <= 720; e += 12) {
+        feed(dest(turnPt, 90, e), 12, 90);
+        await settle();
+        if (firstAt === null && n) firstAt = e;
+        if (routeName() === '가짜길') bogusRoute = true;
+        if (realAt === null && routeName() === '진짜길') realAt = e;
+        if (realAt !== null && e - realAt > 60) break;
+      }
+      r.b = { calls: n, firstAt, rej: t.nav.heldRej - rejB, bogusRoute, realAt, off: voices(logB, OFF), neu: voices(logB, NEW), onRoute: t.nav.onRoute };
+      t.endNav();
+
+      // (c) 동쪽으로 꺾은 차의 답이 20m 앞에서 남북으로 가로지르는 길: 차는 곧장 지나간다 → 곧 버리고 다시 물은 답(차가 가는 길)을 쓴다
+      await start();
+      let m2 = 0, crossAt = null, heldAtC = null;
+      const cross = { r: null };
+      stub.canned['/route'] = () => {
+        m2++;
+        if (m2 === 1) { const C = t.state.fix; cross.r = mk(line(dest(dest(C, 90, 20), 180, 60), 0, 1500, 10), '교차길', '교차길에서 좌회전'); return cross.r.route; }
+        return real.route;
+      };
+      const rejC = t.nav.heldRej;
+      let crossRoute = false, realC = null, rejAt = null;
+      for (let e = 12; e <= 480; e += 12) {
+        feed(dest(turnPt, 90, e), 12, 90);
+        await settle();
+        if (crossAt === null && m2) crossAt = e;
+        if (heldAtC === null && t.nav.cand) heldAtC = e;
+        if (rejAt === null && t.nav.heldRej > rejC) rejAt = e;
+        if (routeName() === '교차길') crossRoute = true;
+        if (realC === null && routeName() === '진짜길') realC = e;
+        if (realC !== null && e - realC > 36) break;
+      }
+      r.c = { calls: m2, crossAt, heldAtC, rejAt, rejAfter: rejAt !== null && crossAt !== null ? rejAt - crossAt : null, crossRoute, realC, onRoute: t.nav.onRoute };
+      t.endNav();
+    } finally {
+      await resetApp(); softReset();
+    }
+    const { a = {}, b = {}, c = {} } = r;
+    const ok = a.askedAt !== null && a.calls === 1 && a.held === 1 && a.rej === 0 && a.ok === 1 && a.roadAt && a.route === '동쪽길' && a.off === 1 && a.neu === 1 && a.onRoute &&
+      b.calls === 3 && b.firstAt !== null && b.firstAt <= 48 && b.rej === 2 && !b.bogusRoute && b.realAt !== null && b.off === 1 && b.neu === 1 && b.onRoute &&
+      c.calls === 2 && c.crossAt !== null && c.crossAt <= 48 && c.heldAtC !== null && c.rejAfter !== null && c.rejAfter <= 96 && !c.crossRoute && c.realC !== null && c.onRoute;
     return { pass: !!ok, detail: JSON.stringify(r) };
   }
 

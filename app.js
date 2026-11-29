@@ -157,8 +157,9 @@
   window.addEventListener('online', () => { outboxFlush(); });
   function report(type, data) {
     if (testPage || botLike || devHost || tele.sent >= 40) return; // 검색엔진 로봇·자동화 접속·이 컴퓨터(localhost, v219)는 보고하지 않음
-    const key = type + '|' + (data && data.msg);
-    if (tele.seen.has(key)) return; // 같은 내용은 세션당 한 번만
+    // 같은 내용은 세션당 한 번만. v299: 번호(n)를 붙인 기록은 번호마다 (재탐색 지켜보기는 한 화면에 여러 번 — 첫 번만 남아 순서를 못 봤다)
+    const key = type + '|' + (data && data.msg) + (data && data.n != null ? '|' + data.n : '');
+    if (tele.seen.has(key)) return;
     tele.seen.add(key);
     tele.sent++;
     const body = eventBody(type, data);
@@ -4673,6 +4674,7 @@
     onRoute: false, onCount: 0, gap: 12000, gen: 0, byDemo: false,
     routeCams: null, routeCamList: [], // 경로 위 카메라 (경로가 바뀌면 다시 계산)
     cand: null, candRejects: 0, heldN: 0, heldOk: 0, heldRej: 0,   // v280: 차가 올라타는지 지켜보는 새 경로 (holdRoute)
+    offEp: false, onOdo: null,   // 이탈 한 번(음성은 한 번만): 다시 경로를 200m 따라가야 끝난다 (navUpdate)
   };
 
   function recents() { try { return JSON.parse(store.get('recent') || '[]'); } catch (e) { return []; } }
@@ -5353,7 +5355,7 @@
           break;
         }
         if (fwd.length && res.alternatives) { res.alternatives = fwd; break; }   // 여럿 중 뒤로 도는 것만 뺀다
-        report('info', { msg: 'route reversed at start', step, reroute: String(reroute || ''), kmh: Math.round(state.speedKmh) });
+        report('info', { msg: 'route reversed at start', n: reroute === true && (nav.rerouteN || 0) <= 10 ? (nav.rerouteN || 0) * 10 + step : null, rr: nav.rerouteN || 0, step, reroute: String(reroute || ''), kmh: Math.round(state.speedKmh) });
         if (step >= ROUTE_AHEAD.length - 1) break;   // 140m 앞에서도 뒤로 돌면(막다른 길 등) 그 답을 쓴다
         if (q.option) { if (routeBudget() <= 0) break; routeReqs.push(routeNow()); }
         step++;
@@ -5608,31 +5610,43 @@
     return { ok: false, why: 'off', d: best.d, skew };
   }
   // v280: 바로 쓰지 않은 새 경로를 지켜본다. 차가 그 경로선 위(on)로 두 번(1초 넘게) 보이면 그때 안내를 바꾸고,
-  //   출발점 뒤 줄 서 있는 동안은 기다리고, 그 밖에서 3번(2초 넘게) 보이거나 30초가 지나면 버린다
+  //   출발점 뒤 줄 서 있는 동안은 기다리고, 그 밖에서 벗어남이 이어지거나(v299: 2초·15m, 아래 candFix) 30초가 지나면 버린다
   function holdRoute(c) {
-    c.at = state.fix ? state.fix.t : Date.now(); c.ok = 0; c.okAt = 0; c.bad = 0;
+    c.at = state.fix ? state.fix.t : Date.now(); c.ok = 0; c.okAt = 0; c.bad = 0; c.badAt = 0; c.badOdo = 0; c.near = 0;
     c.P = c.r.path.map((p) => ({ lat: p[1], lng: p[0] }));
     nav.cand = c; nav.heldN++;
-    report('info', { msg: 'route held', reroute: String(c.reroute), d: Math.round(c.fit.d), skew: Math.round(c.fit.skew || 0),
+    report('info', { msg: 'route held', n: nav.heldN <= 6 ? nav.heldN : null, rr: nav.rerouteN || 0, reroute: String(c.reroute), d: Math.round(c.fit.d), skew: Math.round(c.fit.skew || 0),
       acc: Math.round((state.fix && state.fix.acc) || 0), kmh: Math.round(state.speedKmh) });
   }
+  // v299 (2026-11-30 운전자 '이탈이 너무 잦은데?', '내가 설정한 목적지대로 가지 않고 갈 때 … 2번 3번 계속 경로 이탈을 하는 거 같더라고 새 경로를 찾으면서'):
+  //   11-29 테스터 주행 4번 중 둘(#7rol 14:14, #u0cs 23:42)과 지난 7일 /events 의 v280 뒤 이어진 재탐색 6쌍이 모두 같은 순서였다:
+  //   이탈 → 새 경로 지켜보기(route held) → 2초 만에 버림(rejected: 옆 6~21m, 방향 59~86° — 차가 교차로에서 그 길로 돌아 들어가는 중) →
+  //   바로 다시 물은 답도 지켜보다 버림 → 화면은 예전 경로 그대로 20초 → '경로를 벗어났습니다' 또 (offS 20).
+  //   테슬라 GPS 는 1초에 10번이라 '3번 벗어남'이 0.3초였다. 이제 버리는 것은 차가 그 경로선에서 정말 멀어질 때만:
+  //   - 경로선 옆 거리가 허용폭(25~50m) 안이고 거꾸로(110° 넘게)가 아니면 돌아 들어가는 중으로 보고 세지 않는다 (받아들이는 기준 'on'은 그대로)
+  //   - 그 밖(벗어남)이 끊이지 않고 2초 넘게, 그리고 그동안 15m 넘게 달렸을 때 버린다 (서 있으면 30초 뒤처럼)
   function candFix(f) {
     const c = nav.cand;
     if (!c) return false;
     if (c.gen !== nav.gen || !nav.active) { nav.cand = null; return false; }
     const fit = routeFitsCar(c.r.path, f), age = f.t - c.at;
-    if (fit.why === 'on') { if (!c.ok) c.okAt = f.t; c.ok++; }
-    else if (fit.why === 'off' && !carBehindStart(f, c.P[0], c.P[1])) c.bad++;
+    const lim = Math.max(25, Math.min(50, (f.acc || 10) * 2));
+    if (fit.why === 'on') { if (!c.ok) c.okAt = f.t; c.ok++; c.badAt = 0; }
+    else if (fit.why === 'off' && !carBehindStart(f, c.P[0], c.P[1])) {
+      if (fit.d <= lim && fit.skew <= 110) { c.near++; c.badAt = 0; }   // 그 길로 돌아 들어가는 중 (교차로·진입로)
+      else { c.bad++; if (!c.badAt) { c.badAt = f.t; c.badOdo = state.odo; } }
+    } else if (fit.why === 'off') c.badAt = 0;   // 출발점 뒤 같은 선 위
+    const badLong = !!c.badAt && f.t - c.badAt >= 2000 && state.odo - c.badOdo >= 15;
     if (c.ok >= 2 && f.t - c.okAt >= 800) {
       nav.cand = null; nav.candRejects = 0; nav.heldOk++;
-      report('info', { msg: 'route held ok', reroute: String(c.reroute), s: Math.round(age / 1000) });
+      report('info', { msg: 'route held ok', n: nav.heldOk <= 6 ? nav.heldOk : null, rr: nav.rerouteN || 0, reroute: String(c.reroute), s: Math.round(age / 1000), near: c.near });
       applyRoute(c.r, c.dest, c.reroute, c.option, c.sideList, c.beforeMs);
       return true;
     }
-    if ((c.bad >= 3 && age >= 2000) || age > 30000) {
+    if (badLong || age > 30000) {
       nav.cand = null; nav.heldRej++;
-      report('info', { msg: 'route held rejected', reroute: String(c.reroute), d: Math.round(fit.d), skew: Math.round(fit.skew || 0), ok: c.ok, bad: c.bad,
-        s: Math.round(age / 1000), kmh: Math.round(state.speedKmh) });
+      report('info', { msg: 'route held rejected', n: nav.heldRej <= 6 ? nav.heldRej : null, rr: nav.rerouteN || 0, reroute: String(c.reroute), d: Math.round(fit.d),
+        skew: Math.round(fit.skew || 0), ok: c.ok, bad: c.bad, near: c.near, s: Math.round(age / 1000), kmh: Math.round(state.speedKmh) });
       if (c.reroute === 'traffic') return false;   // 지금 경로로 계속 (다음 교통 갱신은 5분 뒤)
       nav.candRejects = (nav.candRejects || 0) + 1;
       // 다시 묻기는 예전 '한 번도 못 올라탄 경로' 규칙 그대로: 바로 한 번(quickLeft), 그다음은 재탐색 간격(nav.gap)을 지켜 아래 이탈 판정이 묻는다
@@ -5953,7 +5967,7 @@
   }
   function endNav() {
     nav.gen++; nav.busy = false; nav.byDemo = false;
-    nav.cand = null; nav.candRejects = 0;
+    nav.cand = null; nav.candRejects = 0; nav.offEp = false; nav.onOdo = null;
     routeNetPill(false);
     if (live.on && !state.demoTimer && !live.pending) liveClear();   // v200: 끝냈거나 도착했으면 다시 열려도 이어 가지 않는다
     clearTimeout(nav.retryT); nav.retryT = null;
@@ -6508,6 +6522,9 @@
       nav.snapD = best.dist;
     }
     if (!nav.onRoute) { if (!nav.offAt) nav.offAt = f.t; } else nav.offAt = 0;   // v161: 경로 밖으로 나간 시각 (단속 카메라 고르기)
+    // v299: 이탈 한 번은 경로를 다시 200m 따라가야 끝난다 — 그 사이 다시 묻는 것(새 경로에 못 올라탐·지켜보다 버림)은 '경로를 벗어났습니다'를 또 말하지 않는다
+    if (nav.onRoute && !behind) { if (nav.onOdo == null) nav.onOdo = state.odo; else if (nav.offEp && state.odo - nav.onOdo >= 200) nav.offEp = false; }
+    else if (!nav.onRoute) nav.onOdo = null;
     if (behind) {
       nav.off = 0; nav.offSince = 0;   // 출발점에 닿을 때까지 그대로 (경로 위 자리는 0)
     } else if (nav.onRoute) {
@@ -6542,6 +6559,10 @@
     const gapNow = nearZone ? Math.max(nav.gap, 20000) : nav.gap;
     if (nav.off >= need && offLong && !nav.busy && !heldReroute && (quick || f.t - nav.lastReroute > gapNow)) {
       nav.lastReroute = f.t;
+      const on0 = nav.onCount;   // v299: 기록에는 지우기 전 값을 (예전엔 늘 0이 남았다)
+      // v299: 같은 이탈에서 다시 묻는 것은 조용히 (운전자 '2번 3번 계속 경로 이탈을 하는 거 같더라고') — 새 경로가 오면 '새 경로로 안내합니다'는 그대로
+      //   (말한 지 60초가 지나면 다시 말한다 — 계속 다른 길로 가도 가끔은 알려 준다)
+      const again = quick || (nav.offEp && f.t - (nav.offEpAt || 0) < 60000);
       nav.off = 0; nav.onCount = 0;
       if (quick) nav.quickLeft = 0;
       else { nav.quickLeft = 1; nav.gap = Math.min(nav.gap * 2, 40000); } // 계속 벗어나면 간격을 늘리되 40초를 넘기지 않는다
@@ -6550,11 +6571,11 @@
       if (nav.rerouteN <= 10) {
         report('info', { msg: 'reroute ' + nav.rerouteN, dist: Math.round(best.dist), lim: Math.round(offLimit), acc: Math.round(f.acc || 0), skew: Math.round(skew),
           sure, zone: !!zone, plaza: inPlaza, kmh: Math.round(state.speedKmh), offS: Math.round((f.t - (nav.offSince || f.t)) / 100) / 10,
-          offM: Math.round(state.odo - (nav.offOdo || state.odo)), onCount: nav.onCount, sinceSet: Math.round((f.t - (nav.setAt || f.t)) / 1000),
-          setKind: nav.setKind || '', along: Math.round(nav.along), quick });
+          offM: Math.round(state.odo - (nav.offOdo || state.odo)), onCount: on0, sinceSet: Math.round((f.t - (nav.setAt || f.t)) / 1000),
+          setKind: nav.setKind || '', along: Math.round(nav.along), quick, ep: again ? 0 : 1, held: nav.heldN, rej: nav.heldRej });
       }
-      if (!quick) say('경로를 벗어났습니다. 다시 탐색합니다.', 1, true);
-      toast(quick ? '지금 위치에 맞춰 경로를 다시 찾는 중…' : '경로를 벗어나 같은 목적지로 다시 찾는 중… (추천 경로)', '', 4000);
+      if (!again) { say('경로를 벗어났습니다. 다시 탐색합니다.', 1, true); nav.offEp = true; nav.offEpAt = f.t; }
+      toast(again ? '지금 위치에 맞춰 경로를 다시 찾는 중…' : '경로를 벗어나 같은 목적지로 다시 찾는 중… (추천 경로)', '', 4000);
       planRoute(nav.dest, true);
     }
     // 지나온 경로는 지운다 (내 차 앞의 남은 경로만 그린다)
