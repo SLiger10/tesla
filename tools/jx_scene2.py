@@ -41,6 +41,23 @@ ZS = 29.0              # 고어 (갈라지는 곳, m) — v258: 앞쪽은 곧게
                        #   하남JC 26% · 서하남IC 30% · 판교JC 27% · 신갈JC 19% · 성남IC 5% (성남IC 만 지평선 가까이)
 ZS2 = 72.0             # 연결로가 다시 갈리는 곳 (x42s·x43s)
 Z0, Z1 = F * CAM_H / (H - HZ), 900.0
+_BASE = (HZ, CAM_H, Z0)
+
+
+def use(name=None):
+    """v298c (운전자가 네이버 신갈JC 그림을 가리키며 '네이버 지도처럼 길을 만들어'): 곳마다 그림은 지평선을 더 높게(sh['vy'], 보이는 띠 비율) —
+    네이버처럼 길 바닥이 그림을 더 차지해 고어 뒤 휘는 길이 크게 보인다. 글자 줄(lz)의 차로 자리·폭은 그대로 되게 눈높이를 같이 올린다.
+    그림·차로 자리·색칠·검사 함수가 처음에 부른다 (앱 app.js 도 그 그림의 지평선 JX_SPOTS vy 를 쓴다)"""
+    global HZ, CAM_H, Z0, TOP
+    HZ, CAM_H, Z0 = _BASE
+    sh = SHAPES.get(name) if name else None
+    if sh and sh.get('vy'):
+        lz = sh['lz']
+        hz = Y0 + sh['vy'] * (H - Y0)
+        CAM_H = CAM_H * (HZ + F * CAM_H / lz - hz) / (F * CAM_H / lz)
+        HZ = hz
+        Z0 = F * CAM_H / (H - HZ)
+    TOP = (HZ - 10) / H
 
 # 표지판 두 장 (그림 비율 x0, y0, x1, y1 — 정사각형 기준). 앱(app.js JX2_BOARD)은 보이는 띠 기준으로 바꿔 쓴다
 BOARD_L = (0.08, 0.335, 0.47, 0.515)
@@ -172,14 +189,20 @@ def _spot(T, E, zs, bend, boards, k=None, go_exit=True, lz=None, turn_lanes=(), 
     return sh
 
 
+# 1060 출구 셋 (v298c, 운전자 '네이버는 인천 가는 길이 왼쪽으로 꺾게 돼 있는데 우린 오른쪽으로 꺾다가 직진'): 고어(16m) 뒤 오른쪽으로 크게 벌어졌다가
+#   26m 부터 왼쪽으로 꺾여 45m 부터는 거의 곧게 (본선 바로 오른쪽, 오른쪽 표지판 뒤로 들어간다)
+_B1060 = [(0.12, 0.04, 16.0), (0.0, -0.06, 26.0), (0.0, 0.02, 45.25)]
 _BY = (0.335, 0.515)   # 표지판 높이는 모든 그림이 같다 (문형 틀 BEAM 아래)
 SPOTS = {
     # 1060 신갈JC 북행 '인천 · 원주' (네이버 355m): 본선 서울 ×4 + 출구 3 '인천 인천 원주'. 고어 f 0.26 (Z 24) — 출구는 맨 앞부터 실선으로 갈라져
     #   고어 뒤 셋이 함께 오른쪽으로 휘고, 맨 오른쪽 원주 한 차로가 곧 더 오른쪽으로 갈라진다(f 0.18, Z 35). 인천 ↑ ↑ · 원주 ↱.
     #   표지판 2: 본선 위 '서울 ↓↓↓' · 출구 위 '인천 원주 ↗'
     #   인천 두 차로는 고어 뒤 휘었다가 곧게 (지평선에서 그림 오른쪽 1/4 쯤 — 휘는 항을 12m 뒤에 되돌려 곧은 길로), 원주는 곧 오른쪽 끝으로
-    'jxs_1060': _spot(4, 3, 24.0, {0: [], 1: [(0.08, 0.02, 24.0), (0.0, -0.02, 36.0)], 2: [(0.08, 0.02, 24.0), (0.0, -0.02, 36.0), (0.10, 0.06, 30.0)]},
-                      ((0.12, _BY[0], 0.53, _BY[1]), (0.57, _BY[0], 0.86, _BY[1])), k=2, turn_lanes=(6,), zs2=30.0, arrow45=True),
+    #   v298c (운전자가 네이버 그림을 가리키며 '네이버 지도처럼 저렇게 길을 만들어'): 지평선을 보이는 띠 32% 로 올려 길 바닥이 그림을 더 차지하고,
+    #   고어를 16m 로 당겨 출구 셋이 고어 바로 뒤에서 크게 오른쪽으로 벌어졌다가 다시 왼쪽으로 꺾여 들어가고 (네이버 인천 두 차로),
+    #   원주 한 차로는 14m 부터 따로 오른쪽 끝으로 크게 돈다 (네이버 분홍 차로)
+    'jxs_1060': dict(_spot(4, 3, 16.0, {0: [], 1: _B1060, 2: _B1060 + [(0.25, 0.07, 14.0)]},
+                           ((0.12, _BY[0], 0.53, _BY[1]), (0.57, _BY[0], 0.86, _BY[1])), k=2, turn_lanes=(6,), zs2=14.0, arrow45=True), vy=0.32),
     # 1020 판교JC 서울TG 쪽 '일산·안양 | 구리·성남 ×2' (네이버 342m): 본선 서울 ×4 곧게 + 출구 3. 고어 f 0.375 (Z 17, 빗금) 바로 뒤에서 출구 셋이
     #   함께 크게 오른쪽으로 (그림 가운데 높이에서 오른쪽 끝으로). 표지판 1: 출구 위 '수도권제1순환 고속도로 ↗'.
     #   출구 세 차로 모두 곧은 ↑ (keys 네이버 일산 길 308m · 구리 길 342m 둘 다 — 처음 밑그림의 구리 ↱ 는 차로줄을 보고 잘못 넣었다).
@@ -362,6 +385,7 @@ def lane_groups(sh):
 
 
 def draw_base(name):
+    use(name)
     sh = SHAPES[name]
     im = Image.new('RGB', (W, H))
     d = ImageDraw.Draw(im)
@@ -537,6 +561,7 @@ def vis_y(y):
 
 def lane_anchors(name):
     """차로마다 방면 글자 자리: [x 비율, 보이는 띠 y 비율, 경로 차로 1/0, 차로 폭(그림 폭 비율), 기울기(°, CSS skewX)] — 그림 안(2%~98%)만"""
+    use(name)
     sh = SHAPES[name]
     z = sh['lz']
     out = []
@@ -561,6 +586,7 @@ def boards_vis(name=None):
 
 
 def masks(name):
+    use(name)
     sh = SHAPES[name]
     mg = Image.new('L', (W, H)); mo = Image.new('L', (W, H))
     dg, do = ImageDraw.Draw(mg), ImageDraw.Draw(mo)
@@ -588,6 +614,7 @@ def _outer(sh, x0, x1):
 
 
 def route_region(name, size=(W, H)):
+    use(name)
     sh = SHAPES[name]
     m = Image.new('L', (W, H))
     d = ImageDraw.Draw(m)
@@ -627,6 +654,7 @@ def _apply(hsv, mask, c, rgb):
 
 
 def recolor(im, name, c):
+    use(name)
     a = np.asarray(im.convert('RGB'))
     reg = Image.fromarray((route_region(name, im.size) * 255).astype(np.uint8), 'L')
     k = max(3, int(im.size[0] * 0.05) | 1)
@@ -644,6 +672,7 @@ def recolor(im, name, c):
 
 
 def lane_region(name, k, size=(W, H)):
+    use(name)
     sh = SHAPES[name]
     go = [ln for ln in sh['lanes'] if ln[2] in sh['go'] and not lane_za(ln)]
     x0, x1, s = go[k][:3]
@@ -658,6 +687,7 @@ def lane_region(name, k, size=(W, H)):
 
 def recolor_lanes(im, name, cols):
     """경로 차로마다 색 (뒤집기 전 왼쪽부터 'g'|'p'|'b'|'n'): 판교분기점 '일산' 녹색 1 + '구리' 분홍 2 = 'gpp', 신갈분기점 '대전' 버스전용차로 'nbbb'"""
+    use(name)
     out = im.convert('RGB')
     a = np.asarray(out)
     paint = _paint(a)
@@ -673,9 +703,13 @@ def recolor_lanes(im, name, cols):
     # v298b (1060 · 839 밤 그림에 초록 얼룩): 그림자 진 어두운 칠(G 110 아래)도 — 경로 둘레 안에서, 칠과 같은 색조(초록 표지판은 더 푸르러 빠진다)
     rr, gg, bb = a[..., 0].astype(int), a[..., 1].astype(int), a[..., 2].astype(int)
     hh, ss_, vv = hsv[..., 0].astype(int), hsv[..., 1].astype(int), hsv[..., 2].astype(int)
-    paint = paint | (full & (hh >= 82) & (hh <= 101) & (ss_ >= 110) & (vv >= 55) & (gg - rr > 25) & (gg - bb > 5))
-    paint[: int(TOP * a.shape[0])] = False
+    # v298c (씨드림 1060: 칠이 청록빛 · 어둡다 — 색상 112 · G 76 까지): 색조를 116 까지, 채도 100 · 밝기 45 까지 (경로 둘레 안, 표지판은 TOP 위라 빠진다)
+    paint = paint | (full & (hh >= 82) & (hh <= 116) & (ss_ >= 100) & (vv >= 45) & (gg - rr > 25) & (gg - bb > 0))
     regs = [np.array(lane_region(name, k, im.size)) > 0 for k in range(len(cols))]
+    # v298c (운전자가 씨드림 1060 밤 그림의 원주 화살표 옆 초록 얼룩에 동그라미): 불빛에 화살표·차선 가장자리와 섞인 연한 초록(색조 74~87 · 채도 70~100)도 —
+    #   차로 영역 안에서만 (바깥 풀밭은 그대로)
+    paint = paint | (np.any(regs, axis=0) & (hh >= 60) & (hh <= 116) & (ss_ >= 40) & (gg - rr > 14) & (gg - bb > 14))
+    paint[: int(TOP * a.shape[0])] = False
     xs = np.arange(im.size[0])[None, :].repeat(im.size[1], 0)
     # 차로 영역 밖 칠은 같은 줄에서 가운데가 가장 가까운 차로로 (예전엔 그림 전체 평균 가운데 — 원근으로 기운 차로에서 틀렸다)
     rowc = []
@@ -714,6 +748,7 @@ def is_green(rgb):
 
 def check(path, name):
     """AI 그림이 구도를 지켰는지: (ok, 이유, 경로 초록 비율, 다른 차로 초록 비율)"""
+    use(name)
     im = Image.open(path).convert('RGB').resize((W, H), Image.BILINEAR)
     a = np.asarray(im)
     gr = is_green(a)

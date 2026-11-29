@@ -2984,6 +2984,7 @@
     { id: 'S190', name: "S190 a route shield only on the branch that really is that road (v294, parent session: 하남IC in-ramp board showed ㉟ on '서울 판교' where Naver has ⑩⓪ — ㉟ belongs to '대전 호법'): no shield on in-ramp splits (하남IC '서울, 판교') or after leaving the expressway (수원신갈IC '오산, 신갈', 송파IC '위례'); 신갈분기점 '대전' ①, '원주, 인천' ⑤⓪, 하남분기점 ⑩⓪ and the 하남IC '서울, 대전' entry ㉟ stay", fn: s190 },
     { id: 'S191', name: "S191 the junction picture stays through an in-ramp split right after it, as Naver does (v298, parent session; keys' Naver 신갈분기점 남행: after '원주, 인천' the card turns to '↑ 58m 원주' and the picture stays): 60 m and 20 m before 신갈분기점 '원주' 직진 the '원주, 인천' picture is still up; 판교분기점 '구리, 성남' (more than 250 m on) is not held", fn: s191 },
     { id: 'S192', name: "S192 per-spot junction pictures where the driver drives (v298, parent session '곳마다 그림 만들어', keys' Naver 330 m): 판교분기점 '일산, 구리' on the 구리 route shows jxs_1020 with only the two 구리 lanes painted pink, lane names 서울 ×4 · 일산 안양 · 구리 성남 ×2 and the one exit board '수도권제1순환 고속도로'; 수원신갈IC keeps the shape picture until both day and night jxs_303 exist, then 대전 ×4 · 수원 신갈 ×2 under one centred board; 서하남IC jxs_839 has both boards on the right", fn: s192 },
+    { id: 'S193', name: "S193 navigation volume from the bottom strip (v299, driver feedback 2026-11-29 '내비게이션 음량 조절을 했으면 좋겠습니다', '독바쪽 누르면 설정 가능하게끔'): tapping the strip opens the button row with '음량 100%'; '음량' opens − / +; each press moves 10% between 0% and 200%, is kept on the device, and sets the gain every beep and recorded voice goes through (browser speech gets the same volume up to 100%)", fn: s193 },
     { id: 'S184', name: "S184 a passed camera switches off at once (v289, driver '과속 단속이 지나 갔는데도 계속 속도가 떠 있는 경우가 있어서 … 지나가면 그냥 신호 과속 표시를 꺼 줘야'): two synthetic 60 cameras at 72 km/h — at the first fix past the pole the red over-speed card, the speed row and the red speedometer go off and '통과' lasts no more than 30 m or 2 s; a camera point 90 m off the road clears within 25 m of the closest approach (it used to stay 120 m more behind the 80 m gate); a 20 m GPS jump back after passing does not bring it back; with fixes every 2 s it is gone at the next fix", fn: s184 },
     { id: 'S183', name: "S183 arrival near the destination (v288, driver '어느순간 길안내를 계속 못찾아서 이거 확인좀 해주고 개선해 줘'): synthetic block — the car leaves a route that loops around the block and comes up the side street to the route end; one reroute, the loop answer is shown with a '목적지 근처예요 · 안내 종료' button, and 40 m from the end it says '목적지 부근입니다'; a rejected answer is not re-asked at once and a stop 110 m away ends guidance after 3 s; crawling on a direct route does not end early; a start 200 m away does not end; an OSM parking entrance and GPS loss end it; a loop answer inside 150 m ends it without showing", fn: s183 },
     { id: 'S182', name: "S182 section card like Naver (v286, driver '구간 평균 나와있는 숫자는 노란색으로 네이버지도랑 맞춰 주고 몇 키로 구간 단속인지 안 나와 있어서 … 평균속도 밑으로 표기'): 900 m into the 서울TG 100 section, day and night, the speed row's 구간평균 number is yellow on a dark chip and the section card shows a red-ring '100' sign in dark ink (the old '제한 100' text was white on the light card), 남은 구간 and the time; the card touches neither the route strip nor the docked bar", fn: s182 },
@@ -8881,6 +8882,30 @@
   //       표지는 출구 위 한 장 '수도권제1순환 고속도로', 본선 쪽 표지 없음
   //   (b) 수원신갈IC '수원, 신갈': 밤 그림이 없으면 예전 모양 그림, 있으면 jxs_303 (대전 ×4 · 수원 신갈 ×2, 표지 한 장 가운데)
   //   (c) 서하남IC '강동, 서하남': jxs_839 (구리 대전 ×4 · 강동 서하남 ×2, 표지 둘 다 오른쪽 — 경로 표지 70% · 다른 갈래 44%)
+  async function s193() {
+    const t = T(), r = {};
+    const click = async (sel, n) => { for (let i = 0; i < (n || 1); i++) { $(sel).click(); await sleep(20); } };
+    const st = () => ({ label: text('#ntVolLabel'), pct: text('#ntVolPct'), box: visible('#ntVolBox'), vol: t.prefs.vol, kept: localStorage.getItem(Object.keys(localStorage).find((k) => /vol$/.test(k)) || '__none'),
+      gain: t.volGain(), down: $('#ntVolDown').disabled, up: $('#ntVolUp').disabled });
+    try {
+      await resetApp(); softReset();
+      t.volSet(1); t.closeTray(); await sleep(250);
+      $('#roadName').click(); await sleep(300);
+      r.a = Object.assign(st(), { tray: visible('#navTray'), btn: visible('#ntVol') });
+      await click('#ntVol'); await sleep(50); r.b = st();
+      await click('#ntVolUp', 3); r.c = st();
+      await click('#ntVolDown', 20); r.d = st();
+      await click('#ntVolUp', 25); r.e = st();
+    } finally {
+      t.volSet(1); t.closeTray(); softReset();
+    }
+    const a = r.a || {}, b = r.b || {}, c = r.c || {}, d = r.d || {}, e = r.e || {};
+    const ok = a.tray && a.btn && a.label === '음량 100%' && !a.box && b.box && b.label === '음량 100%' &&
+      c.label === '음량 130%' && c.pct === '130%' && Math.abs(c.vol - 1.3) < 1e-9 && c.kept === '1.3' && Math.abs(c.gain - 1.3) < 1e-6 &&
+      d.vol === 0 && d.label === '음량 0%' && d.down && !d.up && d.gain === 0 &&
+      e.vol === 2 && e.label === '음량 200%' && e.up && !e.down && Math.abs(e.gain - 2) < 1e-6;
+    return { status: ok ? 'PASS' : 'FAIL', detail: JSON.stringify(r) };
+  }
   async function s192() {
     const t = T(), r = {};
     const fixture = async (f) => {

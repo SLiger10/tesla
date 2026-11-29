@@ -104,6 +104,7 @@ def arrow_centres(a, yl, wa):
 
 
 def fit(path, shape):
+    S.use(shape)   # v298c: 그림마다 지평선 (곳마다 그림 vy)
     im = Image.open(path).convert('RGB').resize((N, N), Image.BILINEAR)
     a = np.asarray(im)
     anchors = S.lane_anchors(shape)
@@ -158,6 +159,7 @@ MANUAL = {
 
 def finish(res, shape):
     """[가운데, 폭, 맞춤] → [가운데, 폭, 기울기°, 맞춤]. 폭은 이웃 가운데와의 거리, 기울기는 가운데에서 다시 셈"""
+    S.use(shape)
     sh = S.SHAPES[shape]
     xs = [r[0] for r in res]
     out = []

@@ -59,6 +59,8 @@
     routeOpt: store.get('routeOpt') || 'traoptimal', // 기본은 '추천'(네이버 실시간 최적)
     // 테슬라 모드: 속도는 차 화면에 이미 나오므로 왼쪽 계기판을 없애고 지도를 넓게, 시계·날씨 등은 지도 위 글자로.
     // 테슬라 브라우저는 'X11; Linux x86_64' 로만 보이므로 그때 기본으로 켠다 (설정에서 바꾸면 그 값을 따른다)
+    // v299 (운전자 의견 2026-11-29 '내비게이션 음량 조절을 했으면 좋겠습니다', '독바쪽 누르면 설정 가능하게끔'): 안내 음성·경고음 음량 0~200% (기본 100%)
+    vol: (() => { const v = parseFloat(store.get('vol')); return isFinite(v) ? Math.max(0, Math.min(2, v)) : 1; })(),
     tesla: true,   // 2026-11-14: 테슬라 모드가 유일한 화면 (예전 계기판 화면과 설정의 전환 스위치는 없앴다)
   };
   const proxyUrl = () => (store.get('proxy') || PROXY_DEFAULT).replace(/\/+$/, '');
@@ -69,7 +71,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-298'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-299'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -502,6 +504,21 @@
   for (const t of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) document.addEventListener(t, unlockAudio, { passive: true, capture: true });
   // 예전에 이 사이트에서 소리를 낸 적이 있으면 브라우저가 터치 없이도 경고음을 허락하기도 한다
   try { const C = window.AudioContext || window.webkitAudioContext; if (C) actx = new C(); } catch (e) { actx = null; }
+  // v299 음량: 경고음·녹음 음성은 모두 이 마디(음량 → 소리 커져도 찢어지지 않게 누르는 압축기 → 스피커)를 지난다
+  const master = { ctx: null, g: null };
+  function outNode() {
+    if (!actx) return null;
+    if (master.ctx !== actx) {
+      try {
+        const g = actx.createGain(), c = actx.createDynamicsCompressor && actx.createDynamicsCompressor();
+        if (c) { c.threshold.value = -2; c.knee.value = 0; c.ratio.value = 20; c.attack.value = 0.002; c.release.value = 0.12; g.connect(c); c.connect(actx.destination); }
+        else g.connect(actx.destination);
+        master.ctx = actx; master.g = g;
+      } catch (e) { return actx.destination; }
+    }
+    master.g.gain.value = prefs.vol;
+    return master.g;
+  }
   function beep(times, freq) {
     if (!prefs.beep || !actx) return;
     if (actx.state === 'suspended') { try { actx.resume(); } catch (e) { /* 잠김 */ } }
@@ -513,7 +530,7 @@
       g.gain.setValueAtTime(0.0001, s);
       g.gain.exponentialRampToValueAtTime(0.5, s + 0.02);
       g.gain.exponentialRampToValueAtTime(0.0001, s + 0.16);
-      o.connect(g); g.connect(actx.destination);
+      o.connect(g); g.connect(outNode());
       o.start(s); o.stop(s + 0.18);
     }
   }
@@ -528,7 +545,7 @@
       g.gain.setValueAtTime(0.0001, s);
       g.gain.exponentialRampToValueAtTime(0.35, s + 0.015);
       g.gain.exponentialRampToValueAtTime(0.0001, s + 0.45);
-      o.connect(g); g.connect(actx.destination);
+      o.connect(g); g.connect(outNode());
       o.start(s); o.stop(s + 0.5);
     });
   }
@@ -617,6 +634,7 @@
       u.lang = 'ko-KR';
       if (koVoice) u.voice = koVoice;
       u.rate = 1.05;
+      u.volume = Math.min(1, prefs.vol);   // v299: 브라우저 음성은 100% 가 가장 크다
       if (onFail) u.onerror = (e) => { if (e.error !== 'interrupted' && e.error !== 'canceled') onFail(); };
       u.onend = () => {
         if (onEnd) onEnd();
@@ -858,7 +876,7 @@
       for (let k = 0; k < bufs.length; k++) {
         const s = actx.createBufferSource();
         s.buffer = bufs[k];
-        s.connect(actx.destination);
+        s.connect(outNode());
         s.start(t);
         vc.sources.push(s);
         s.onended = () => { const at = vc.sources.indexOf(s); if (at >= 0) vc.sources.splice(at, 1); };
@@ -5861,6 +5879,7 @@
     $('#ntVia').classList.toggle('on', !!v);
     // 새 버전이 나와 있으면 '새 버전' 버튼 (누르면 바꾸고, 길안내 중이었으면 같은 목적지로 이어서 안내)
     $('#ntUpdate').hidden = !upd.newer;
+    volShow(false);
     $('#ntVer').textContent = '버전 ' + APP_VERSION.slice(5) + (upd.newer ? ' · 새 버전 ' + upd.newer.slice(5) + ' 있음' : '');
     el.hidden = false;
     setTimeout(() => el.classList.add('open'), 16);
@@ -5874,6 +5893,33 @@
     setTimeout(() => { if (!el.classList.contains('open')) el.hidden = true; }, 200);
   }
   const toggleTray = () => ($('#navTray').classList.contains('open') ? closeTray() : openTray());
+  // v299 음량 (위치 띠를 눌러 올라온 버튼 줄의 '음량'): − · + 로 10% 씩, 누를 때마다 그 크기로 '띵' 한 번. 버튼 줄은 만지는 동안 내려가지 않는다
+  const volPct = () => Math.round(prefs.vol * 100);
+  function volShow(on) {
+    const box = $('#ntVolBox');
+    if (!box) return;
+    box.hidden = !on;
+    $('#ntVol').classList.toggle('on', !!on);
+    $('#ntVolLabel').textContent = '음량 ' + volPct() + '%';
+    $('#ntVolPct').textContent = volPct() + '%';
+    $('#ntVolFill').style.width = Math.min(100, prefs.vol * 50) + '%';
+    $('#ntVolDown').disabled = prefs.vol <= 0.001; $('#ntVolUp').disabled = prefs.vol >= 1.999;
+  }
+  function volSet(v) {
+    prefs.vol = Math.round(Math.max(0, Math.min(2, v)) * 10) / 10;
+    store.set('vol', prefs.vol === 1 ? '' : String(prefs.vol));
+    if (master.g) master.g.gain.value = prefs.vol;
+    volShow(true);
+    clearTimeout(tray.timer); tray.timer = setTimeout(closeTray, 8000);
+    // 들어보기: 경고음을 꺼 둔 설정이어도 이 한 번은 낸다
+    if (actx && prefs.vol > 0) {
+      if (actx.state === 'suspended') { try { actx.resume(); } catch (e) { /* 잠김 */ } }
+      const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + 0.02;
+      o.type = 'sine'; o.frequency.value = 880;
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.5, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.2);
+      o.connect(g); g.connect(outNode()); o.start(t0); o.stop(t0 + 0.22);
+    }
+  }
   function startNav(quiet) {
     if (!nav.pts) return;
     // v192 (2026-11-23 09:57 테슬라 오류 'Cannot read properties of null (reading 'name')' — 경로 카드의 '안내 시작'을 눌렀는데 목적지가 비어 있었다):
@@ -7077,8 +7123,10 @@
   const JX_SPOT = [
     { id: 1060, at: [37.28315, 127.10385], h: 360, why: "네이버 신갈분기점 북행 '인천, 원주' 355m(원주 길) · 313m(인천 길): 본선 서울 4 + 출구 인천·인천·원주, 표지 2",
       br: { 1: { pic: 'jxs_1060', lanes: [['서울'], ['서울'], ['서울'], ['서울'], ['인천'], ['인천'], ['원주']], cols: { p: 'nnp', g: 'ggn' },
-        next: [['원주', 'p'], ['인천', 'g']], sign: { l: [['서울'], 1, 'd'], r: [['인천', '원주'], 50, 'r'] } } },
-      boards: { l: JXB(0.12, 0.53), r: JXB(0.57, 0.86) } },
+        next: [['원주', 'p'], ['인천', 'g']], sign: { l: [['서울'], 1, 'd'], r: [['인천', '원주'], 50, 'r'] },
+        // v299 (운전자가 네이버 그림의 '원주'를 가리키며 '네이버처럼 저렇게 글씨가 나와줘야지'): 오른쪽으로 휘어 나가는 원주 차로 글자는 차로 바닥을 따라 위로 기울여
+        rot: { 6: -26 } } },
+      boards: { l: JXB(0.12, 0.53), r: JXB(0.57, 0.86) }, vy: 0.32 },   // v298c: 네이버처럼 지평선이 높은 그림 (tools/jx_scene2.py use · SPOTS vy)
     { id: 1020, at: [37.400568, 127.100206], h: 337, why: "네이버 판교분기점 서울TG 쪽 '일산, 구리' 342m(구리 길) · 308m(일산 길) · 서울 352m: 본선 서울 4 + 출구 3, 표지 1",
       br: {
         1: { pic: 'jxs_1020', lanes: { p: JXS_1020_P, def: JXS_1020_P, g: [['서울'], ['서울'], ['서울'], ['서울'], ['일산', '안양'], ['일산', '안양'], ['구리', '성남']] },
@@ -7119,7 +7167,7 @@
       }
     }
     const lanes = Array.isArray(b.lanes) ? b.lanes : (key && b.lanes[key]) || b.lanes.def;
-    return { id: sp.row.id, pic: b.pic, key, lanes, cols: key && b.cols ? b.cols[key] : null, bd: sp.row.boards, sign: b.sign || null };
+    return { id: sp.row.id, pic: b.pic, key, lanes, cols: key && b.cols ? b.cols[key] : null, bd: sp.row.boards, sign: b.sign || null, vy: sp.row.vy || null, rot: b.rot || null };
   }
   function jxShape2(j, g) {
     if (!j || !NV_KINDS.has(j.kind)) return null;
@@ -7487,7 +7535,7 @@
         //     보이는 폭의 120%(네이버처럼 기운 글자가 차선에 조금 걸치는 정도)를 넘거나 옆 글자와 닿으면 그림 전체를 그만큼 줄인다.
         //   두 줄 글자('구리 성남')는 한 줄의 86% (네이버 85% 넘게). 6차로 그림(서하남IC·하남JC)은 나란한 두 출구 차로의 '서하남'(세 글자)이
         //   크기를 정한다 — 우리 AI 그림은 그 두 차로가 네이버보다 좁아 더 키우면 글자끼리 닿는다
-        const JX2_VY = 0.42;
+        const JX2_VY = (jxSp && jxSp.vy) || 0.42;   // v298c: 곳마다 그림은 그 그림의 지평선 (1060 은 0.32)
         const laneGeo = (p, y) => {
           const w = p[3] * (y - JX2_VY) / (p[1] - JX2_VY), x = p[0] + (y - p[1]) * 0.75 * Math.tan(p[4] * Math.PI / 180);
           const a = Math.max(0.015, x - w / 2), b = Math.min(0.985, x + w / 2);
@@ -7559,7 +7607,9 @@
             const xs = laneXs(fit), fk = laneFk(p, k, xs, Math.max(1, nm.length), nm.length ? Math.max(2, ...nm.map((x) => x.length)) : 1.2);
             pos = 'left:' + ((mir ? 1 - p[0] : p[0]) * 100).toFixed(1) + '%;top:' + (p[1] * 100).toFixed(1) + '%;--lw:' + p[3] + ';--sk:' + sk + 'deg;--fk:' + fk.toFixed(3);
           }
-          const fs = set ? ' fs' : '';
+          const rt = jxSp && jxSp.rot && jxSp.rot[k];
+          const fs = (set ? ' fs' : '') + (rt ? ' rot' : '');
+          if (rt) pos += ';--rot:' + (mir ? -rt : rt) + 'deg';
           // v259: 이름이 없으면 비우지 않고 그 갈래의 노선 방패 (네 글자 넘는 길 이름에 짧은 이름도 없을 때)
           if (!nm.length) {
             const no = p[2] ? goNo : otNo;
@@ -11372,6 +11422,9 @@
     else openSearch('via');
   };
   $('#ntSearch').onclick = () => { closeTray(); openSearch('dest'); };
+  $('#ntVol').onclick = () => { volShow($('#ntVolBox').hidden); clearTimeout(tray.timer); tray.timer = setTimeout(closeTray, 8000); };
+  $('#ntVolDown').onclick = () => volSet(prefs.vol - 0.1);
+  $('#ntVolUp').onclick = () => volSet(prefs.vol + 0.1);
   $('#ntUpdate').onclick = () => { closeTray(); goUpdate(); };
   $('#updBtn').onclick = goUpdate;
   $('#navEnd').onclick = () => { endNav(); say('안내를 종료합니다.', 1); };
@@ -12720,6 +12773,7 @@
       orderByDist, orderAlerts, afterWord,
       passStats, passTick, passFlush, passClear, passKey,
       routeRec, routeTick, routeFlush, routeEnd, routeClear,
+      volSet, volGain: () => (outNode() ? master.g.gain.value : null),
     };
   }
 })();

@@ -848,11 +848,11 @@ JXS_SPOT = {
     '1060': ('the road has exactly 7 lanes in the foreground: 4 grey lanes go straight on the left and 3 green lanes (the exit, side by side, '
              'separated by dashed white lines) on their right; the outermost lanes may be cut by the image edge.',
              _GEO_HEAD + 'in the foreground all lanes run straight and parallel; the three green exit lanes are separated from the four grey through '
-             'lanes by a SOLID white line from the very bottom of the image. The road splits close ahead, in the middle of the picture, exactly '
-             'where the sketch has it, with white chevron hatching in the gore. After the gore the three green exit lanes bend to the right '
-             'together; the left two of them then straighten and run on toward the horizon on the right side of the picture, while the rightmost '
-             'green lane splits off at a second white chevron-hatched gore and curves away sharply to the right edge. The grey through lanes '
-             'continue straight to the horizon. The through lanes and the left two exit lanes have straight-ahead arrows; the rightmost exit lane '
+             'lanes by a SOLID white line from the very bottom of the image. The horizon sits high, so the road fills most of the picture. The road splits '
+             'close ahead, just beyond the road arrows, exactly where the sketch has it, with white chevron hatching in the gore and grass behind it. '
+             'Right after the gore the three green exit lanes swing widely to the right together; then the left two of them curve back to the LEFT '
+             'in a smooth S-bend and run on toward the horizon just right of the grey through lanes, disappearing behind the right sign board; the rightmost green lane separates even earlier at a second '
+             'white chevron-hatched gore and sweeps in a wide curve to the right edge. The grey through lanes continue straight to the horizon. The through lanes and the left two exit lanes have straight-ahead arrows; the rightmost exit lane '
              'has ' + _ARROW45, 2),
     # 1020 판교JC 서울TG 쪽 '일산·안양 | 구리·성남 ×2' (1020k 는 같은 그림, 경로 = 본선)
     '1020': ('the road has exactly 7 lanes in the foreground: 4 grey lanes go straight on the left and 3 green lanes (the route, side by side, '
@@ -960,6 +960,8 @@ MODELS['flare26b'], MODELS['sunburst26b'] = MODELS['flare26'], MODELS['sunburst2
 MODELS['flare26g'], MODELS['sunburst26g'] = MODELS['flare26e'], MODELS['sunburst26e']      # 회전교차로 잔디
 MODELS['flare26n'], MODELS['sunburst26n'] = MODELS['flare26e'], MODELS['sunburst26e']      # v298 jxs 밤 다시 (같은 모델, 앞 후보를 덮어쓰지 않게 파일 이름만 다르게)
 MODELS['flare26p'], MODELS['sunburst26p'] = MODELS['flare26e'], MODELS['sunburst26e']      # v298b ↱ 원근 (운전자 빨간 그림) — 지금 고른 26n 그림을 덮어쓰지 않게
+MODELS['flare26q'], MODELS['sunburst26q'] = MODELS['flare26e'], MODELS['sunburst26e']      # v298c 1060 네이버 길 모양 밑그림 — 26p 그림을 덮어쓰지 않게
+MODELS['s55s'] = MODELS['s55']   # v298c 1060 인천 길 S자(오른쪽 → 왼쪽) 밑그림 — 앞 s55 그림을 덮어쓰지 않게
 MODELS['flare26v'], MODELS['sunburst26v'] = MODELS['flare26e'], MODELS['sunburst26e']      # 초록 길·입체감 (2026-11-15)
 MODELS['flare26s'], MODELS['sunburst26s'] = MODELS['flare26e'], MODELS['sunburst26e']      # 분기점 그림 파란 빛 은은하게
 MODELS['flare26d'], MODELS['sunburst26d'] = MODELS['flare26e'], MODELS['sunburst26e']      # 회전교차로 거리감
