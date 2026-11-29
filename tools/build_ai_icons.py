@@ -57,6 +57,15 @@ def main():
         old = {x['file']: x for x in json.load(open(os.path.join(OUT, 'manifest.json'), encoding='utf-8'))['items']}
     except (OSError, ValueError, KeyError):
         old = {}
+    # v298 (jxs 밤 후보 20장 중 14장이 낮 하늘 — 2026-11-29): 2판 밤 그림은 보이는 띠 위쪽(하늘·표지 높이)이 밝으면 고를 수 없게.
+    #   쓰고 있는 밤 그림은 하늘 밝기 62~76, 낮처럼 나온 밤 후보는 108~142
+    def night_bad(slot, path):
+        if not (slot.startswith(('jx2_', 'jxs_')) and slot.endswith('_night')):
+            return ''
+        a = np.asarray(Image.open(path).convert('L').resize((256, 256)), float)
+        sky = a[64:100, :].mean()
+        return '밤이 아닌 그림 (하늘 밝기 %d)' % sky if sky > 90 else ''
+
     for fn in sorted(os.listdir(AI)):
         m = NAME.match(fn)
         if not m:
@@ -68,7 +77,11 @@ def main():
         kind = 'car' if slot.startswith(('car_', 'cute_')) else 'scene' if slot.startswith(('junc_', 'jx_', 'jx2_', 'jxs_')) else 'sign' if slot.startswith('sign_') else 'icon'
         pink = 0
         if out in old and os.path.exists(path) and os.path.getmtime(path) >= os.path.getmtime(src):
-            items.append(old[out])
+            it = dict(old[out])
+            nb = night_bad(slot, path)
+            if nb and nb not in it.get('bad', ''):
+                it['bad'] = (it['bad'] + ', ' if it.get('bad') else '') + nb
+            items.append(it)
             continue
         if slot.startswith(('jx2_', 'jxs_')):   # v298: jxs_<id> 곳마다 그림도 2판
             # v256 2판: 정사각형 그림 → 640×640 (앱은 아래 3/4 = 4:3, 서랍 폭 약 315px 를 DPR 2 로). 하늘색·분홍 그림도. 구도 검사
@@ -79,6 +92,9 @@ def main():
             for c in ('b', 'p'):
                 jx_scene2.recolor(im, shape, c).save(path[:-5] + '_' + c + '.webp', 'WEBP', quality=86)
             ok, why, go, ot = jx_scene2.check(src, shape)
+            nb = night_bad(slot, path)
+            if nb:
+                ok, why = False, (why + ', ' if why else '') + nb
             it = {'slot': slot, 'kind': kind, 'file': out, 'model': m['model'], 'n': int(m['n']), 'pink': 0, 'jx': [go, ot]}
             if not ok:
                 it['bad'] = why

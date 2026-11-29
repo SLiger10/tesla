@@ -882,6 +882,11 @@ _GEO_1020 = (_GEO_HEAD + 'in the foreground all lanes run straight and parallel;
 _BOARDS2 = ('Sign boards: two plain dark-green Korean expressway direction boards (#0B7A43) with a thin white inner border, hanging from the '
             'gantry exactly where the sketch has them, completely BLANK')
 assert JX2_EDIT.count(_BOARDS2) == 1
+# v298: 첫 판 밤 후보 20장 중 14장이 낮 하늘로 나왔다 (밑그림이 낮 색이고 밤 글이 맨 끝) — 밤을 맨 앞에 못박는다
+_NIGHT_HEAD = ('IT IS NIGHT (most important): draw this junction view at night, after dark. A deep navy night sky with no daylight, no blue day sky, '
+               'no sun and no white clouds; the street lights along the road are switched on and glow warm, the apartment windows on the horizon are lit, '
+               'and the road is lit only by the street lights. The bright green route lanes, the white lane markings and the blank green sign boards '
+               'stay clearly visible. Only the time of day changes: everything else follows the instructions below exactly. ')
 JXS = {}
 for _id, (_t, _g, _b) in JXS_SPOT.items():
     _e = JX2_EDIT.replace(JX2_GEO_OLD, _g or _GEO_1020)
@@ -890,7 +895,7 @@ for _id, (_t, _g, _b) in JXS_SPOT.items():
     elif _b == 'r':
         _e = _e.replace(_BOARDS2, _BOARDS_R)
     JXS['jxs_%s_day' % _id] = (('ref/jxs_%s.png' % _id,), _e % _t, JX_DAY)
-    JXS['jxs_%s_night' % _id] = (('ref/jxs_%s.png' % _id,), _e % _t, JX_NIGHT)
+    JXS['jxs_%s_night' % _id] = (('ref/jxs_%s.png' % _id,), _NIGHT_HEAD + _e % _t, JX_NIGHT)
 
 
 def _gpt25(model):
@@ -941,6 +946,7 @@ MODELS = {
 
 MODELS['flare26b'], MODELS['sunburst26b'] = MODELS['flare26'], MODELS['sunburst26']        # 3판(굵은 화살표)
 MODELS['flare26g'], MODELS['sunburst26g'] = MODELS['flare26e'], MODELS['sunburst26e']      # 회전교차로 잔디
+MODELS['flare26n'], MODELS['sunburst26n'] = MODELS['flare26e'], MODELS['sunburst26e']      # v298 jxs 밤 다시 (같은 모델, 앞 후보를 덮어쓰지 않게 파일 이름만 다르게)
 MODELS['flare26v'], MODELS['sunburst26v'] = MODELS['flare26e'], MODELS['sunburst26e']      # 초록 길·입체감 (2026-11-15)
 MODELS['flare26s'], MODELS['sunburst26s'] = MODELS['flare26e'], MODELS['sunburst26e']      # 분기점 그림 파란 빛 은은하게
 MODELS['flare26d'], MODELS['sunburst26d'] = MODELS['flare26e'], MODELS['sunburst26e']      # 회전교차로 거리감
