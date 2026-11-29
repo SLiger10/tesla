@@ -863,8 +863,9 @@ JXS_SPOT = {
             'point; the two green exit lanes run straight beside the four grey through lanes, separated from them by a SOLID white line from '
             'the very bottom of the image. The road splits only far ahead, close to the horizon, exactly where the sketch has it, and the exit '
             'lanes bend gently to the right only there. A tall transparent sound wall (glass panels between steel posts) runs along the right '
-            'edge of the exit lanes, exactly as in the sketch. The through lanes have straight-ahead arrows; each of the two green exit lanes '
-            'has one white arrow that goes up and then bends to the right, exactly as in the sketch. ', 1),
+            'edge of the exit lanes, exactly as in the sketch. The through lanes have straight-ahead arrows. Each green exit lane has one white '
+            'road arrow shaped like ↱: a straight shaft going up the lane, whose tip turns about 45 degrees to the upper right, with the '
+            'arrowhead pointing up-right. The arrowhead never points right, down or back (no hook, no cane, no U-turn shape). ', 1),
     # 839 서하남IC 북동행 '강동 서하남 ×2'
     '839': ('the road has exactly 6 lanes in the foreground: 4 grey lanes go straight on the left and 2 green lanes (the route, separated by '
             'a dashed white line) exit on their right; the outermost lanes may be cut by the image edge.',
@@ -872,7 +873,8 @@ JXS_SPOT = {
             'the four grey through lanes by a dashed white line. The road splits close ahead, a little below the middle of the picture, exactly '
             'where the sketch has it, at a gore with white chevron hatching; after the gore the two green exit lanes bend strongly to the right '
             'and leave the picture at the right edge, while the grey through lanes bend slightly to the LEFT in the distance on their way to the '
-            'horizon. Every lane, including the two exit lanes, has a straight-ahead arrow. ', 'r'),
+            'horizon. Every lane, including the two exit lanes, has a straight-ahead arrow that points along its lane, nearly upright like '
+            'the arrows of a navigation app junction view. ', 'r'),
 }
 _GEO_1020 = (_GEO_HEAD + 'in the foreground all lanes run straight and parallel; the three exit lanes are separated from the four through lanes by '
              'a SOLID white line from the very bottom of the image. The road splits close ahead, a little below the middle of the picture, '

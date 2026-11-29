@@ -154,7 +154,7 @@ SHAPES['x42c'] = _curve2()
 #   gore_hatch: 본선 | 출구 사이 고어를 빗금으로 (벌어짐 6m 까지) · turn_lanes: ↱ 로 그리는 차로 번호(lanes 순서) · wall: 오른쪽 방음벽 높이(m)
 
 
-def _spot(T, E, zs, bend, boards, k=None, go_exit=True, lz=None, turn_lanes=(), solid=True, hatch=True, wall=None, zs2=None):
+def _spot(T, E, zs, bend, boards, k=None, go_exit=True, lz=None, turn_lanes=(), solid=True, hatch=True, wall=None, zs2=None, arrow45=False):
     sh = _exit(T, E, go_exit, lz=lz or {1: 8.0, 2: 8.6, 3: 9.6}[E], split=('half', k, 'all') if k else None)
     sh['bend'] = bend
     sh['zs'] = zs
@@ -166,6 +166,8 @@ def _spot(T, E, zs, bend, boards, k=None, go_exit=True, lz=None, turn_lanes=(), 
     sh['boards'] = boards
     if wall:
         sh['wall'] = wall
+    if arrow45:
+        sh['arrow45'] = True
     return sh
 
 
@@ -187,7 +189,8 @@ SPOTS = {
     'jxs_1020k': _spot(4, 3, 17.0, {0: [], 1: [(0.22, 0.030, 17.0)]}, ((0.58, _BY[0], 0.96, _BY[1]),), go_exit=False),
     # 303 수원신갈IC 남행 '수원 신갈 ×2' (네이버 334m): 본선 대전 ×4 + 출구 2 — 맨 앞부터 실선, 고어는 멀리(f 0.125, Z 50) 방음벽을 따라
     #   지평선 가까이에서야 완만하게 오른쪽으로. 출구 ↱ ↱. 오른쪽 높은 투명 방음벽. 표지판 1: 본선 | 출구 경계 위 '42 수원 신갈 ↗'
-    'jxs_303': _spot(4, 2, 44.0, {0: [], 1: [(0.06, 0.004, 44.0)]}, ((0.36, _BY[0], 0.72, _BY[1]),), turn_lanes=(4, 5), hatch=False, wall=5.0),
+    #   v298: 출구 ↱ 는 끝만 오른쪽 위로 45° 꺾인 화살표 (arrow_bend45 — 부모 세션: AI 가 갈고리로 그렸다)
+    'jxs_303': _spot(4, 2, 44.0, {0: [], 1: [(0.06, 0.004, 44.0)]}, ((0.36, _BY[0], 0.72, _BY[1]),), turn_lanes=(4, 5), hatch=False, wall=5.0, arrow45=True),
     # 839 서하남IC 북동행 '강동 서하남 ×2' (네이버 322m): 본선 구리·대전 ×4 는 멀리서 조금 왼쪽으로 휘고, 출구 2 는 점선으로 붙어 가다
     #   고어(f 0.40, Z 16, 빗금) 뒤에서 크게 오른쪽으로. 출구 ↑ ↑. 표지판 2 (둘 다 오른쪽): '구리 / 하남분기점 ↑' · '강동 서하남 ↗'
     'jxs_839': _spot(4, 2, 16.0, {0: [(-0.04, -0.0025, 18.0)], 1: [(0.20, 0.030, 16.0)]},
@@ -311,6 +314,34 @@ def arrow_glyph(cx, z):
     return Lp + head + Rp[::-1]
 
 
+def arrow_bend45(cx, z):
+    """v298 (부모 세션, 네이버 수원신갈IC 334m): 네이버 ↱ — 곧은 몸통이 차로를 따라 올라가고 끝만 오른쪽 위로 45° 꺾여 머리가 오른쪽 위를 가리킨다.
+    arrow_glyph 처럼 머리가 오른쪽을 가리키면 AI 가 갈고리·지팡이(유턴처럼 보임)로 그렸다 (303 낮 후보 넷 중 셋)"""
+    x0, y0 = proj(cx, z)
+    k = F / z / 30.0
+    Hh, wd, hl, hw = 92 * k, 10 * k, 27 * k, 22 * k
+    lean = -0.18
+    ys, L = 0.12 * Hh, 0.30 * Hh
+    c = math.sqrt(0.5)
+    path = [(0.0, -Hh / 2 + i * (Hh / 2 + ys) / 6) for i in range(7)] + [(L * c * i / 4, ys + L * c * i / 4) for i in range(1, 5)]
+    ou = -L * c / 2
+    pts = [(x0 + u + ou + lean * v, y0 - v) for u, v in path]
+    Lp, Rp = [], []
+    for i, (x, y) in enumerate(pts):
+        xa, ya = pts[max(0, i - 1)]
+        xb, yb = pts[min(len(pts) - 1, i + 1)]
+        dx, dy = xb - xa, yb - ya
+        n = math.hypot(dx, dy) or 1.0
+        nx, ny = -dy / n, dx / n
+        Lp.append((x + nx * wd, y + ny * wd)); Rp.append((x - nx * wd, y - ny * wd))
+    (ax, ay), (ex, ey) = pts[-2], pts[-1]
+    dx, dy = ex - ax, ey - ay
+    n = math.hypot(dx, dy) or 1.0
+    ux, uy = dx / n, dy / n
+    head = [(ex - uy * hw, ey + ux * hw), (ex + ux * hl, ey + uy * hl), (ex + uy * hw, ey - ux * hw)]
+    return Lp + [head[2], head[1], head[0]] + Rp[::-1]
+
+
 def lane_groups(sh):
     """갈래별 (왼쪽 X, 오른쪽 X, 시작 Z)"""
     g = {}
@@ -425,7 +456,8 @@ def draw_base(name):
             continue
         x0, x1, s = ln[:3]
         tn = sh.get('turn', {}).get(s, 0) or (li in sh.get('turn_lanes', ()))
-        d.polygon(arrow_glyph((x0 + x1) / 2, 12.0) if tn else arrow_poly((x0 + x1) / 2, s, sh, 10.2, 14.5, 0), fill=white)
+        glyph = arrow_bend45 if sh.get('arrow45') else arrow_glyph
+        d.polygon(glyph((x0 + x1) / 2, 12.0) if tn else arrow_poly((x0 + x1) / 2, s, sh, 10.2, 14.5, 0), fill=white)
     if sh.get('gore_hatch'):
         # v298 곳마다 그림: 본선 | 출구 고어 — 두 갈래 사이 벌어진 자리를 길 바닥으로 채우고 흰 빗금 (벌어짐 6m 까지, 네이버 판교JC·서하남IC)
         xb = [ln for ln in sh['lanes'] if ln[2] != 0][0][0]
