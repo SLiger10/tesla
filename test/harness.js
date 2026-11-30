@@ -758,6 +758,7 @@
     const t = T();
     t.endNav();
     t.camState.target = null; t.camState.section = null; t.camState.passed.clear();
+    if (t.freeRest) { t.freeRest.cur = null; t.freeRest.ok = false; t.freeRest.runOdo = null; const fr = document.getElementById('freeRest'); if (fr) fr.hidden = true; }   // v303
     clock += 10 * 60000;
   }
 
@@ -2985,6 +2986,7 @@
     { id: 'S192', name: "S192 per-spot junction pictures where the driver drives (v298, parent session '곳마다 그림 만들어', keys' Naver 330 m): 판교분기점 '일산, 구리' on the 구리 route shows jxs_1020 with only the two 구리 lanes painted pink, lane names 서울 ×4 · 일산 안양 · 구리 성남 ×2 and the one exit board '수도권제1순환 고속도로'; 수원신갈IC keeps the shape picture until both day and night jxs_303 exist, then 대전 ×4 · 수원 신갈 ×2 under one centred board; 서하남IC jxs_839 has both boards on the right", fn: s192 },
     { id: 'S193', name: "S193 navigation volume from the bottom strip (v299, driver feedback 2026-11-29 '내비게이션 음량 조절을 했으면 좋겠습니다', '독바쪽 누르면 설정 가능하게끔'; v300 'UI가 구려가지고 스와이프나 터치 잡고 올렸다 내렸다'): tapping the strip opens the button row with '음량 100%'; '음량' opens a vertical bar you drag or tap (0% bottom, 100% middle, 200% top, 5% steps); the value is kept on the device, and sets the gain every beep and recorded voice goes through (browser speech gets the same volume up to 100%)", fn: s193 },
     { id: 'S194', name: "S194 one off-route, one reroute (v300, driver 2026-11-30 '이탈이 너무 잦은데?' · '2번 3번 계속 경로 이탈을 하는 거 같더라고 새 경로를 찾으면서'; tester trips #7rol 14:14 and #u0cs 23:42 of 11-29: the held reroute answer was dropped 2 s after it came while the car was still turning onto it 6-21 m away, then '경로를 벗어났습니다' again 20 s later): (a) a car turning slowly onto the new road (60° off, 14 km/h, fixes every 0.2 s) keeps the held answer and gets on it — one route call, one '경로를 벗어났습니다', one '새 경로로 안내합니다'; (b) when two held answers on a parallel road 40 m away are dropped and the app asks again 20 s later, '경로를 벗어났습니다' is still said once; (c) an answer on a road the car only crosses is still dropped soon after, and the first departure is still caught within 50 m", fn: s194 },
+    { id: 'S195', name: "S195 rest areas without a destination (v303, driver 2026-11-30 '목적지를 찍지 않고 일반 주행하고 있을때 가는 곳이 고속도로면 휴게소 정도는 보여줘도'): driving the same expressway fixtures without a route shows the same next rest area as navigation does, within 150 m (distance along the OSM mainline to the entry ramp, data/rest_ahead.json); driving the other way shows none of them; in the city and below 30 km/h from a standstill nothing shows", fn: s195 },
     { id: 'S184', name: "S184 a passed camera switches off at once (v289, driver '과속 단속이 지나 갔는데도 계속 속도가 떠 있는 경우가 있어서 … 지나가면 그냥 신호 과속 표시를 꺼 줘야'): two synthetic 60 cameras at 72 km/h — at the first fix past the pole the red over-speed card, the speed row and the red speedometer go off and '통과' lasts no more than 30 m or 2 s; a camera point 90 m off the road clears within 25 m of the closest approach (it used to stay 120 m more behind the 80 m gate); a 20 m GPS jump back after passing does not bring it back; with fixes every 2 s it is gone at the next fix", fn: s184 },
     { id: 'S183', name: "S183 arrival near the destination (v288, driver '어느순간 길안내를 계속 못찾아서 이거 확인좀 해주고 개선해 줘'): synthetic block — the car leaves a route that loops around the block and comes up the side street to the route end; one reroute, the loop answer is shown with a '목적지 근처예요 · 안내 종료' button, and 40 m from the end it says '목적지 부근입니다'; a rejected answer is not re-asked at once and a stop 110 m away ends guidance after 3 s; crawling on a direct route does not end early; a start 200 m away does not end; an OSM parking entrance and GPS loss end it; a loop answer inside 150 m ends it without showing", fn: s183 },
     { id: 'S182', name: "S182 section card like Naver (v286, driver '구간 평균 나와있는 숫자는 노란색으로 네이버지도랑 맞춰 주고 몇 키로 구간 단속인지 안 나와 있어서 … 평균속도 밑으로 표기'): 900 m into the 서울TG 100 section, day and night, the speed row's 구간평균 number is yellow on a dark chip and the section card shows a red-ring '100' sign in dark ink (the old '제한 100' text was white on the light card), 남은 구간 and the time; the card touches neither the route strip nor the docked bar", fn: s182 },
@@ -9000,10 +9002,77 @@
   //       표지는 출구 위 한 장 '수도권제1순환 고속도로', 본선 쪽 표지 없음
   //   (b) 수원신갈IC '수원, 신갈': 밤 그림이 없으면 예전 모양 그림, 있으면 jxs_303 (대전 ×4 · 수원 신갈 ×2, 표지 한 장 가운데)
   //   (c) 서하남IC '강동, 서하남': jxs_839 (구리 대전 ×4 · 강동 서하남 ×2, 표지 둘 다 오른쪽 — 경로 표지 70% · 다른 갈래 44%)
+  // S195 (v303): 목적지 없이 고속도로 — 길안내 때와 같은 다음 휴게소·거리 (150m 안), 반대 방향은 없음
+  async function s195() {
+    const t = T(), r = { cmp: [], bad: [], opp: [] };
+    const fixture = async (f) => {
+      const fx = await (await realFetch(harnessDir + 'fixtures/' + f, { cache: 'no-store' })).json();
+      const P = fx.path.map((x) => ({ lat: x[1], lng: x[0] }));
+      const cum = [0]; for (let k = 1; k < P.length; k++) cum.push(cum[k - 1] + hav(P[k - 1], P[k]));
+      return { route: fx, P, cum, total: cum[cum.length - 1], dest: { name: '시험', addr: '', lat: P[P.length - 1].lat, lng: P[P.length - 1].lng } };
+    };
+    const short = (n) => String(n || '').replace(/쉼터휴게소$/, '쉼터');
+    try {
+      await resetApp(); softReset();
+      const j = await (await realFetch(new URL('../data/rest_ahead.json', location.href).href, { cache: 'no-store' })).json();
+      t.setRestAhead(j);
+      r.chains = (t.freeRest.chains || []).length;
+      for (const f of ['route-gyeongbu-jukjeon-n.json', 'route-gyeongbu-secfull-n.json', 'route-seoultg-n.json', 'route-singal-jc-n-wonju.json', 'route-suwonsingal-s.json', 'route-yangseo-bukhangang-n.json', 'route-yangseo-bukhangang-s.json']) {
+        let R;
+        try { R = await fixture(f); } catch (e) { continue; }
+        const exits = R.route.guide.filter((g) => /출구/.test(g.s)).map((g) => R.cum[g.i]);
+        const samples = [];
+        for (let s = 700; s < R.total - 100; s += 400) samples.push(s);   // 본선 위 400m 를 달린 뒤부터
+        // 길안내: 경로를 따라 잰 다음 휴게소
+        softReset();
+        await planAndStart(R);
+        const navAt = {};
+        for (let s = 20; s < R.total - 100; s += 20) {
+          const a = pointAt(R, s); feed(a.p, 25, a.h);
+          if (samples.includes(s)) {
+            const ahead = (t.ensureRouteRest() || []).filter((x) => x.at > t.nav.along + 30);
+            navAt[s] = ahead[0] && ahead[0].at - t.nav.along <= 30000 ? { n: short(ahead[0].name), d: Math.round(ahead[0].at - t.nav.along) } : null;
+          }
+        }
+        t.endNav(); softReset();
+        // 목적지 없이: 같은 자리를 같은 속도로
+        feed(R.P[0], 0, null);
+        for (let s = 20; s < R.total - 100; s += 20) {
+          const a = pointAt(R, s); feed(a.p, 25, a.h);
+          if (samples.includes(s)) {
+            const fr = t.freeRest.shown, nv = navAt[s];
+            const fv = fr ? { n: fr.name, d: Math.round(fr.d) } : null;
+            if (nv || fv) r.cmp.push(f.replace(/^route-|\.json$/g, '') + '@' + s + ' nav ' + (nv ? nv.n + ' ' + nv.d : '-') + ' free ' + (fv ? fv.n + ' ' + fv.d : '-'));
+            if (nv && (!fv || fv.n !== nv.n || Math.abs(fv.d - nv.d) > 150)) r.bad.push(f + '@' + s);
+            if (fv && visible('#freeRest') !== true) r.bad.push(f + '@' + s + ' hidden');
+            if (fv && exits.some((x) => s > x + 700 && s < x + 3000)) r.bad.push(f + '@' + s + ' after exit');
+          }
+        }
+        // 반대 방향 (같은 길을 거꾸로): 이 경로 쪽 휴게소는 나오지 않는다
+        const names = new Set(Object.values(navAt).filter(Boolean).map((x) => x.n));
+        softReset(); feed(R.P[R.P.length - 1], 0, null);
+        for (let s = R.total - 20; s > 100; s -= 20) {
+          const a = pointAt(R, s); feed(a.p, 25, (a.h + 180) % 360);
+          const fr = t.freeRest.shown;
+          if (fr && names.has(fr.name)) { r.opp.push(f + '@' + s + ' ' + fr.name); break; }
+        }
+      }
+      // 시내(본선 줄 밖)·정지에서는 없음
+      softReset();
+      feed({ lat: 37.5133, lng: 127.1001 }, 0, null); feed({ lat: 37.5135, lng: 127.1003 }, 12, 30);
+      r.city = visible('#freeRest');
+    } finally {
+      softReset();
+    }
+    const nNav = r.cmp.filter((x) => !/ nav - /.test(x)).length;
+    const ok = r.chains > 200 && nNav >= 5 && !r.bad.length && !r.opp.length && !r.city;
+    return { pass: ok, detail: JSON.stringify(r) };
+  }
+
   async function s193() {
     const t = T(), r = {};
     const st = () => ({ label: text('#ntVolLabel'), pct: text('#ntVolPct'), box: visible('#ntVolBox'), vol: t.prefs.vol, kept: localStorage.getItem(Object.keys(localStorage).find((k) => /vol$/.test(k)) || '__none'),
-      gain: t.volGain(), fill: $('#ntVolFill').style.height });
+      gain: t.volGain(), mk: t.volMk(), fill: $('#ntVolFill').style.height });
     // 막대 위 높이 f(0 = 아래 끝, 1 = 위 끝)에서 누르고(·끌고) 뗀다
     const ptr = (type, f) => { const b = $('#ntVolBar').getBoundingClientRect(); $('#ntVolBar').dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, clientX: b.left + b.width / 2, clientY: b.bottom - f * b.height })); };
     try {
@@ -9021,8 +9090,8 @@
     }
     const a = r.a || {}, b = r.b || {}, c0 = r.c0 || {}, c1 = r.c1 || {}, c = r.c || {}, d = r.d || {}, e = r.e || {};
     const ok = a.tray && a.btn && a.label === '음량 100%' && !a.box && b.box && b.pct === '100%' && b.fill === '50%' &&
-      Math.abs(c0.vol - 1.3) < 1e-9 && Math.abs(c1.vol - 0.5) < 1e-9 && c.label === '음량 50%' && c.kept === '0.5' && Math.abs(c.gain - 0.5) < 1e-6 && c.fill === '25%' &&
-      d.vol === 0 && d.label === '음량 0%' && d.gain === 0 && e.vol === 2 && e.label === '음량 200%' && e.fill === '100%' && Math.abs(e.gain - 2) < 1e-6 && r.open;
+      Math.abs(c0.vol - 1.3) < 1e-9 && Math.abs(c1.vol - 0.5) < 1e-9 && c.label === '음량 50%' && c.kept === '0.5' && Math.abs(c.gain - Math.pow(10, -15 / 20)) < 1e-4 && c.fill === '25%' &&
+      d.vol === 0 && d.label === '음량 0%' && d.gain === 0 && e.vol === 2 && e.label === '음량 200%' && e.fill === '100%' && Math.abs(e.gain - 1) < 1e-6 && Math.abs(e.mk - Math.pow(10, 0.5)) < 1e-4 && r.open;
     return { status: ok ? 'PASS' : 'FAIL', detail: JSON.stringify(r) };
   }
   async function s192() {

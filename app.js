@@ -71,7 +71,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-302'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-303'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -506,18 +506,36 @@
   // 예전에 이 사이트에서 소리를 낸 적이 있으면 브라우저가 터치 없이도 경고음을 허락하기도 한다
   try { const C = window.AudioContext || window.webkitAudioContext; if (C) actx = new C(); } catch (e) { actx = null; }
   // v299 음량: 경고음·녹음 음성은 모두 이 마디(음량 → 소리 커져도 찢어지지 않게 누르는 압축기 → 스피커)를 지난다
-  const master = { ctx: null, g: null };
+  // v303 (운전자 '나레이션 볼륨도 안먹어서 이것도 줄이고 키울 수 있게'): 막대 값을 그대로 곱하면(50% = −6 dB, 200% = +6 dB 이 압축기에 눌려 +5 dB)
+  //   귀로는 거의 그대로였다. 이제 100% 아래는 귀에 맞춘 크기(dB: 0% 끔 · 50% −15 dB · 80% −6 dB), 100% 위는 소리를 고르게 누른 뒤(압축기) 키워
+  //   (125% ≈ +4 dB · 150% ≈ +6 dB · 200% ≈ +7 dB, 찢어지지 않게 마지막에 −2 dB 에서 막는다)
+  const volLin = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : Math.pow(10, (-30 * (1 - v)) / 20));
+  const master = { ctx: null, g: null, c: null, mk: null };
+  function volApply() {
+    if (!master.g) return;
+    const v = prefs.vol, bo = Math.max(0, Math.min(1, v - 1));
+    master.g.gain.value = volLin(v);
+    if (master.c) { master.c.threshold.value = -1 - 29 * bo; master.c.knee.value = 10 * bo; master.c.ratio.value = 1 + 5 * bo; }
+    if (master.mk) master.mk.gain.value = Math.pow(10, (10 * bo) / 20);
+  }
   function outNode() {
     if (!actx) return null;
     if (master.ctx !== actx) {
       try {
-        const g = actx.createGain(), c = actx.createDynamicsCompressor && actx.createDynamicsCompressor();
-        if (c) { c.threshold.value = -2; c.knee.value = 0; c.ratio.value = 20; c.attack.value = 0.002; c.release.value = 0.12; g.connect(c); c.connect(actx.destination); }
-        else g.connect(actx.destination);
+        const g = actx.createGain();
+        master.c = null; master.mk = null;
+        if (actx.createDynamicsCompressor) {
+          // 음량 → 고르게 누르기(100% 위에서만) → 키우기 → 찢어지지 않게 막기 → 스피커
+          const c = actx.createDynamicsCompressor(), mk = actx.createGain(), lim = actx.createDynamicsCompressor();
+          c.attack.value = 0.004; c.release.value = 0.25;
+          lim.threshold.value = -2; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.08;
+          g.connect(c); c.connect(mk); mk.connect(lim); lim.connect(actx.destination);
+          master.c = c; master.mk = mk;
+        } else g.connect(actx.destination);
         master.ctx = actx; master.g = g;
       } catch (e) { return actx.destination; }
     }
-    master.g.gain.value = prefs.vol;
+    volApply();
     return master.g;
   }
   function beep(times, freq) {
@@ -639,7 +657,7 @@
       u.lang = 'ko-KR';
       if (koVoice) u.voice = koVoice;
       u.rate = 1.05;
-      u.volume = Math.min(1, prefs.vol);   // v299: 브라우저 음성은 100% 가 가장 크다
+      u.volume = volLin(prefs.vol);   // v299: 브라우저 음성은 100% 가 가장 크다. v303: 경고음과 같은 귀에 맞춘 크기
       if (onFail) u.onerror = (e) => { if (e.error !== 'interrupted' && e.error !== 'canceled') onFail(); };
       u.onend = () => {
         if (onEnd) onEnd();
@@ -2357,9 +2375,117 @@
         nx.replaceChildren(nm, ' ', d);   // 이름이 길면 이름만 줄이고 거리는 늘 보이게
       } else nx.replaceChildren();
     }
+    if (!nav.active) { evalFreeRest(state.fix); return; }   // v303: 목적지 없이 달릴 때는 아래 freeRest 가 지도 표지도 맡는다
     if (mapA && mapA.setRests) {
       const marks = ahead.filter((r) => r.at - nav.along <= REST_MAP);
       const key = marks.map((r) => r.name + r.at).join('|');
+      if (key !== restState.key) { restState.key = key; mapA.setRests(marks); }
+    }
+  }
+  // v303 (2026-11-30 운전자 '목적지를 찍지 않고 일반 주행하고 있을때 가는 곳이 고속도로면 휴게소 정도는 보여줘도 좋을 거 같고'):
+  //   경로가 없으니 앞으로 갈 길은 OSM 고속도로 본선으로 본다 — data/rest_ahead.json (tools/osm_rest_ahead.py): 휴게소 진입로 갈림점에서
+  //   본선 진행 방향을 거슬러 32km 까지 따라간 길을 줄(chain)로 나누고, 줄 끝에서 닿는 진입로와 그 거리를 적어 두었다.
+  //   내 차가 어느 줄 위(20m 안, 진행 방향 35° 안, 시속 30km 넘게)면 '줄에서 남은 길이 + 줄 끝 → 진입로'가 휴게소까지 도로 거리
+  //   (진행 방향 길만 담아 반대편 휴게소는 처음부터 없다). 30km 안이면 길안내 때와 같은 파란 줄(이름·거리·그다음 휴게소), 지도에는 20km 안의 것
+  const freeRest = { p: null, chains: null, cur: null, shown: null, runOdo: null, miss: 0, ok: false };
+  function loadRestAhead() {
+    if (freeRest.p) return freeRest.p;
+    freeRest.p = fetch('data/rest_ahead.json?v=' + APP_VERSION).then((r) => (r.ok ? r.json() : null)).then((j) => { setRestAhead(j); return freeRest.chains; })
+      .catch(() => { freeRest.p = null; return null; });
+    return freeRest.p;
+  }
+  function setRestAhead(j) {
+    if (!j || !Array.isArray(j.chains)) { freeRest.chains = null; return; }
+    freeRest.chains = j.chains.map(([enc, len, ents, m]) => {
+      const pts = [], cum = [0];
+      let la = 0, lo = 0, s0 = 90, n0 = -90, w0 = 180, e0 = -180;
+      for (let k = 0; k + 1 < enc.length; k += 2) {
+        la += enc[k]; lo += enc[k + 1];
+        const p = { lat: la / 1e5, lng: lo / 1e5 };
+        if (pts.length) cum.push(cum[cum.length - 1] + haversine(pts[pts.length - 1], p));
+        pts.push(p);
+        if (p.lat < s0) s0 = p.lat; if (p.lat > n0) n0 = p.lat; if (p.lng < w0) w0 = p.lng; if (p.lng > e0) e0 = p.lng;
+      }
+      return { pts, cum, len: cum[cum.length - 1], ents, m: m !== 0, box: [s0 - 0.0004, n0 + 0.0004, w0 - 0.0005, e0 + 0.0005] };
+    });
+  }
+  function chainPointAt(c, s) {
+    let i = 0;
+    while (i < c.pts.length - 2 && c.cum[i + 1] < s) i++;
+    const L = c.cum[i + 1] - c.cum[i], r = L > 0 ? Math.max(0, Math.min(1, (s - c.cum[i]) / L)) : 0;
+    return { lat: c.pts[i].lat + (c.pts[i + 1].lat - c.pts[i].lat) * r, lng: c.pts[i].lng + (c.pts[i + 1].lng - c.pts[i].lng) * r };
+  }
+  // 내 차가 올라 있는 본선 줄과 그 줄에서의 위치 (없으면 null)
+  function freeRestChain(p, hdg) {
+    let best = null;
+    for (const c of freeRest.chains || []) {
+      const b = c.box;
+      if (p.lat < b[0] || p.lat > b[1] || p.lng < b[2] || p.lng > b[3]) continue;
+      for (let i = 0; i + 1 < c.pts.length; i++) {
+        const pr = projectSeg(p, c.pts[i], c.pts[i + 1]);
+        if (pr.dist > 20) continue;
+        const ad = angleDiff(hdg, bearing(c.pts[i], c.pts[i + 1]));
+        if (ad > 35) continue;
+        const sc = pr.dist + ad * 0.3;
+        if (!best || sc < best.sc) best = { sc, c, s: c.cum[i] + pr.t * (c.cum[i + 1] - c.cum[i]) };
+      }
+    }
+    return best;
+  }
+  function evalFreeRest(f) {
+    const el = $('#freeRest');
+    if (!el) return;
+    let list = [];
+    const on = !nav.active && prefs.rest && !!f && rest.loaded;
+    if (on && !freeRest.chains && (/고속도로|고속국도/.test(road.name || '') || state.speedKmh >= 60)) loadRestAhead();   // 시내에서는 받지 않는다 (118KB)
+    const nowT = f ? f.t : Date.now();
+    if (on && freeRest.chains && state.speedKmh >= 30 && state.heading != null) {
+      const hit = freeRestChain(f, state.heading);
+      // 본선 줄이 고속도로(motorway)가 아니면(한 방향 국도 등) 지금 도로 이름이 고속도로일 때만
+      if (hit && (hit.c.m || /고속도로|고속국도/.test(road.name || ''))) {
+        const left = hit.c.len - hit.s;
+        freeRest.cur = { c: hit.c, s: hit.s, odo: state.odo, t: nowT };
+        list = hit.c.ents.map(([k, d]) => ({ k, d: d + left }));
+        // IC 연결로가 본선 옆을 잠깐 나란히 지나도 본선으로 보지 않게: 본선 줄 위를 400m 넘게 이어 달려야 보인다 (네 번 넘게 이어 놓치면 처음부터)
+        if (freeRest.runOdo == null) freeRest.runOdo = state.odo;
+        freeRest.miss = 0;
+        if (state.odo - freeRest.runOdo >= 400) freeRest.ok = true;
+      } else if (++freeRest.miss > 3) freeRest.runOdo = null;
+    }
+    // GPS 가 잠깐 줄에서 벗어나도(분기점·터널) 10초는, 막혀서 천천히(시속 30km 아래) 가는 동안은 그 줄 위(40m 안)에 있는 한
+    //   지난 위치에서 달린 만큼 빼서 그대로
+    if (!list.length && on && freeRest.cur) {
+      const c = freeRest.cur, run = state.odo - c.odo, s = c.s + run;
+      const slowOn = state.speedKmh < 30 && s <= c.c.len && haversine(f, chainPointAt(c.c, s)) <= 40;
+      if (nowT - c.t < CHIP_HOLD_MS || slowOn) list = c.c.ents.map(([k, d]) => ({ k, d: d + (c.c.len - s) }));
+      else { freeRest.cur = null; freeRest.ok = false; freeRest.runOdo = null; }
+    }
+    if (!on) { freeRest.cur = null; freeRest.ok = false; freeRest.runOdo = null; }
+    if (!freeRest.ok) list = [];
+    const items = [];
+    for (const x of list.filter((x) => x.d > 30).sort((a, b) => a.d - b.d)) {
+      const r = rest.items[x.k];
+      if (!r) continue;
+      const prev = items[items.length - 1];
+      if (prev && (prev.name === r.name || x.d - prev.d < 600)) continue;   // 같은 휴게소(양쪽 진입로·두 이름)는 하나로
+      items.push({ name: r.name.replace(/쉼터휴게소$/, '쉼터'), d: x.d, lat: r.lat, lng: r.lng, at: x.d });
+    }
+    const next = items[0], show = !!next && next.d <= REST_SHOW;
+    el.hidden = !show;
+    freeRest.shown = show ? next : null;
+    if (show) {
+      el.querySelector('.fr-name').textContent = next.name;
+      el.querySelector('.fr-dist').textContent = fmtDist(next.d);
+      const nx = el.querySelector('small'), n2 = items[1];
+      if (n2) {
+        const nm = document.createElement('span'), d = document.createElement('b');
+        nm.textContent = '다음 ' + n2.name.replace(/(쉼터)?휴게소$/, '$1'); d.textContent = fmtDist(n2.d);
+        nx.replaceChildren(nm, ' ', d);
+      } else nx.replaceChildren();
+    }
+    if (mapA && mapA.setRests && !nav.active) {
+      const marks = show ? items.filter((r) => r.d <= REST_MAP) : [];
+      const key = 'free|' + marks.map((r) => r.name).join('|');
       if (key !== restState.key) { restState.key = key; mapA.setRests(marks); }
     }
   }
@@ -5945,7 +6071,7 @@
   function volSet(v, quiet) {
     prefs.vol = Math.round(Math.max(0, Math.min(2, v)) * 20) / 20;
     store.set('vol', prefs.vol === 1 ? '' : String(prefs.vol));
-    if (master.g) master.g.gain.value = prefs.vol;
+    volApply();
     volShow();
     clearTimeout(tray.timer); tray.timer = setTimeout(closeTray, 8000);
     const now = Date.now();
@@ -9338,7 +9464,7 @@
     const dr = $('#camDrawer'), fc = $('.fbcorner'), fr = fc ? fc.getBoundingClientRect() : null;   // v263: '의견' 버튼 (v282: 오른쪽 아래, 주행 기록 카드 왼쪽)
     // 서랍 밑에 붙는 다음 단속·과속방지턱·주의 표지 칸도 본다 (2026-11-14: 하이패스 차로 줄로 서랍이 길어지자 '100 14km'가 나침반에 겹침)
     // v282: 가로로 겹치는 것만 (버튼이 오른쪽으로 옮겨 왼쪽 칸과는 보통 겹치지 않는다)
-    const lowEls = [dr.classList.contains('open') ? dr : null, $('#camNext'), $('#bumpCard'), $('#signCard'), $('#parkCard')]   // v286: '제보'는 '의견' 옆 같은 모서리
+    const lowEls = [dr.classList.contains('open') ? dr : null, $('#camNext'), $('#bumpCard'), $('#signCard'), $('#parkCard'), $('#freeRest')]   // v286: '제보'는 '의견' 옆 같은 모서리
       .filter((e) => e && !e.hidden && e.offsetParent !== null).map((e) => e.getBoundingClientRect());
     const lows = lowEls.map((q) => q.bottom);
     const covered = !!(fr && fr.top > 0) && lowEls.some((q) => q.right > fr.left && q.left < fr.right && q.bottom > fr.top - 6);
@@ -10392,6 +10518,7 @@
     evalBumps(f);
     evalParking(f);
     evalSigns(f);
+    if (!nav.active) evalFreeRest(f); else if (!$('#freeRest').hidden) $('#freeRest').hidden = true;
     autoZoom(f);
     updateRoad(f);
     updateWeather(f);
@@ -12831,7 +12958,7 @@
       orderByDist, orderAlerts, afterWord,
       passStats, passTick, passFlush, passClear, passKey,
       routeRec, routeTick, routeFlush, routeEnd, routeClear,
-      volSet, volGain: () => (outNode() ? master.g.gain.value : null),
+      volSet, volGain: () => (outNode() ? master.g.gain.value : null), volMk: () => (outNode() && master.mk ? master.mk.gain.value : null), freeRest, loadRestAhead, setRestAhead, evalFreeRest,
     };
   }
 })();

@@ -1249,6 +1249,10 @@
   .restrow small b { flex: none; font-weight: 600; }
   .restrow small:empty { display: none; }
   #app.tesla .restrow { background: #1d4fb8; color: #fff; border-top: 1px solid rgba(255, 255, 255, .18); }
+  .restrow .fr-name { min-width: 0; font-size: 17px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .restrow .fr-dist { flex: none; font-size: 19px; font-weight: 800; }
+  .freerest { width: max-content; border-radius: 14px; padding: 8px 14px; margin: 0 0 8px; max-width: 330px; box-shadow: 0 2px 8px rgba(0, 0, 0, .28); }
+  #app.tesla .restrow.freerest { border-top: 0; }
   .restmk { width: 24px; height: 24px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .35)); }
   .restmk svg { width: 24px; height: 24px; display: block; }
   #map.drive:not(.gl) .restmk { transform: rotate(var(--crot)); transition: transform .9s linear; }
@@ -2445,6 +2449,8 @@
     <div id="parkCard" class="bumpcard parkcard" hidden><span class="bump-sign"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="#1d4fb8" stroke="#e53935" stroke-width="12"/><path d="M24 24 L76 76 M76 24 L24 76" stroke="#e53935" stroke-width="10" stroke-linecap="round"/></svg></span><span class="bump-label">주정차 단속</span><b id="parkDist">0m</b></div>
     <div id="signCard" class="bumpcard signcard" hidden><span id="signIcon" class="bump-sign"></span><span id="signLabel" class="bump-label">주의</span><b id="signDist">0m</b></div>
     <div id="camNext" class="camnext" hidden></div>
+    <!-- v303 목적지 없이 고속도로를 달릴 때 앞 휴게소 (길안내 때 안내 카드 안 파란 줄과 같은 모양, 따로 떠 있는 둥근 칸) -->
+    <div id="freeRest" class="restrow freerest" hidden aria-label="휴게소 안내"><span class="rs-icon" aria-hidden="true"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="3" y="3" width="42" height="42" rx="10" fill="#fff" stroke="#1d4fb8" stroke-width="2"/><path d="M14.5 8.5v9c0 2 1.5 3.4 3.3 3.8v16.2c0 1.3.9 2.2 1.9 2.2s1.9-.9 1.9-2.2V21.3c1.8-.4 3.3-1.8 3.3-3.8v-9M17.8 8.5v7M21.4 8.5v7" fill="none" stroke="#1d4fb8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M34 8.5c-3.4 1.6-5.3 5.8-5.3 11 0 2.6 1.1 4.2 3.1 4.8v13.2c0 1.3.9 2.2 1.9 2.2s1.9-.9 1.9-2.2V8.5z" fill="#1d4fb8" stroke="none"/></svg></span><span class="rs-text"><span class="rs-main"><span class="fr-name">휴게소</span><b class="fr-dist">0km</b></span><small></small></span></div>
     <!-- v123: 단속 카메라를 놓쳤으면 한 번 눌러 신고 (최근 2분 반 궤적과 근처 카메라를 보냄) -->
     <!-- v202 (운전자 '틀림 놓침에서 틀림 없애고 놓침을 잘못 된 정보 신고로'): 경고 카드가 떠 있으면 그 카메라 신고, 없으면 놓친 단속 신고 + 네이버 확인 -->
     <button id="camMissBtn" class="cam-report cam-miss" type="button" hidden aria-label="잘못된 정보 제보">제보</button>
@@ -2756,8 +2762,8 @@
 </div>
 
 <!-- 버전을 붙여 새 index.html 이 예전 app.js(브라우저 캐시)와 섞여 로딩되지 않게 한다. 배포 때마다 올린다. -->
-<script src="icons.js?v=2026.11.16-302"></script>
-<script src="img/ai/picks.js?v=2026.11.16-302"></script>
-<script src="app.js?v=2026.11.16-302"></script>
+<script src="icons.js?v=2026.11.16-303"></script>
+<script src="img/ai/picks.js?v=2026.11.16-303"></script>
+<script src="app.js?v=2026.11.16-303"></script>
 </body>
 </html>
