@@ -3459,7 +3459,8 @@
   // 고속국도(도시고속도로·고속화도로 빼고)인지
   const isExpwyName = (n) => /고속도로|고속국도/.test(n || '') && !/도시고속|고속화/.test(n || '');
   // 빠른 길(고속도로·도시고속도로·고속화도로·자동차전용 순환·간선로): 고가·지하 구분 안내가 없는 곳
-  const isFastRoad = (n) => /고속|순환로|간선|강변북로|올림픽대로|자동차전용/.test(n || '');
+  // v306: '인천항고가도로'·'XX고가차도' 같은 고가 본선도 신호 없는 빠른 길이다
+  const isFastRoad = (n) => /고속|순환로|간선|강변북로|올림픽대로|자동차전용|고가도로|고가차도/.test(n || '');
   // 이 카메라가 고속도로(경로가 달리는 그 고속도로 rn 포함) 위인지. 이름을 모르면 예전 규칙(고속국도이거나 제한 80 이상)
   function camOnExpwy(c, rn) {
     if (c[8] === 1) return true;
@@ -3550,6 +3551,11 @@
   }
   const NO_SIGNAL_ROAD = /고속|간선|강변북로|올림픽대로|자동차전용/;
   const noSignalRoad = (rn) => !!rn && NO_SIGNAL_ROAD.test(rn);
+  // v306: 신호 없는 빠른 길 구간(rn)에서 이름이 다른 일반도로 카메라 — 신호(2·3)·저속(50 이하)·보호구역만 (그런 길에는 신호·보호구역이 없고 제한도 60 이상).
+  //   '순환로'는 내부순환로만 (청주 2순환로처럼 신호 있는 순환로의 교차로 카메라는 이름이 달라도 그대로 둔다)
+  const NO_SIGNAL_FAST = /고속|간선|강변북로|올림픽대로|자동차전용|내부순환로|고가도로|고가차도/;
+  const underFastRoad = (c, rn) => !!rn && NO_SIGNAL_FAST.test(rn) && (c[3] === 2 || c[3] === 3 || slowCam(c)) && camNames(c).some(specificRoad) &&
+    !sameCamRoad(rn, c) && !camNames(c).some(isFastRoad);
   const surfaceCam = (c) => (c[3] === 2 || c[3] === 3 || slowCam(c) || (c[2] > 0 && c[2] < 70)) && !camNames(c).some((n) => NO_SIGNAL_ROAD.test(n));
   // 굽은 길: 최근 주행 궤적이 휜 정도(곡률 k, 1m 당 라디안, + 는 오른쪽으로 굽음)로 앞길을 원호로 보고,
   // 거리 d 앞 지점이 놓일 방향(현 방향 + 원호의 현이 꺾인 각)을 구한다. 곧은 길이면 지금 방향 그대로
@@ -3776,6 +3782,10 @@
       return hwSideCam(c, i, at0, Math.min(pr.dist, near)) ? null : at0;   // v190: 빠른 길 옆 저속 카메라도
     }
     if (near > 6 && camRoadDiffers(rn, c)) return null;
+    // v306 (2026-11-30 테스터 주행 — 내부순환로 시속 65 에서 바로 아래 정릉로 50 신호·과속이 400m 앞 경고로 떴고(경로선 6m 안이라 이름 거르기를 지남),
+    //   인천항고가도로 시속 85 에서 아래 서해대로 60 신호·과속이 떴다): 신호 없는 빠른 길(도시고속·순환로·간선·고가도로) 구간에서 그 길 이름이 아닌
+    //   일반도로 카메라(신호·신호과속·제한 50 이하·보호구역, 이름도 빠른 길이 아님)는 경로선 바로 아래여도 다른 층 길이다
+    if (underFastRoad(c, rn)) return null;
     const at = nav.cum[i] + pr.t * (nav.cum[i + 1] - nav.cum[i]);
     // 고속도로 구간이면 옆·아래 일반도로 카메라는 뺀다. 구간 이름이 고속국도이거나, 이름이 없어도 안내상 고속도로 진입~출구 사이면 고속도로
     // ('분당수서고속화도로'·'갑천도시고속도로' 같은 고속화·도시고속도로는 고속도로가 아니다).
@@ -10149,6 +10159,7 @@
         m.seen = now;
         if (d < m.minD) {
           m.minD = d; m.t = now; m.kmh = state.speedKmh; m.hdg = state.heading; m.road = road.name; m.nav = !!nav.active; m.side = sideOf(f, c, it.d);
+          m.lvl = passOtherLevel(c);
         }
       }
     }
@@ -10160,7 +10171,7 @@
       passStats.near.delete(i);
       if (m.minD > PASS_R || !(m.kmh >= 10)) return;
       if (!camDirOk(c, m.hdg) || camRoadDiffers(m.road, c)) return;   // 반대 방향 카메라·가로지른 옆 도로
-      passRecord(i, c, m, f, passWhy(c, m));
+      passRecord(i, c, m, f, passWhy(c, m) || (m.lvl ? 2 : 0));
     });
     if (!prefs.passStats) return;
     passCandTick(f);
@@ -10175,6 +10186,22 @@
   //    (v236 은 거리로만 봐서, 좌회전해 들어간 길 60m 뒤 카메라도 지나온 남쪽 길 점이 많아 '꺾어 들어옴'으로 셌다).
   //    양방향 카메라는 지날 때 방향에 가까운 쪽을 찍는 방향으로 본다
   //  - 그 앞 궤적을 모르면(막 켬·점이 모자람) 0 (예전처럼)
+  // v306 (2026-11-30 하루 '경고 없이 지남' 21%: 68대 중 14대, 그중 7대가 내부순환로·제2순환(인천-김포)·인천항고가 위에서 아래 일반도로 카메라를 지난 것):
+  //   경고는 camAtSeg 가 다른 층·옆 길 카메라(고속·빠른 길 옆 저속·지하차도/고가·이름 다른 길)를 빼서 알리지 않는데, 통과 기록은 그 거르기를 몰라
+  //   '경고 없음'으로 셌다. 길안내 경로를 믿을 수 있는 동안 가장 가까웠던 때, 경로 앞뒤 구간에서 카메라에 가장 가까운 구간을 찾아
+  //   camAtSeg 가 '다른 길·다른 층'이라 빼는 경우(빠른 길 아래 일반도로 카메라, 6m 넘게 옆의 이름 다른 길, 고속도로·빠른 길 옆 저속 카메라)만
+  //   나란한 다른 길(2)로 센다. 좌표가 경로선에서 멀어서(15m 넘게) 빠진 카메라는 진짜 '경고 없음'이니 그대로 둔다. 경로를 모르거나 벗어났으면 예전처럼
+  function passOtherLevel(c) {
+    if (!(nav.active && nav.pts && nav.cum && routeTrusted())) return false;
+    const p = camPt(c), lo = Math.max(0, nav.seg - 30), hi = Math.min(nav.pts.length - 2, nav.seg + 60);
+    let bi = -1, bd = 1e9;
+    for (let i = lo; i <= hi; i++) { const d = projectSeg(p, nav.pts[i], nav.pts[i + 1]).dist; if (d < bd) { bd = d; bi = i; } }
+    if (bi < 0 || bd > 60) return false;
+    const pr = projectSeg(p, nav.pts[bi], nav.pts[bi + 1]), raw = projectSeg({ lat: c[0], lng: c[1] }, nav.pts[bi], nav.pts[bi + 1]);
+    const rn = routeRoadAt(bi), near = Math.min(pr.dist, raw.dist), at = nav.cum[bi] + pr.t * (nav.cum[bi + 1] - nav.cum[bi]);
+    if (c.fixRoute) return hwSideCam(c, bi, at, near);   // '놓침' 진단으로 경로 위로 보게 한 카메라는 camAtSeg 처럼 고속도로·빠른 길 옆만
+    return underFastRoad(c, rn) || (near > 6 && camRoadDiffers(rn, c)) || hwSideCam(c, bi, at, near);
+  }
   function passWhy(c, m) {
     const ds = camDirs(c);
     if (!ds) return 0;

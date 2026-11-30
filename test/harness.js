@@ -2988,6 +2988,7 @@
     { id: 'S194', name: "S194 one off-route, one reroute (v300, driver 2026-11-30 '이탈이 너무 잦은데?' · '2번 3번 계속 경로 이탈을 하는 거 같더라고 새 경로를 찾으면서'; tester trips #7rol 14:14 and #u0cs 23:42 of 11-29: the held reroute answer was dropped 2 s after it came while the car was still turning onto it 6-21 m away, then '경로를 벗어났습니다' again 20 s later): (a) a car turning slowly onto the new road (60° off, 14 km/h, fixes every 0.2 s) keeps the held answer and gets on it — one route call, one '경로를 벗어났습니다', one '새 경로로 안내합니다'; (b) when two held answers on a parallel road 40 m away are dropped and the app asks again 20 s later, '경로를 벗어났습니다' is still said once; (c) an answer on a road the car only crosses is still dropped soon after, and the first departure is still caught within 50 m", fn: s194 },
     { id: 'S195', name: "S195 rest areas without a destination (v303, driver 2026-11-30 '목적지를 찍지 않고 일반 주행하고 있을때 가는 곳이 고속도로면 휴게소 정도는 보여줘도'): driving the same expressway fixtures without a route shows the same next rest area as navigation does, within 150 m (distance along the OSM mainline to the entry ramp, data/rest_ahead.json); driving the other way shows none of them; in the city and below 30 km/h from a standstill nothing shows", fn: s195 },
     { id: 'S196', name: "S196 loop ramps stay matched (v304, driver photo 2026-11-30 09:51 at the 서하남IC exit loop · '보통 이런경우도 있어서 커브길에서 잘 끊기더라구'): the loop entrance passes within 12 m of the road the route takes after the loop, and a car a few metres off the line was matched 350 m ahead onto 서하남로, then never looked back and went off route around the loop. Driving the real Naver route round the loop 4 m left, on and 4 m right of the line at 25 km/h: no reroute, never matched more than 60 m ahead, never off route; a car that reappears 500 m ahead after a 25 s GPS gap is still followed there", fn: s196 },
+    { id: 'S197', name: "S197 surface-road cameras under a fast road (v306, 2026-11-30: 7 of the day's 14 'passed without alert' were 내부순환로 · 제2순환(인천-김포) · 인천항고가 over surface-road cameras, and a 정릉로 50 under 내부순환로 alerted at 65 km/h): guiding on 내부순환로 or 인천항고가도로, signal / low-limit / school-zone cameras of another road 4–12 m from the line do not alert and are recorded as another road (o 2); an on-road 내부순환로 70 still alerts; the same camera alerts on its own road", fn: s197 },
     { id: 'S184', name: "S184 a passed camera switches off at once (v289, driver '과속 단속이 지나 갔는데도 계속 속도가 떠 있는 경우가 있어서 … 지나가면 그냥 신호 과속 표시를 꺼 줘야'): two synthetic 60 cameras at 72 km/h — at the first fix past the pole the red over-speed card, the speed row and the red speedometer go off and '통과' lasts no more than 30 m or 2 s; a camera point 90 m off the road clears within 25 m of the closest approach (it used to stay 120 m more behind the 80 m gate); a 20 m GPS jump back after passing does not bring it back; with fixes every 2 s it is gone at the next fix", fn: s184 },
     { id: 'S183', name: "S183 arrival near the destination (v288, driver '어느순간 길안내를 계속 못찾아서 이거 확인좀 해주고 개선해 줘'): synthetic block — the car leaves a route that loops around the block and comes up the side street to the route end; one reroute, the loop answer is shown with a '목적지 근처예요 · 안내 종료' button, and 40 m from the end it says '목적지 부근입니다'; a rejected answer is not re-asked at once and a stop 110 m away ends guidance after 3 s; crawling on a direct route does not end early; a start 200 m away does not end; an OSM parking entrance and GPS loss end it; a loop answer inside 150 m ends it without showing", fn: s183 },
     { id: 'S182', name: "S182 section card like Naver (v286, driver '구간 평균 나와있는 숫자는 노란색으로 네이버지도랑 맞춰 주고 몇 키로 구간 단속인지 안 나와 있어서 … 평균속도 밑으로 표기'): 900 m into the 서울TG 100 section, day and night, the speed row's 구간평균 number is yellow on a dark chip and the section card shows a red-ring '100' sign in dark ink (the old '제한 100' text was white on the light card), 남은 구간 and the time; the card touches neither the route strip nor the docked bar", fn: s182 },
@@ -8997,6 +8998,78 @@
       c.two && c.two.shape !== 'x42c' && c.two.b3 === null;
     return { pass: !!ok, detail: JSON.stringify(r) };
   }
+  // S197 (v306, 2026-11-30 하루 '경고 없이 지남' 21% · 68대 중 14대 — 그중 7대가 내부순환로·제2순환(인천-김포)·인천항고가 위에서 아래 일반도로 카메라를 지난 것,
+  //   그리고 내부순환로 시속 65 에서 바로 아래 정릉로 50 신호·과속이 400m 앞 경고로 떴다): 빠른 길(도시고속·순환로·고가도로) 길안내 중 그 아래·옆 일반도로
+  //   카메라(신호·신호과속·저속·보호구역, 이름이 빠른 길과 다름)는 경로선에서 4m 여도 알리지 않고, 통과 기록은 '나란한 다른 길'(o 2)로 센다.
+  //   바다 위 합성 길(동쪽 3km, 구간 이름 '내부순환로' 또는 '인천항고가도로'):
+  //   U4 = 선에서 4m 아래 정릉로 50 신호·과속, U12 = 12m 옆 정릉로 50 신호·과속, Z = 3m 옆 어린이 30 과속(보호구역), O = 선 위 내부순환로 70 과속
+  //   (a) 내부순환로 시속 65: U4·U12·Z 안 뜸, 통과 기록 o 2 · a 0 / O 뜸, 통과 기록 a > 0 · o 없음
+  //   (b) 인천항고가도로 시속 85: U4 안 뜸, o 2
+  //   (c) 같은 U4 를 이름 없는 일반 길(구간 이름 '정릉로')로 지나면 뜨고 o 없음 (일반도로 카메라는 그대로)
+  async function s197() {
+    const t = T(), r = {}, ps = t.passStats;
+    const X = { lat: 36.93, lng: 129.72 };   // 바다 위 (실제 카메라 없음)
+    const at = (m, side) => dest(dest(X, 90, m), side >= 0 ? 180 : 0, Math.abs(side || 0));   // X 에서 동쪽 m, 남쪽 side 미터
+    const keep = { drv: t.driverSpots.rows.slice(), shared: t.sharedSpots.slice(), mine: t.mySpots.slice(), post: ps.post, pref: t.prefs.passStats, q: t.store.get('passQ'), road: t.road.name };
+    const fakes = [];
+    const mk = (p, lim, kind, name, zone) => { const c = [round6(p.lat), round6(p.lng), lim, kind, 0, 0, zone || 0, -1, 5, 1]; c.eb = 90; c.e2 = 0; c.lv = 0; c.sl = c[0]; c.sg = c[1]; c.on = name; return c; };
+    const route = (name) => {
+      const PP = []; for (let m = -1500; m <= 3000; m += 25) PP.push(at(m, 0));
+      const P2 = PP.map((p) => ({ lat: round6(p.lat), lng: round6(p.lng) })), cum = [0];
+      for (let i = 1; i < P2.length; i++) cum.push(cum[i - 1] + hav(P2[i - 1], P2[i]));
+      const total = cum[cum.length - 1];
+      return { route: { distance: r0(total), duration: r0(total / 18 * 1000), tollFare: 0, fuelPrice: 0, path: P2.map((p) => [p.lng, p.lat]),
+        guide: [{ i: P2.length - 1, t: 88, s: '목적지', d: r0(total), ms: 1000 }], sections: [{ i: 0, n: P2.length, name, speed: 70, cong: 1 }] },
+        P: P2, cum, total, dest: { name: '시험', addr: '', lat: P2[P2.length - 1].lat, lng: P2[P2.length - 1].lng } };
+    };
+    let base0 = null, U4 = null, U12 = null, Z = null, O = null;
+    const key = (c) => c[0] + ',' + c[1] + '|' + (Math.round(c.eb / 45) % 8);
+    const drive = async (R2, kmh) => {
+      const hit = new Set();
+      softReset(); await planAndStart(R2); ps.q.length = 0; ps.nextAt = Date.now() + 3600e3;   // 시험 중에는 보내지(지우지) 않게
+      for (let s = 0; s <= R2.total; s += kmh / 3.6) {
+        const a = pointAt(R2, s);
+        t.road.name = '';   // 역지오코딩 이름은 모름 (실제 주행: 고가·터널 위에서 아래 길 이름이 오거나 비어 '경고 없음'으로 셌다. 시험 페이지의 가짜 이름 '하네스로' 대신)
+        feed(a.p, kmh / 3.6, a.h, { dt: 1000, acc: 3 });
+        const tg = t.camState.target;
+        if (tg && tg.c) hit.add(tg.c);
+      }
+      for (let k = 0; k < 3; k++) { const a = pointAt(R2, R2.total); feed(dest(a.p, a.h, 80 * (k + 1)), kmh / 3.6, a.h, { dt: 1000, acc: 3 }); }
+      const rec = (c) => ps.q.filter((x) => x.k === key(c)).map((x) => ({ o: x.o || 0, a: x.a }));
+      const out = { u4: { hit: hit.has(U4), rec: rec(U4) }, u12: { hit: hit.has(U12), rec: rec(U12) }, z: { hit: hit.has(Z), rec: rec(Z) }, o: { hit: hit.has(O), rec: rec(O) } };
+      t.endNav();
+      return out;
+    };
+    try {
+      t.driverSpots.rows.length = 0; t.sharedSpots.length = 0; t.mySpots.length = 0;
+      t.applyUserSpots(); base0 = t.cams.rows.length;
+      U4 = mk(at(0, 4), 50, 3, '정릉로'); U12 = mk(at(600, 12), 50, 3, '정릉로'); Z = mk(at(1200, -3), 30, 1, '정릉로', 2); O = mk(at(1900, 2), 70, 1, '내부순환로');
+      for (const c of [U4, U12, Z, O]) { const i = t.cams.rows.length; t.cams.rows.push(c); fakes.push(i); const k = Math.floor(c[0] / 0.01) + ':' + Math.floor(c[1] / 0.01); if (!t.cams.grid.has(k)) t.cams.grid.set(k, []); t.cams.grid.get(k).push(i); }
+      t.cams.userBase = null; t.applyUserSpots();
+      ps.inTest = true; t.prefs.passStats = true; ps.post = async () => ({ ok: true, status: 200 });
+      r.a = await drive(route('내부순환로'), 65);
+      r.b = await drive(route('인천항고가도로'), 85);
+      r.c = await drive(route('정릉로'), 45);
+    } finally {
+      ps.post = keep.post; ps.inTest = false; t.prefs.passStats = keep.pref; ps.q.length = 0; ps.nextAt = 0; t.store.set('passQ', keep.q); t.road.name = keep.road;
+      t.endNav();
+      t.driverSpots.rows.length = 0; t.mySpots.length = 0; t.sharedSpots.length = 0; t.applyUserSpots();
+      if (base0 !== null) {
+        for (const i of fakes.slice().reverse()) { const c = t.cams.rows[i]; if (!c) continue; const k = Math.floor(c[0] / 0.01) + ':' + Math.floor(c[1] / 0.01); const a = t.cams.grid.get(k); if (a) { const j = a.indexOf(i); if (j >= 0) a.splice(j, 1); } t.camMiss.near.delete(i); t.camState.passed.delete(i); t.camState.saidById.delete(i); ps.near.delete(i); ps.shown.delete(i); }
+        t.cams.rows.length = base0; t.cams.userBase = null;
+      }
+      keep.drv.forEach((x) => t.driverSpots.rows.push(x)); keep.shared.forEach((x) => t.sharedSpots.push(x)); keep.mine.forEach((x) => t.mySpots.push(x));
+      t.applyUserSpots();
+      await resetApp(); softReset();
+    }
+    const other = (x) => x && !x.hit && x.rec.length === 1 && x.rec[0].o === 2 && x.rec[0].a === 0;
+    const a = r.a || {}, b = r.b || {}, c = r.c || {};
+    const ok = other(a.u4) && other(a.u12) && other(a.z) && a.o && a.o.hit && a.o.rec.length === 1 && a.o.rec[0].a > 0 && a.o.rec[0].o === 0 &&
+      other(b.u4) &&
+      c.u4 && c.u4.hit && c.u4.rec.length === 1 && c.u4.rec[0].o === 0 && c.u4.rec[0].a > 0;
+    return { pass: !!ok, detail: JSON.stringify(r) };
+  }
+
 
   // S192 (v298 곳마다 그림, 부모 세션 '곳마다 그림 만들어' — keys 네이버 330m): 표(JX_SPOT)에 있는 갈림점에서 낮·밤 그림이 다 있으면 모양 그림 대신 그곳 그림
   //   (a) 판교분기점 '일산, 구리' (구리 길, 색깔 유도선 분홍): jxs_1020 '_npp', 차로 글자 서울 ×4 · 일산 안양 · 구리 성남 ×2 (구리 둘만 경로),
