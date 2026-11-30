@@ -2987,6 +2987,7 @@
     { id: 'S193', name: "S193 navigation volume from the bottom strip (v299, driver feedback 2026-11-29 '내비게이션 음량 조절을 했으면 좋겠습니다', '독바쪽 누르면 설정 가능하게끔'; v300 'UI가 구려가지고 스와이프나 터치 잡고 올렸다 내렸다'): tapping the strip opens the button row with '음량 100%'; '음량' opens a vertical bar you drag or tap (0% bottom, 100% middle, 200% top, 5% steps); the value is kept on the device, and sets the gain every beep and recorded voice goes through (browser speech gets the same volume up to 100%)", fn: s193 },
     { id: 'S194', name: "S194 one off-route, one reroute (v300, driver 2026-11-30 '이탈이 너무 잦은데?' · '2번 3번 계속 경로 이탈을 하는 거 같더라고 새 경로를 찾으면서'; tester trips #7rol 14:14 and #u0cs 23:42 of 11-29: the held reroute answer was dropped 2 s after it came while the car was still turning onto it 6-21 m away, then '경로를 벗어났습니다' again 20 s later): (a) a car turning slowly onto the new road (60° off, 14 km/h, fixes every 0.2 s) keeps the held answer and gets on it — one route call, one '경로를 벗어났습니다', one '새 경로로 안내합니다'; (b) when two held answers on a parallel road 40 m away are dropped and the app asks again 20 s later, '경로를 벗어났습니다' is still said once; (c) an answer on a road the car only crosses is still dropped soon after, and the first departure is still caught within 50 m", fn: s194 },
     { id: 'S195', name: "S195 rest areas without a destination (v303, driver 2026-11-30 '목적지를 찍지 않고 일반 주행하고 있을때 가는 곳이 고속도로면 휴게소 정도는 보여줘도'): driving the same expressway fixtures without a route shows the same next rest area as navigation does, within 150 m (distance along the OSM mainline to the entry ramp, data/rest_ahead.json); driving the other way shows none of them; in the city and below 30 km/h from a standstill nothing shows", fn: s195 },
+    { id: 'S196', name: "S196 loop ramps stay matched (v304, driver photo 2026-11-30 09:51 at the 서하남IC exit loop · '보통 이런경우도 있어서 커브길에서 잘 끊기더라구'): the loop entrance passes within 12 m of the road the route takes after the loop, and a car a few metres off the line was matched 350 m ahead onto 서하남로, then never looked back and went off route around the loop. Driving the real Naver route round the loop 4 m left, on and 4 m right of the line at 25 km/h: no reroute, never matched more than 60 m ahead, never off route; a car that reappears 500 m ahead after a 25 s GPS gap is still followed there", fn: s196 },
     { id: 'S184', name: "S184 a passed camera switches off at once (v289, driver '과속 단속이 지나 갔는데도 계속 속도가 떠 있는 경우가 있어서 … 지나가면 그냥 신호 과속 표시를 꺼 줘야'): two synthetic 60 cameras at 72 km/h — at the first fix past the pole the red over-speed card, the speed row and the red speedometer go off and '통과' lasts no more than 30 m or 2 s; a camera point 90 m off the road clears within 25 m of the closest approach (it used to stay 120 m more behind the 80 m gate); a 20 m GPS jump back after passing does not bring it back; with fixes every 2 s it is gone at the next fix", fn: s184 },
     { id: 'S183', name: "S183 arrival near the destination (v288, driver '어느순간 길안내를 계속 못찾아서 이거 확인좀 해주고 개선해 줘'): synthetic block — the car leaves a route that loops around the block and comes up the side street to the route end; one reroute, the loop answer is shown with a '목적지 근처예요 · 안내 종료' button, and 40 m from the end it says '목적지 부근입니다'; a rejected answer is not re-asked at once and a stop 110 m away ends guidance after 3 s; crawling on a direct route does not end early; a start 200 m away does not end; an OSM parking entrance and GPS loss end it; a loop answer inside 150 m ends it without showing", fn: s183 },
     { id: 'S182', name: "S182 section card like Naver (v286, driver '구간 평균 나와있는 숫자는 노란색으로 네이버지도랑 맞춰 주고 몇 키로 구간 단속인지 안 나와 있어서 … 평균속도 밑으로 표기'): 900 m into the 서울TG 100 section, day and night, the speed row's 구간평균 number is yellow on a dark chip and the section card shows a red-ring '100' sign in dark ink (the old '제한 100' text was white on the light card), 남은 구간 and the time; the card touches neither the route strip nor the docked bar", fn: s182 },
@@ -9003,6 +9004,60 @@
   //   (b) 수원신갈IC '수원, 신갈': 밤 그림이 없으면 예전 모양 그림, 있으면 jxs_303 (대전 ×4 · 수원 신갈 ×2, 표지 한 장 가운데)
   //   (c) 서하남IC '강동, 서하남': jxs_839 (구리 대전 ×4 · 강동 서하남 ×2, 표지 둘 다 오른쪽 — 경로 표지 70% · 다른 갈래 44%)
   // S195 (v303): 목적지 없이 고속도로 — 길안내 때와 같은 다음 휴게소·거리 (150m 안), 반대 방향은 없음
+  // S196 (v304, 운전자 2026-11-30 09:51 사진 · '보통 이런경우도 있어서 커브길에서 잘 끊기더라구'): 서하남IC 북행 출구 고리 연결로(시계 방향 약 290°, 340m).
+  //   고리 입구(4960m 쯤)가 고리를 다 돈 뒤 달릴 서하남로(5311m~)와 12m 안에서 겹친다. 차를 경로에 붙일 때 앞 150개 구간에서 가장 가까운 곳만 골라서,
+  //   차로 몇 m 옆을 달리면 고리를 건너뛰고 서하남로(350m 앞)에 붙었다 — 그다음엔 뒤(고리)를 다시 보지 않아 고리를 도는 동안 90m 까지 멀어져 '경로 이탈'.
+  //   사진: 차는 고리 입구(동·83°), 경로선은 차 옆 서하남로부터. 이제: 차가 그동안 갈 수 있는 거리(60m + 시속×시간×1.5) 안의 구간을 먼저 보고,
+  //   그보다 앞 구간은 25m 넘게 더 가깝거나 가까운 쪽이 45m 넘게 떨어졌을 때만 고른다.
+  //   (a)(b)(c) 경로선 왼쪽 4m · 위 · 오른쪽 4m 로 시속 25km(0.25초마다) 고리를 돈다: 재탐색 0번, 경로 위 자리가 실제보다 60m 넘게 앞서지 않고 경로 밖 판정 없음
+  //   (d) 대조: GPS 가 끊겼다 이어져 차가 400m 앞(서하남로)에 나타나면 바로 그 자리로 따라간다 (멀리 앞 구간 고르기는 그대로)
+  async function s196() {
+    const t = T(), r = {};
+    const fx = await (await realFetch(harnessDir + 'fixtures/route-seohanam-ic-n.json', { cache: 'no-store' })).json();
+    const P = fx.path.map((x) => ({ lat: x[1], lng: x[0] }));
+    const cum = [0]; for (let k = 1; k < P.length; k++) cum.push(cum[k - 1] + hav(P[k - 1], P[k]));
+    const R = { route: fx, P, cum, total: cum[cum.length - 1], dest: { name: '시험', addr: '', lat: P[P.length - 1].lat, lng: P[P.length - 1].lng } };
+    const g = fx.guide.find((x) => /서하남IC에서 '강동, 서하남'/.test(x.s)), s0 = cum[g.i];
+    const start = async () => {
+      await resetApp(); softReset();
+      await planAndStart(R);
+      for (let s = s0 - 900; s <= s0 - 200; s += 20) { const a = pointAt(R, s); feed(a.p, 72, a.h); }
+    };
+    const drive = async (side) => {
+      await start();
+      const rr0 = t.nav.rerouteN || 0;
+      let lead = -Infinity, offN = 0, n = 0;
+      for (let s = s0 - 200; s <= s0 + 750; s += 1.74) {
+        const a = pointAt(R, s);
+        feed(side ? dest(a.p, a.h + 90 * side, 4) : a.p, 25, a.h, { dt: 250 });
+        n++;
+        if (!t.nav.onRoute) offN++;
+        lead = Math.max(lead, t.nav.along - s);
+      }
+      await waitFor(() => !t.nav.busy, 3000, 10);
+      const out = { rr: (t.nav.rerouteN || 0) - rr0, lead: Math.round(lead), offN, n, along: Math.round(t.nav.along), end: Math.round(s0 + 750) };
+      t.endNav();
+      return out;
+    };
+    try {
+      r.a = await drive(-1);
+      r.b = await drive(0);
+      r.c = await drive(1);
+      // (d) 고리 입구 100m 앞까지 달리다 GPS 가 25초 끊기고 서하남로(입구에서 길 따라 500m 앞)에서 다시 잡힌다
+      await start();
+      for (let s = s0 - 200; s <= s0 + 20; s += 5) { const a = pointAt(R, s); feed(a.p, 25, a.h, { dt: 700 }); }
+      const rr0 = t.nav.rerouteN || 0;
+      const jump = s0 + 520, b0 = pointAt(R, jump);
+      feed(b0.p, 30, b0.h, { dt: 25000 });
+      for (let s = jump + 4; s <= jump + 60; s += 4) { const a = pointAt(R, s); feed(a.p, 30, a.h, { dt: 500 }); }
+      await waitFor(() => !t.nav.busy, 3000, 10);
+      r.d = { rr: (t.nav.rerouteN || 0) - rr0, along: Math.round(t.nav.along), want: Math.round(jump + 60), on: t.nav.onRoute };
+      t.endNav();
+    } finally { softReset(); }
+    const ok = ['a', 'b', 'c'].every((k) => r[k] && r[k].rr === 0 && r[k].lead <= 60 && r[k].offN === 0) &&
+      r.d && r.d.rr === 0 && r.d.on && Math.abs(r.d.along - r.d.want) <= 15;
+    return { status: ok ? 'PASS' : 'FAIL', detail: JSON.stringify(r) };
+  }
   async function s195() {
     const t = T(), r = { cmp: [], bad: [], opp: [] };
     const fixture = async (f) => {

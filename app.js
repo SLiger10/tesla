@@ -5658,7 +5658,7 @@
     for (let i = 1; i < nav.pts.length; i++) nav.cum.push(nav.cum[i - 1] + haversine(nav.pts[i - 1], nav.pts[i]));
     nav.total = nav.cum[nav.cum.length - 1];
     finalLeg(dest);   // v209: 경로 끝에서 건물까지 (거리·어느 쪽)
-    nav.seg = 0; nav.along = 0; nav.off = 0; nav.gi = 0;
+    nav.seg = 0; nav.along = 0; nav.off = 0; nav.gi = 0; nav.matchT = 0;
     nav.onRoute = false; nav.onCount = 0;
     // 달리는 중 다시 찾은 경로(재탐색·재추천·경유지·교통 갱신)는 출발 직후 유예(주차장 출발용 20초) 없이 바로 벗어남을 센다
     nav.rerouted = !!keepAlerts;
@@ -6631,7 +6631,23 @@
         if (pr.dist < best.dist) best = { dist: pr.dist, seg: i, t: pr.t };
       }
     };
-    scan(Math.max(0, nav.seg - 3), Math.min(pts.length - 2, nav.seg + 150));
+    // v304 (2026-11-30 09:51 운전자 사진 · '보통 이런경우도 있어서 커브길에서 잘 끊기더라구', 서하남IC 북행 출구 고리 연결로):
+    //   고리 입구가 고리를 다 돈 뒤 달릴 서하남로(350m 앞)와 12m 안에서 겹친다. 앞 150개 구간에서 가장 가까운 곳만 고르면 차로 몇 m 옆을 달리는 차가
+    //   서하남로에 붙고(경로 위 자리가 350m 건너뜀), 그 뒤로는 고리(뒤)를 다시 보지 않아 고리를 도는 동안 90m 까지 멀어져 '경로 이탈'이었다.
+    //   그래서 차가 지난 자리에서 그동안 갈 수 있는 거리(60m + 속도×시간×1.5) 안의 구간을 먼저 보고, 그보다 앞 구간은 25m 넘게 더 가깝거나
+    //   가까운 쪽이 45m 넘게 떨어졌을 때(GPS 가 끊겼다 이어짐 등)만 고른다
+    const lo = Math.max(0, nav.seg - 3), hi = Math.min(pts.length - 2, nav.seg + 150);
+    const dtS = nav.matchT ? Math.min(30, Math.max(0.1, (f.t - nav.matchT) / 1000)) : 30;
+    const reach = nav.along + 60 + Math.max(0, state.speedKmh) / 3.6 * dtS * 1.5;
+    let mid = lo;
+    while (mid < hi && nav.cum[mid + 1] <= reach) mid++;
+    scan(lo, mid);
+    if (mid < hi) {
+      const near = best;
+      scan(mid + 1, hi);
+      if (best !== near && !(best.dist < near.dist - 25 || near.dist > 45)) best = near;
+    }
+    nav.matchT = f.t;
     // 멀리 벗어났을 때만 전체를 다시 보되, 지나온 쪽으로 되돌아가지는 않는다
     if (best.dist > 80) scan(nav.seg, pts.length - 2);
 
