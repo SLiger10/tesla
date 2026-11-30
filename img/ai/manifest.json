@@ -5411,6 +5411,102 @@
    "bad": "밤이 아닌 그림 (하늘 밝기 141)"
   },
   {
+   "slot": "jxs_1021_day",
+   "kind": "scene",
+   "file": "jxs_1021_day__flare26e__1.webp",
+   "model": "flare26e",
+   "n": 1,
+   "pink": 0,
+   "jx": [
+    0.94,
+    0.0
+   ]
+  },
+  {
+   "slot": "jxs_1021_day",
+   "kind": "scene",
+   "file": "jxs_1021_day__flare26e__2.webp",
+   "model": "flare26e",
+   "n": 2,
+   "pink": 0,
+   "jx": [
+    0.92,
+    0.0
+   ]
+  },
+  {
+   "slot": "jxs_1021_day",
+   "kind": "scene",
+   "file": "jxs_1021_day__sunburst26e__1.webp",
+   "model": "sunburst26e",
+   "n": 1,
+   "pink": 0,
+   "jx": [
+    0.92,
+    0.0
+   ]
+  },
+  {
+   "slot": "jxs_1021_day",
+   "kind": "scene",
+   "file": "jxs_1021_day__sunburst26e__2.webp",
+   "model": "sunburst26e",
+   "n": 2,
+   "pink": 0,
+   "jx": [
+    0.92,
+    0.0
+   ]
+  },
+  {
+   "slot": "jxs_1021_night",
+   "kind": "scene",
+   "file": "jxs_1021_night__flare26e__1.webp",
+   "model": "flare26e",
+   "n": 1,
+   "pink": 0,
+   "jx": [
+    0.93,
+    0.0
+   ]
+  },
+  {
+   "slot": "jxs_1021_night",
+   "kind": "scene",
+   "file": "jxs_1021_night__flare26e__2.webp",
+   "model": "flare26e",
+   "n": 2,
+   "pink": 0,
+   "jx": [
+    0.94,
+    0.0
+   ]
+  },
+  {
+   "slot": "jxs_1021_night",
+   "kind": "scene",
+   "file": "jxs_1021_night__sunburst26e__1.webp",
+   "model": "sunburst26e",
+   "n": 1,
+   "pink": 0,
+   "jx": [
+    0.92,
+    0.0
+   ]
+  },
+  {
+   "slot": "jxs_1021_night",
+   "kind": "scene",
+   "file": "jxs_1021_night__sunburst26e__2.webp",
+   "model": "sunburst26e",
+   "n": 2,
+   "pink": 0,
+   "jx": [
+    0.91,
+    0.0
+   ]
+  },
+  {
    "slot": "jxs_1060_day",
    "kind": "scene",
    "file": "jxs_1060_day__flare26e__1.webp",

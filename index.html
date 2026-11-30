@@ -1569,6 +1569,8 @@
   .sg-row b { font-weight: 800; }   /* v227: 자르지 않는다 (… 없음) — 들어가지 않으면 fitSigns 가 넓히고·줄이고·방패를 빼고·줄을 바꾼다 */
   .sg-off { display: none !important; }
   .sg-noshield .sg-shield { display: none; }
+  .sg-ln { flex: none; font-style: normal; font-weight: 800; font-size: .8em; line-height: 1.1; color: #1d1d1d; background: #f6c500; border-radius: 2px; padding: 0 .18em; }   /* v306 노란 노선 번호 칸 (네이버 판교IC '57 분당') */
+  .sg-shield.sg-after { margin-left: 2px; }
   .sg-wrap .sg-row, .sp-sign.sg-wrap { white-space: normal; }
   .sg-wrap .sg-row b, .sp-sign.sg-wrap b { word-break: keep-all; overflow-wrap: anywhere; }
   .junccard.sg-wide .jc-label { max-width: calc(100% - 16px); }
@@ -2762,8 +2764,8 @@
 </div>
 
 <!-- 버전을 붙여 새 index.html 이 예전 app.js(브라우저 캐시)와 섞여 로딩되지 않게 한다. 배포 때마다 올린다. -->
-<script src="icons.js?v=2026.11.16-305"></script>
-<script src="img/ai/picks.js?v=2026.11.16-305"></script>
-<script src="app.js?v=2026.11.16-305"></script>
+<script src="icons.js?v=2026.11.16-306"></script>
+<script src="img/ai/picks.js?v=2026.11.16-306"></script>
+<script src="app.js?v=2026.11.16-306"></script>
 </body>
 </html>

@@ -876,6 +876,16 @@ JXS_SPOT = {
             'and leave the picture at the right edge, while the grey through lanes bend slightly to the LEFT in the distance on their way to the '
             'horizon. Every lane, including the two exit lanes, has a straight-ahead arrow that points along its lane, nearly upright like '
             'the arrows of a navigation app junction view. ', 'r'),
+    # 1021 판교IC 남행 '대전, 신갈분기점' (v306, 네이버 에뮬레이터 345m: 왼쪽 3 분당·판교·수지 · 오른쪽 2 경로, 표지 2)
+    '1021': ('the road has exactly 5 lanes in the foreground: 3 grey lanes on the left and 2 green lanes (the route, separated by a dashed '
+             'white line) on their right; the outermost lanes may be cut by the image edge.',
+             _GEO_HEAD + 'in the foreground all five lanes run straight and parallel; the two green lanes are separated from the three grey lanes '
+             'by a SOLID white line from the very bottom of the image. The road splits close ahead, a little below the middle of the picture, '
+             'exactly where the sketch has it, at a gore with white chevron hatching. After the gore the three grey lanes curve strongly to the '
+             'LEFT in one wide bend and leave the picture at the left edge, with a metal guardrail along their left side; the two green lanes '
+             'keep going ahead and bend only gently to the LEFT on their way to the horizon, a little left of the centre. A tall sound wall '
+             '(grey panels between steel posts) runs along the right edge of the green lanes, exactly as in the sketch. Every lane has a '
+             'straight-ahead arrow that points along its lane. ', 2),
 }
 _GEO_1020 = (_GEO_HEAD + 'in the foreground all lanes run straight and parallel; the three exit lanes are separated from the four through lanes by '
              'a SOLID white line from the very bottom of the image. The road splits close ahead, a little below the middle of the picture, '

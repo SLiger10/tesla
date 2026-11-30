@@ -71,7 +71,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-305'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-306'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -6996,9 +6996,17 @@
   const SIGN_ARROW_D = '<svg viewBox="0 0 24 30" aria-hidden="true"><path d="M12 2V20" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/>' +
     '<path d="M12 27.5 19 18H5z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/></svg>';
   function juncSignHtml(names, straight, no, down, leadOnly) {
-    const one = names.join('').length <= 5;   // 짧으면 한 줄('서울 대전'), 길면 한 줄에 하나씩 쌓는다 (v227: 7자 '대전 신갈분기점'이 한 줄에서 잘렸다)
+    // v306 (운전자가 네이버 판교IC 표지를 동그라미 — '57 분당 · 23 판교 · 수지', '대전 ① · 신갈분기점'): 곳마다 그림 표지 글자에
+    //   '[57]분당' = 이름 앞 노란 노선 번호 칸, '대전#1' = 이름 뒤 고속도로 방패 (네이버 표지처럼 그 줄 안에)
+    const SG_MARK = /^(?:\[(\d{1,3})\])?(.*?)(?:#(\d{1,3}))?$/;
+    const bare = (n) => String(n).replace(SG_MARK, '$2');
+    const one = names.map(bare).join('').length <= 5;   // 짧으면 한 줄('서울 대전'), 길면 한 줄에 하나씩 쌓는다 (v227: 7자 '대전 신갈분기점'이 한 줄에서 잘렸다)
     // v298 leadOnly: 방패는 글자 줄 왼쪽에 하나만 (네이버 판교분기점 '⑩⓪ 수도권제1순환 / 고속도로' — 이름에서 찾은 방패를 줄 안에 넣으면 첫 줄이 넘쳤다)
-    const rows = names.map((n) => { const no = leadOnly ? 0 : expwayNo(n); return '<span class="sg-row">' + (no ? '<i class="sg-shield">' + shieldSvg(no) + '</i>' : '') + '<b>' + esc(n) + '</b></span>'; });
+    const rows = names.map((n) => {
+      const m = String(n).match(SG_MARK), nm = m[2], no = leadOnly ? 0 : expwayNo(nm);
+      return '<span class="sg-row">' + (no ? '<i class="sg-shield">' + shieldSvg(no) + '</i>' : '') + (m[1] ? '<i class="sg-ln">' + esc(m[1]) + '</i>' : '') + '<b>' + esc(nm) + '</b>' +
+        (m[3] ? '<i class="sg-shield sg-after">' + shieldSvg(+m[3]) + '</i>' : '') + '</span>';
+    });
     // v197: 방면 글자에 노선 방패가 없으면 그 길(경로가 들어가는 도로)의 노선 번호 방패를 앞에 (네이버 '[50] 원주 인천')
     const lead = no && (leadOnly || !names.some((n) => expwayNo(n))) ? '<i class="sg-shield sg-lead">' + shieldSvg(no) + '</i>' : '';
     return lead + (rows.length ? '<span class="sg-names' + (one ? ' one' : '') + '">' + rows.join('') + '</span>' : '') +
@@ -7177,7 +7185,9 @@
   JX2_LANES.jxs_1060 = JX2_LANES.x43; JX2_LANES.jxs_1020 = JX2_LANES.x43;
   JX2_LANES.jxs_1020k = JX2_LANES.x43.map((p) => [p[0], p[1], p[2] ? 0 : 1, p[3], p[4]]);
   JX2_LANES.jxs_303 = JX2_LANES.x42; JX2_LANES.jxs_839 = JX2_LANES.x42;
-  const JX2_NGO = { jxs_1060: 3, jxs_1020: 3, jxs_1020k: 4, jxs_303: 2, jxs_839: 2, x31: 1, x41: 1, x41s: 1, x41c: 1, x42c: 2, x22: 2, x42: 2, x42s: 2, x43: 3, s31: 3, s41: 4, f22: 2, f22k: 2 };   // 경로 차로 수 (그림 밖으로 잘린 차로 포함)
+  // v306 판교IC 남행 1021 (왼쪽 3 분당·판교·수지 + 오른쪽 2 경로) — tools/jx_scene2.py lane_anchors('jxs_1021')
+  JX2_LANES.jxs_1021 = [[0.171, 0.847, 0, 0.165, -39.8], [0.335, 0.847, 0, 0.165, -22.6], [0.5, 0.847, 0, 0.165, 0], [0.665, 0.847, 1, 0.165, 22.6], [0.829, 0.847, 1, 0.165, 39.8]];
+  const JX2_NGO = { jxs_1060: 3, jxs_1020: 3, jxs_1020k: 4, jxs_303: 2, jxs_839: 2, jxs_1021: 2, x31: 1, x41: 1, x41s: 1, x41c: 1, x42c: 2, x22: 2, x42: 2, x42s: 2, x43: 3, s31: 3, s41: 4, f22: 2, f22k: 2 };   // 경로 차로 수 (그림 밖으로 잘린 차로 포함)
   const JX2_BOARD = { l: [0.08, 0.113, 0.47, 0.353], r: [0.53, 0.113, 0.92, 0.353] };     // tools/jx_scene2.py boards_vis()
   const jx2Key = (s) => (/^jxs_/.test(s) ? s : 'jx2_' + s);   // v298: 곳마다 그림은 picks 이름 그대로 (jxs_1060_day)
   const jxHas2 = (s) => !!(ICON_PICKS[jx2Key(s) + '_day'] && ICON_PICKS[jx2Key(s) + '_night']);
@@ -7320,6 +7330,13 @@
     { id: 839, at: [37.511727, 127.150406], h: 53, why: "네이버 서하남IC 북동행 '강동, 서하남' 322m: 본선 구리 대전 4 + 출구 2, 표지 2 (둘 다 오른쪽)",
       br: { 1: { pic: 'jxs_839', lanes: [['구리', '대전'], ['구리', '대전'], ['구리', '대전'], ['구리', '대전'], ['강동', '서하남'], ['강동', '서하남']] } },
       boards: { l: JXB(0.44, 0.68), r: JXB(0.70, 0.94) } },
+    // v306 (운전자 '이게 실제 도로랑 다르면 안돼서 네이버지도를 참고해달라고', 카카오 거리뷰 분홍·초록 유도선): 판교분기점에서 내려온 판교IC 남행 연결로
+    { id: 1021, at: [37.3986, 127.099338], h: 184, why: "네이버 판교IC 남행 '대전, 신갈분기점' 654·345·90m: 왼쪽 3 분당·판교·수지 + 오른쪽 2 경로(분홍), 표지 2",
+      br: { 0: { pic: 'jxs_1021', lanes: [['분당'], ['판교'], ['수지'], ['부산', '대전'], ['부산', '수원']],
+        sign: { l: [['[57]분당', '[23]판교', '수지'], 0, 'r'], r: [['대전#1', '신갈분기점'], 0, 'r'] } } },
+      // 표지 자리는 고른 AI 그림(낮 sunburst 1 · 밤 flare 2 — 판 높이가 같은 둘)에서 잰 초록 판: 보이는 띠 0.10~0.33.
+      //   나들목 번호 띠 '47 판교'는 네이버처럼 왼쪽(판교IC 출구) 판 위
+      boards: { l: [0.275, 0.10, 0.515, 0.33], r: [0.53, 0.10, 0.80, 0.33] }, vy: 0.32, tab: 'l' },
   ];
   function jxSpotAt(g) {
     const s = g ? juncSplitAt(g) : null;
@@ -7348,7 +7365,7 @@
       }
     }
     const lanes = Array.isArray(b.lanes) ? b.lanes : (key && b.lanes[key]) || b.lanes.def;
-    return { id: sp.row.id, pic: b.pic, key, lanes, cols: key && b.cols ? b.cols[key] : null, bd: sp.row.boards, sign: b.sign || null, vy: sp.row.vy || null, rot: b.rot || null };
+    return { id: sp.row.id, pic: b.pic, key, lanes, cols: key && b.cols ? b.cols[key] : null, bd: sp.row.boards, sign: b.sign || null, vy: sp.row.vy || null, rot: b.rot || null, tab: sp.row.tab || null };
   }
   function jxShape2(j, g) {
     if (!j || !NV_KINDS.has(j.kind)) return null;
@@ -7818,7 +7835,8 @@
         const sx = !stay && !forkPic && !jxSp ? jxSideExit(g) : null;
         const sxL = sx ? sx.otherLeft : false;
         jxGreen = !!(ot && ot.mw);   // v262: 고속도로·고속도로 연결로 위 갈림(OSM motorway·motorway_link)은 한국도로공사 초록 표지 (서하남교차로)   // 다른 출구 표지는 그 갈래가 가는 쪽 (성남IC 2A 오른쪽, 기흥IC 43B 동탄 왼쪽)
-        const exitB = sx ? (sxL ? BD.r : BD.l) : stay ? (goR ? BD.l : BD.r) : (goR ? BD.r : BD.l);
+        // v306 곳마다 그림이 띠 자리를 정하면 그대로 (판교IC 남행 1021: 경로는 오른쪽 대전이지만 '47 판교' 출구는 왼쪽 판 위 — 네이버)
+        const exitB = jxSp && jxSp.tab ? BD[jxSp.tab] : sx ? (sxL ? BD.r : BD.l) : stay ? (goR ? BD.l : BD.r) : (goR ? BD.r : BD.l);
         const tabAt = (b, ref, nm) => '<span class="jx-tab" style="left:' + (b[0] * 100 + 1).toFixed(1) + '%;top:' + (b[1] * 100).toFixed(1) + '%"><b>' + esc(ref) + '</b>' +
           (nm && nm.length <= 6 ? '<i>' + esc(nm) + '</i>' : '') + '</span>';
         const tab = (ot && ot.xref && !forkPic && exitB ? tabAt(exitB, ot.xref, ot.xname) : '') + (sx && sx.xref ? tabAt(sxL ? BD.l : BD.r, sx.xref, sx.xname) : '');
