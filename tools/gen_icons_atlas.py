@@ -886,6 +886,77 @@ JXS_SPOT = {
              'keep going ahead and bend only gently to the LEFT on their way to the horizon, a little left of the centre. A tall sound wall '
              '(grey panels between steel posts) runs along the right edge of the green lanes, exactly as in the sketch. Every lane has a '
              'straight-ahead arrow that points along its lane. ', 2),
+    # v311 탄천IC 산성대로 서행 '직진' (네이버 243m): 고가 밑 일반도로 4 차로 — 왼쪽 2 회색 · 오른쪽 2 초록(경로 분당 + 우회전 수서)
+    'tc1': ('this is a city arterial road in Seongnam, not an expressway. It has exactly 4 lanes in the foreground: 2 grey lanes on the left and '
+            '2 green lanes on their right (separated from each other by a dashed white line); the outermost lanes may be cut by the image edge.',
+            _GEO_HEAD + 'the whole scene is UNDER a wide elevated expressway: a massive grey concrete viaduct deck crosses the picture from left '
+            'to right just above the horizon, carried by thick round concrete pillars, and the road passes underneath it. In the foreground all '
+            'four lanes run straight and parallel; the two green lanes are separated from the two grey lanes by a SOLID white line from the very '
+            'bottom of the image. A little below the middle of the picture, exactly where the sketch has it, a narrow raised gore with white '
+            'chevron hatching and a small yellow-black bollard separates the two groups. After the gore the two grey lanes continue under the '
+            'viaduct and bend only slightly to the LEFT; the two green lanes go straight ahead. The rightmost green lane ends in a right-turn '
+            'pocket at a small intersection just beyond the viaduct. The grey lanes and the left green lane have straight-ahead arrows; the '
+            'rightmost green lane has a RIGHT-TURN arrow: a straight shaft along the lane whose head bends to the RIGHT (clockwise, like the '
+            'sign ↱), so the arrowhead points toward the RIGHT edge of the picture. It must never point to the left or up-left. '
+            'Yellow kerb lines along the right edge, street lights on. ', 1),
+    # v311 탄천IC '오른쪽 도시고속도로 진입' (네이버 201m): 회색 2 곧게 + 초록 1 (경로 용인)이 고어 뒤 오른쪽으로 크게
+    'tc2': ('this is a city road leading onto an urban expressway entrance, not an expressway itself. It has exactly 3 lanes in the foreground: '
+            '2 grey lanes on the left and 1 green lane (the route) on their right; left of the grey lanes is a wide area of yellow chevron '
+            'hatching (no lane). The outermost lane may be cut by the image edge.',
+            _GEO_HEAD + 'in the foreground all three lanes run straight and parallel; the green lane is separated from the two grey lanes by a '
+            'SOLID white line from the very bottom of the image. A little below the middle of the picture, exactly where the sketch has it, '
+            'the green lane leaves at a small gore with chevron hatching and bends to the RIGHT in a wide curve that leaves the picture at the '
+            'right edge just below the horizon, with trees and a grass verge along its outside; the two grey lanes continue straight to the '
+            'horizon. Yellow double centre line on the far left. The grey lanes have straight-ahead arrows; the green lane has ' + _ARROW45, 'r'),
+    # v312 운전 기록 출퇴근 길 (네이버 에뮬레이터 2026-12-02 jx_*)
+    's151': ('this is a city road just before an expressway entrance, not an expressway. It has exactly 5 lanes in the foreground: 3 grey lanes '
+             'on the left and 2 green lanes (the route, separated by a dashed white line) on their right; left of the grey lanes is a wide area of '
+             'yellow chevron hatching. The outermost lanes may be cut by the image edge.',
+             _GEO_HEAD + 'in the foreground all five lanes run straight and parallel; the two green lanes are separated from the grey lanes by a '
+             'SOLID white line from the very bottom of the image. A little below the middle of the picture, exactly where the sketch has it, the two '
+             'green lanes leave together at a gore with white chevron hatching and bend to the RIGHT in a wide curve to the right edge, with a yellow '
+             'edge line on their outside; the three grey lanes continue straight to the horizon. Every lane has a straight-ahead arrow that points '
+             'along its lane. ', 2),
+    's159': ('the road has exactly 5 lanes in the foreground: 1 grey lane on the far left and 4 green lanes (the route, side by side, separated by '
+             'dashed white lines) on its right; the outermost lanes may be cut by the image edge.',
+             _GEO_HEAD + 'in the foreground all lanes run straight and parallel; the four green lanes are separated from the grey lane by a SOLID '
+             'white line from the very bottom of the image. A little below the middle of the picture, exactly where the sketch has it, the four '
+             'green lanes leave together at a gore with white chevron hatching and sweep to the RIGHT in one wide curve to the right edge; the grey '
+             'lane continues straight to the horizon. Every lane has a straight-ahead arrow that points along its lane. ', 2),
+    's339': ('the road has exactly 7 lanes in the foreground: 5 grey lanes go straight on the left and 2 green lanes (the route, separated by a '
+             'dashed white line) on their right; the outermost lanes may be cut by the image edge.',
+             _GEO_HEAD + 'in the foreground all lanes run straight and parallel; the two green lanes are separated from the five grey through lanes '
+             'by a SOLID white line from the very bottom of the image. A little below the middle of the picture, exactly where the sketch has it, '
+             'the two green lanes leave at a gore with white chevron hatching and bend to the RIGHT in a wide curve, with a tall sound wall (grey '
+             'panels between steel posts) along their right side exactly as in the sketch; the five grey lanes continue straight to the horizon. '
+             'Every lane has a straight-ahead arrow that points along its lane. ', 2),
+    'n222': ('the road has exactly 4 lanes in the foreground: 2 grey lanes on the left and 2 green lanes (the route, separated by a dashed white '
+             'line) on their right; the outermost lanes may be cut by the image edge.',
+             _GEO_HEAD + 'this is a fork on an expressway connector: in the foreground all four lanes run straight and parallel, the two groups '
+             'separated by a SOLID white line from the very bottom of the image. A little below the middle of the picture, exactly where the sketch '
+             'has it, the road splits at a gore with white chevron hatching: the two grey lanes curve to the LEFT and leave at the left edge, the two '
+             'green lanes curve to the RIGHT and leave at the right edge, like a Y. Every lane has a straight-ahead arrow that points along its lane. ', 2),
+    '1060k': ('the road has exactly 7 lanes in the foreground: 4 green lanes (the route, separated by dashed white lines) go straight on the left '
+              'and 3 grey lanes (the exit, side by side, separated by dashed white lines) on their right; the outermost lanes may be cut by the image edge.',
+              _GEO_HEAD + 'in the foreground all lanes run straight and parallel; the three grey exit lanes are separated from the four green through '
+              'lanes by a SOLID white line from the very bottom of the image. The horizon sits high, so the road fills most of the picture. The road '
+              'splits close ahead, just beyond the road arrows, exactly where the sketch has it, with white chevron hatching in the gore and grass '
+              'behind it. Right after the gore the three grey exit lanes swing widely to the right together; then the left two of them curve back to '
+              'the LEFT in a smooth S-bend and run on toward the horizon just right of the green through lanes; the rightmost grey lane separates even '
+              'earlier at a second white chevron-hatched gore and sweeps in a wide curve to the right edge. The four green through lanes continue '
+              'straight to the horizon. The through lanes and the left two exit lanes have straight-ahead arrows; the rightmost exit lane has ' + _ARROW45, 2),
+    's538': ('this is a wide expressway interchange road just after a toll gate. It has exactly 4 lanes in the foreground: 3 grey lanes on the left '
+             'and 1 green lane (the route) on their right; the outermost lanes may be cut by the image edge.',
+             _GEO_HEAD + 'in the foreground all lanes run straight and parallel; the green lane is separated from the grey lanes by a SOLID white '
+             'line from the very bottom of the image. A little below the middle of the picture, exactly where the sketch has it, the green lane '
+             'leaves at a gore with white chevron hatching and bends to the RIGHT in a wide curve to the right edge; the three grey lanes continue '
+             'straight to the horizon. A grey sound wall stands far away on the right. The grey lanes have straight-ahead arrows; the green lane has '
+             'a straight-ahead arrow that points along its lane. ', 2),
+    's564': ('this is a two-lane expressway ramp. It has exactly 2 lanes in the foreground: 1 grey lane on the left and 1 green lane (the route) '
+             'on its right, separated by a SOLID white line.',
+             _GEO_HEAD + 'in the foreground both lanes run straight and parallel. A little below the middle of the picture, exactly where the sketch '
+             'has it, the ramp splits at a gore with white chevron hatching: the grey lane curves to the LEFT and leaves at the left edge, the green '
+             'lane curves to the RIGHT toward the right edge, like a Y. Each lane has a straight-ahead arrow that points along its lane. ', 2),
 }
 _GEO_1020 = (_GEO_HEAD + 'in the foreground all lanes run straight and parallel; the three exit lanes are separated from the four through lanes by '
              'a SOLID white line from the very bottom of the image. The road splits close ahead, a little below the middle of the picture, '

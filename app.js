@@ -71,7 +71,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-310'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-311'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -6871,8 +6871,15 @@
   const JUNC_SHOW = 600;
   const juncState = { g: null, key: '', fork: null, cl: null };   // v197 fork·cl: 장면에 그린 분기 단면·색깔 유도선 (차로 칸·유도선 줄은 그때 숨김)
   function juncInfo(g) {
-    if (!g || (!JUNC_FORK.has(g.t) && !JUNC_RAMP.has(g.t) && !JUNC_ROAD[g.t])) return null;
+    if (!g) return null;
     const s = String(g.s || '');
+    if (!JUNC_FORK.has(g.t) && !JUNC_RAMP.has(g.t) && !JUNC_ROAD[g.t]) {
+      // v311 (운전자 '탄천 IC 타는 곳 네이버지도 그림 적용' — 네이버 탄천IC '직진' 243m): 네이버가 직진 안내에도 그림을 띄우는 곳(JX_SPOT gp)은 본선 그대로 그림
+      const r = jxSpotGuideRow(g);
+      if (!r || !jxHas2(r.br[0].pic)) return null;
+      const m0 = s.match(/^(.*?)에서\s/), q0 = s.match(/'([^']+)'/);
+      return { kind: 'main', left: false, place: m0 ? m0[1] : '', label: dirNames(q0 ? q0[1] : '').join(' · '), names: dirNames(q0 ? q0[1] : ''), hwy: false, gp: true };
+    }
     // v141: 좌우는 안내 아이콘과 같은 값 (turnKind0 → kindSide). 방향 없는 전방 분기(54 → 'jc')는 그림 없음
     const side = kindSide(turnKind0(g));
     if (!side) return null;
@@ -7197,7 +7204,10 @@
   JX2_LANES.jxs_303 = JX2_LANES.x42; JX2_LANES.jxs_839 = JX2_LANES.x42;
   // v306 판교IC 남행 1021 (왼쪽 3 분당·판교·수지 + 오른쪽 2 경로) — tools/jx_scene2.py lane_anchors('jxs_1021')
   JX2_LANES.jxs_1021 = [[0.171, 0.847, 0, 0.165, -39.8], [0.335, 0.847, 0, 0.165, -22.6], [0.5, 0.847, 0, 0.165, 0], [0.665, 0.847, 1, 0.165, 22.6], [0.829, 0.847, 1, 0.165, 39.8]];
-  const JX2_NGO = { jxs_1060: 3, jxs_1020: 3, jxs_1020k: 4, jxs_303: 2, jxs_839: 2, jxs_1021: 2, x31: 1, x41: 1, x41s: 1, x41c: 1, x42c: 2, x22: 2, x42: 2, x42s: 2, x43: 3, s31: 3, s41: 4, f22: 2, f22k: 2 };   // 경로 차로 수 (그림 밖으로 잘린 차로 포함)
+  // v311 탄천IC (tools/jx_scene2.py lane_anchors('jxs_tc1' · 'jxs_tc2'))
+  JX2_LANES.jxs_tc1 = [[0.253, 0.847, 0, 0.165, -37.6], [0.418, 0.847, 0, 0.165, -14.4], [0.582, 0.847, 1, 0.165, 14.4], [0.747, 0.847, 1, 0.165, 37.6]];
+  JX2_LANES.jxs_tc2 = [[0.323, 0.879, 0, 0.177, -27.2], [0.5, 0.879, 0, 0.177, 0], [0.677, 0.879, 1, 0.177, 27.2]];
+  const JX2_NGO = { jxs_tc1: 2, jxs_tc2: 1, jxs_1060: 3, jxs_1020: 3, jxs_1020k: 4, jxs_303: 2, jxs_839: 2, jxs_1021: 2, x31: 1, x41: 1, x41s: 1, x41c: 1, x42c: 2, x22: 2, x42: 2, x42s: 2, x43: 3, s31: 3, s41: 4, f22: 2, f22k: 2 };   // 경로 차로 수 (그림 밖으로 잘린 차로 포함)
   const JX2_BOARD = { l: [0.08, 0.113, 0.47, 0.353], r: [0.53, 0.113, 0.92, 0.353] };     // tools/jx_scene2.py boards_vis()
   const jx2Key = (s) => (/^jxs_/.test(s) ? s : 'jx2_' + s);   // v298: 곳마다 그림은 picks 이름 그대로 (jxs_1060_day)
   const jxHas2 = (s) => !!(ICON_PICKS[jx2Key(s) + '_day'] && ICON_PICKS[jx2Key(s) + '_night']);
@@ -7347,11 +7357,27 @@
       // 표지 자리는 고른 AI 그림(낮 sunburst 1 · 밤 flare 2 — 판 높이가 같은 둘)에서 잰 초록 판: 보이는 띠 0.10~0.33.
       //   나들목 번호 띠 '47 판교'는 네이버처럼 왼쪽(판교IC 출구) 판 위
       boards: { l: [0.275, 0.10, 0.515, 0.33], r: [0.53, 0.10, 0.80, 0.33] }, vy: 0.32, tab: 'l' },
+    // v311 탄천IC (운전자 '모란 옆길로 빠져서 분당수서간고속도로 들어가기전 탄천 IC 네이버지도 그림 적용' — 네이버 에뮬레이터 2026-12-02 jx_tancheon).
+    //   junc_dest 갈림이 없는 일반도로 자리라 안내 지점으로 찾는다 (gp: at = 안내 경로 점, h = 그 앞 경로 방향)
+    { id: 'tc1', gp: true, at: [37.432911, 127.123787], h: 265, why: "네이버 산성대로 서행 '탄천IC 직진' 243·96m (밤): 고가 밑 왼쪽 용인 2 · 고어 · 분당(경로 분홍 ↑) · 수서 ↱, 표지 1 '분당 ↑ | ↱ 수서'",
+      br: { 0: { pic: 'jxs_tc1', lanes: [['용인'], ['용인'], ['분당'], ['수서']], cols: { b: 'pn', p: 'pn', g: 'pn' }, sign: { r: [['분당'], 0, 's'] } } },
+      boards: { l: null, r: [0.305, 0.05, 0.658, 0.27] }, blue: true },   // 고른 그림(낮·밤 flare26n 2 — '수서' ↱ 는 AI 가 거꾸로 그려 좌우만 뒤집음)에서 잰 판
+    { id: 'tc2', gp: true, at: [37.432622, 127.12093], h: 263, why: "네이버 '탄천IC 오른쪽 도시고속도로 진입' 201·100m: 판교 2 ↑ + 용인(경로 파랑 ↱), 표지 2 '판교 분당내곡로 탄천종합운동장 ↑' · '용인 한국잡월드 분당구청 ↗'",
+      br: { 0: { pic: 'jxs_tc2', lanes: [['판교'], ['판교'], ['용인']], sign: { l: [['판교'], 0, 's'], r: [['용인'], 0, 'r'] } } },
+      boards: { l: [0.51, 0.115, 0.711, 0.352], r: [0.75, 0.115, 0.951, 0.352] }, boardsN: { l: [0.508, 0.058, 0.713, 0.262], r: [0.747, 0.058, 0.95, 0.262] }, blue: true },   // 고른 그림(낮 sunburst26e 1 · 밤 flare26e 1)에서 잰 판 — 높이가 달라 밤은 boardsN
   ];
+  // v311: 고속도로 갈림 자료(junc_dest)가 없는 일반도로·도시고속도로 자리(탄천IC)는 안내 지점(경로 점)과 그 앞 경로 방향으로 (JX_SPOT gp)
+  function jxSpotGuideRow(g) {
+    if (!g || !nav.pts || !nav.pts.length) return null;
+    const k = Math.min(g.i, nav.pts.length - 1), p = nav.pts[k], h = bearing(nav.pts[Math.max(0, k - 3)], p);
+    return JX_SPOT.find((c) => c.gp && angleDiff(c.h, h) <= 45 && haversine(p, { lat: c.at[0], lng: c.at[1] }) <= 40) || null;
+  }
   function jxSpotAt(g) {
+    const gr = jxSpotGuideRow(g);
+    if (gr) return { row: gr, b: gr.br[0] };
     const s = g ? juncSplitAt(g) : null;
     if (!s) return null;
-    const row = JX_SPOT.find((c) => angleDiff(c.h, s.r.h) <= 45 && haversine(s.r, { lat: c.at[0], lng: c.at[1] }) <= 60);
+    const row = JX_SPOT.find((c) => !c.gp && angleDiff(c.h, s.r.h) <= 45 && haversine(s.r, { lat: c.at[0], lng: c.at[1] }) <= 60);
     if (!row) return null;
     // 경로 갈래: 안내 방면이 그 갈래 방면에 있으면 그 갈래 (판교분기점 '서울' — OSM '일산;구리' 갈래가 점 하나뿐이라 juncSplitAt 이 출구로 본다), 아니면 juncSplitAt
     const j = juncInfo(g), names = (j && j.names) || [];
@@ -7375,7 +7401,7 @@
       }
     }
     const lanes = Array.isArray(b.lanes) ? b.lanes : (key && b.lanes[key]) || b.lanes.def;
-    return { id: sp.row.id, pic: b.pic, key, lanes, cols: key && b.cols ? b.cols[key] : null, bd: sp.row.boards, sign: b.sign || null, vy: sp.row.vy || null, rot: b.rot || null, tab: sp.row.tab || null };
+    return { id: sp.row.id, pic: b.pic, key, lanes, cols: key && b.cols ? b.cols[key] : null, bd: sp.row.boards, bdN: sp.row.boardsN || null, blue: !!sp.row.blue, sign: b.sign || null, vy: sp.row.vy || null, rot: b.rot || null, tab: sp.row.tab || null };
   }
   function jxShape2(j, g) {
     if (!j || !NV_KINDS.has(j.kind)) return null;
@@ -7911,8 +7937,12 @@
         const onR = goSide === 'r', rb = onR ? jxSp.bd.r : jxSp.bd.l, ob = onR ? jxSp.bd.l : jxSp.bd.r;
         const rs = jxSp.sign && jxSp.sign[onR ? 'r' : 'l'], os = jxSp.sign && jxSp.sign[onR ? 'l' : 'r'];
         const signOf = (x) => juncSignHtml(x[0], x[2] === 's', x[1], x[2] === 'd', true);
-        if (rb) { $('#juncLabel').style.cssText = jxBoardStyle(rb); if (rs) { $('#juncLabel').innerHTML = signOf(rs); $('#juncLabel').classList.add('jx-keep'); } } else $('#juncLabel').innerHTML = '';
-        if (ob) { sg2.style.cssText = jxBoardStyle(ob); if (os) { sg2.innerHTML = signOf(os); sg2.classList.add('jx-keep'); } } else sg2.innerHTML = '';
+        // v311: 밤 그림의 표지판 자리가 낮 그림과 다르면(boardsN) 밤에만 그 자리로 (CSS .bdn)
+        const rbN = jxSp.bdN && (onR ? jxSp.bdN.r : jxSp.bdN.l), obN = jxSp.bdN && (onR ? jxSp.bdN.l : jxSp.bdN.r);
+        const bdnVars = (b) => (b ? ';--nl:' + (b[0] - 0.006) * 100 + '%;--nt:' + (b[1] - 0.006) * 100 + '%;--nw:' + (b[2] - b[0] + 0.012) * 100 + '%;--nh:' + (b[3] - b[1] + 0.012) * 100 + '%' : '');
+        $('#juncLabel').classList.toggle('bdn', !!rbN); sg2.classList.toggle('bdn', !!obN);
+        if (rb) { $('#juncLabel').style.cssText = jxBoardStyle(rb) + bdnVars(rbN); if (rs) { $('#juncLabel').innerHTML = signOf(rs); $('#juncLabel').classList.add('jx-keep'); } } else $('#juncLabel').innerHTML = '';
+        if (ob) { sg2.style.cssText = jxBoardStyle(ob) + bdnVars(obN); if (os) { sg2.innerHTML = signOf(os); sg2.classList.add('jx-keep'); } } else sg2.innerHTML = '';
       }
       if (!jxs) $('#juncLabel2').style.cssText = '';
       $('#juncLabel').dataset.names = j.label;
@@ -7926,7 +7956,7 @@
       el.dataset.fit = '';
       el.classList.toggle('left', !jxs && j.left);   // jx 는 좌우를 jx-m 으로만 (옛 그림의 뒤집기·표지 자리 규칙과 섞이지 않게)
       el.classList.toggle('main', !jxs && j.kind === 'main');
-      el.classList.toggle('hwy', j.hwy || jxGreen);
+      el.classList.toggle('hwy', (j.hwy || jxGreen) && !(jxSp && jxSp.blue));   // v311: 일반도로 표지(탄천IC)는 네이버처럼 파랑
     }
     // 남은 거리는 위 길안내 패널에 크게 나오므로 그림에는 지점 이름만 (2026-11-14: 같은 거리를 또 보여 줄 필요 없음)
     el.hidden = false;

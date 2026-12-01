@@ -1605,6 +1605,7 @@
   .junccard.jx.jx-m .jc-svg .jv-img { transform: scaleX(-1); }
   .junccard.jx .jc-label.jx-board { position: absolute; right: auto; bottom: auto; max-width: none; box-sizing: border-box; justify-content: center; gap: 6px;
     padding: 3px 7px; border-radius: 5px; outline-offset: -3px; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); flex-direction: row; overflow: hidden; opacity: 1; filter: none; }
+  body:has(#map.night) .junccard.jx .jc-label.jx-board.bdn { left: var(--nl) !important; top: var(--nt) !important; width: var(--nw) !important; height: var(--nh) !important; }   /* v311 밤 그림 표지 자리 */
   .junccard.jx .jc-label.jx-board.jx-bl .sg-arrow { order: -1; }   /* 왼쪽 판: 화살표를 바깥(왼쪽)에, 방패·이름 순서는 그대로 */
   .junccard.jx .jc-label.jx-board .sg-names.one { gap: .55em; }    /* 방면 이름 사이를 한 칸 띄운다 ('일산 구리') */
   .junccard.jx .jc-label.jx-board .sg-arrow svg { transform: none; width: 19px; height: 25px; }
@@ -2764,8 +2765,8 @@
 </div>
 
 <!-- 버전을 붙여 새 index.html 이 예전 app.js(브라우저 캐시)와 섞여 로딩되지 않게 한다. 배포 때마다 올린다. -->
-<script src="icons.js?v=2026.11.16-310"></script>
-<script src="img/ai/picks.js?v=2026.11.16-310"></script>
-<script src="app.js?v=2026.11.16-310"></script>
+<script src="icons.js?v=2026.11.16-311"></script>
+<script src="img/ai/picks.js?v=2026.11.16-311"></script>
+<script src="app.js?v=2026.11.16-311"></script>
 </body>
 </html>
