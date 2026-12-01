@@ -71,7 +71,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-309'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-310'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -7743,6 +7743,7 @@
         //     보이는 폭의 120%(네이버처럼 기운 글자가 차선에 조금 걸치는 정도)를 넘거나 옆 글자와 닿으면 그림 전체를 그만큼 줄인다.
         //   두 줄 글자('구리 성남')는 한 줄의 86% (네이버 85% 넘게). 6차로 그림(서하남IC·하남JC)은 나란한 두 출구 차로의 '서하남'(세 글자)이
         //   크기를 정한다 — 우리 AI 그림은 그 두 차로가 네이버보다 좁아 더 키우면 글자끼리 닿는다
+        const JX2_SKEW = 56, JX2_FILL = 0.95;   // v310: 글자 기울기 한도(°) · 글자 폭 / 차로 폭
         const JX2_VY = (jxSp && jxSp.vy) || 0.42;   // v298c: 곳마다 그림은 그 그림의 지평선 (1060 은 0.32)
         const laneGeo = (p, y) => {
           const w = p[3] * (y - JX2_VY) / (p[1] - JX2_VY), x = p[0] + (y - p[1]) * 0.75 * Math.tan(p[4] * Math.PI / 180);
@@ -7782,23 +7783,12 @@
           let r = fit2(row);
           const half = (F) => (laneNames.some((nm) => nm.length > 1) ? 1.72 : 1) * F / 0.75 / 2;
           if (row + half(r.F) > 0.985) { row = Math.max(0.72, 0.985 - half(r.F)); r = fit2(row); }
-          if (jxSp) {
-            // v298 (부모 세션 · 운전자 '글씨 와이러노'): 곳마다 그림은 글자가 모두 같은 크기, 모두 그림 안(기울기만큼 더, 끝에서 1.2%), 옆 글자와 틈 2%.
-            // v298b: 글자는 제 차로 가운데(그림 밖이어도 원래 자리)에서 시작해 가장자리 글자만 안으로 당기고, 겹치는 옆 글자는 필요한 만큼만 민다.
-            //   그래도 다 못 들어가면 그림 전체를 조금씩 줄인다
-            const n = r.G.length, gap = 0.03, mg = 0.012;   // v298b 틈 3% — 기운 글자가 2% 에서는 붙어 보였다 (1060 '인천 인천 원주')
-            for (let it = 0; it < 30; it++) {
-              const hw = (k) => laneUnit[k] * r.F / 2;
-              const ext = (k) => hw(k) + (laneNames[k].length > 1 ? 1.72 : 1) * r.F * Math.tan(Math.min(38, Math.abs(P[k][4])) * Math.PI / 180) / 2;
-              const xs = r.G.map((g) => g.x);
-              xs[0] = Math.max(xs[0], ext(0) + mg);
-              for (let k = 1; k < n; k++) xs[k] = Math.max(xs[k], xs[k - 1] + hw(k - 1) + hw(k) + gap);
-              xs[n - 1] = Math.min(xs[n - 1], 1 - ext(n - 1) - mg);
-              for (let k = n - 2; k >= 0; k--) xs[k] = Math.min(xs[k], xs[k + 1] - hw(k) - hw(k + 1) - gap);
-              if (xs[0] >= ext(0) + mg - 1e-4 || it === 29) { r.G.forEach((g, k) => { g.c = xs[k]; }); break; }
-              r.F *= 0.96;
-            }
-          }
+          // v310 (운전자 '오른쪽 하단 글씨를 다 보여주려고 도로 넘어서 밀어넣는데, 조금 잘려도 되니까 도로에 맞게'): 글자는 제 차로 한가운데(그림 밖으로
+          //   걸친 차로도 그 차로 자리), 차로와 같은 기울기(JX2_SKEW), 글자 폭은 그 줄의 차로 폭 안(JX2_FILL) — 그림 끝 차로 글자는 그림 끝에서 잘린다.
+          //   차로가 거의 다 그림 밖이면 글자가 반 넘게 보이는 데까지만 안으로 (예전엔 모두 그림 안으로 당기고 옆 글자를 밀어 갓길·방음벽 위로 갔다)
+          r.F = Math.min(r.F, ...r.G.map((g, k) => JX2_FILL * g.w / laneUnit[k]));
+          r.F = Math.max(r.F, 0.5 * 0.43 * Math.min(...r.G.map((g) => g.w)));
+          r.G.forEach((g, k) => { const hw = laneUnit[k] * r.F / 2; g.c = Math.max(0.45 * hw, Math.min(1 - 0.45 * hw, g.x)); });
           return { P, G: r.G, F: r.F };
         };
         const lane = (p0, k, cls, fit, set) => {
@@ -7806,7 +7796,7 @@
           const p = set ? set.P[k] : f ? [f[0], p0[1], p0[2], f[1], f[2]] : p0;
           const bus = goOrd[k] >= 0 && cols[goOrd[k]] === 'n';   // 버스전용차로(본선 그대로) · v285 경로가 안 가는 갈래 차로: 칠하지 않은 차로는 '갈 차로' 글자도 아님
           const nm = laneNames[k];
-          const sk = Math.max(-38, Math.min(38, mir ? -p[4] : p[4]));
+          const skc = set ? JX2_SKEW : 38, sk = Math.max(-skc, Math.min(skc, mir ? -p[4] : p[4]));   // v310: 2판 글자는 차로 기울기 그대로
           let pos;
           if (set) {
             const g = set.G[k];
