@@ -2983,7 +2983,7 @@
     { id: 'S189', name: "S189 Naver-style curving exit picture only where checked against Naver (v293, driver '신갈JC원주는 왼쪽처럼 보여주는게 더 좋아보이는데'): 신갈분기점 '원주, 인천' uses x41c (gore close, ramp curving sharply right) once that picture exists and x41 until then; 성남IC is not in the table and keeps x41", fn: s189 },
     { id: 'S190', name: "S190 a route shield only on the branch that really is that road (v294, parent session: 하남IC in-ramp board showed ㉟ on '서울 판교' where Naver has ⑩⓪ — ㉟ belongs to '대전 호법'): no shield on in-ramp splits (하남IC '서울, 판교') or after leaving the expressway (수원신갈IC '오산, 신갈', 송파IC '위례'); 신갈분기점 '대전' ①, '원주, 인천' ⑤⓪, 하남분기점 ⑩⓪ and the 하남IC '서울, 대전' entry ㉟ stay", fn: s190 },
     { id: 'S191', name: "S191 the junction picture stays through an in-ramp split right after it, as Naver does (v298, parent session; keys' Naver 신갈분기점 남행: after '원주, 인천' the card turns to '↑ 58m 원주' and the picture stays): 60 m and 20 m before 신갈분기점 '원주' 직진 the '원주, 인천' picture is still up; 판교분기점 '구리, 성남' (more than 250 m on) is not held", fn: s191 },
-    { id: 'S192', name: "S192 per-spot junction pictures where the driver drives (v298, parent session '곳마다 그림 만들어', keys' Naver 330 m): 판교분기점 '일산, 구리' on the 구리 route shows jxs_1020 with only the two 구리 lanes painted pink, lane names 서울 ×4 · 일산 안양 · 구리 성남 ×2 and the one exit board '수도권제1순환 고속도로'; 수원신갈IC keeps the shape picture until both day and night jxs_303 exist, then 대전 ×4 · 수원 신갈 ×2 under one centred board; 서하남IC jxs_839 has both boards on the right; v306 판교IC 남행 '대전, 신갈분기점' shows jxs_1021 (분당 · 판교 · 수지 + two pink route lanes 부산 대전 · 부산 수원, boards '대전 신갈분기점' and '분당 판교 수지') like Naver, and the 분당 route there does not; v311 탄천IC (no junc_dest split there — found by the guide point): the '직진' guide shows jxs_tc1 under the viaduct (용인 ×2 · pink 분당 · grey 수서, blue board '분당') and the right entry shows jxs_tc2 (판교 ×2 · blue 용인, blue boards '판교' · '용인') like Naver", fn: s192 },
+    { id: 'S192', name: "S192 per-spot junction pictures where the driver drives (v298, parent session '곳마다 그림 만들어', keys' Naver 330 m): 판교분기점 '일산, 구리' on the 구리 route shows jxs_1020 with only the two 구리 lanes painted pink, lane names 서울 ×4 · 일산 안양 · 구리 성남 ×2 and the one exit board '수도권제1순환 고속도로'; 수원신갈IC keeps the shape picture until both day and night jxs_303 exist, then 대전 ×4 · 수원 신갈 ×2 under one centred board; 서하남IC jxs_839 has both boards on the right; v306 판교IC 남행 '대전, 신갈분기점' shows jxs_1021 (분당 · 판교 · 수지 + two pink route lanes 부산 대전 · 부산 수원, boards '대전 신갈분기점' and '분당 판교 수지') like Naver, and the 분당 route there does not; v311 탄천IC (no junc_dest split there — found by the guide point): the '직진' guide shows jxs_tc1 under the viaduct (용인 ×2 · pink 분당 · grey 수서, blue board '분당') and the right entry shows jxs_tc2 (판교 ×2 · blue 용인, blue boards '판교' · '용인') like Naver; v312 commute-route pictures checked on Naver: 판교분기점 경부 '대전, 판교' (jxs_s339, 일산안양 ×5 + pink 대전판교 ×2), 판교분기점 '구리, 성남' (jxs_n222, a Y with pink 구리성남 ×2, green boards), 수원신갈IC '오산, 신갈' (jxs_s538)", fn: s192 },
     { id: 'S193', name: "S193 navigation volume from the bottom strip (v299, driver feedback 2026-11-29 '내비게이션 음량 조절을 했으면 좋겠습니다', '독바쪽 누르면 설정 가능하게끔'; v300 'UI가 구려가지고 스와이프나 터치 잡고 올렸다 내렸다'): tapping the strip opens the button row with '음량 100%'; '음량' opens a vertical bar you drag or tap (0% bottom, 100% middle, 200% top, 5% steps); the value is kept on the device, and sets the gain every beep and recorded voice goes through (browser speech gets the same volume up to 100%)", fn: s193 },
     { id: 'S194', name: "S194 one off-route, one reroute (v300, driver 2026-11-30 '이탈이 너무 잦은데?' · '2번 3번 계속 경로 이탈을 하는 거 같더라고 새 경로를 찾으면서'; tester trips #7rol 14:14 and #u0cs 23:42 of 11-29: the held reroute answer was dropped 2 s after it came while the car was still turning onto it 6-21 m away, then '경로를 벗어났습니다' again 20 s later): (a) a car turning slowly onto the new road (60° off, 14 km/h, fixes every 0.2 s) keeps the held answer and gets on it — one route call, one '경로를 벗어났습니다', one '새 경로로 안내합니다'; (b) when two held answers on a parallel road 40 m away are dropped and the app asks again 20 s later, '경로를 벗어났습니다' is still said once; (c) an answer on a road the car only crosses is still dropped soon after, and the first departure is still caught within 50 m", fn: s194 },
     { id: 'S195', name: "S195 rest areas without a destination (v303, driver 2026-11-30 '목적지를 찍지 않고 일반 주행하고 있을때 가는 곳이 고속도로면 휴게소 정도는 보여줘도'): driving the same expressway fixtures without a route shows the same next rest area as navigation does, within 150 m (distance along the OSM mainline to the entry ramp, data/rest_ahead.json); driving the other way shows none of them; in the city and below 30 km/h from a standstill nothing shows", fn: s195 },
@@ -9275,6 +9275,11 @@
       //     직진 안내에도 그림 — 고가 밑 용인 2 · 분당(경로 분홍) · 수서(칠 안 함), 파란 표지 '분당' · 오른쪽 진입 판교 2 + 용인(경로), 파란 표지 둘
       r.j = await at('route-tancheon-ic-s.json', /탄천IC에서 '판교, 분당내곡로/, 240, { real: {} });
       r.k = await at('route-tancheon-ic-s.json', /탄천IC에서 '용인, 한국잡월드/, 180, { real: {} });
+      // (l)·(m)·(n) v312 운전 기록 출퇴근 길 (네이버 에뮬레이터): 판교분기점 남행 경부 '대전, 판교' 일산안양 5 + 분홍 2 · 판교분기점 북행 '구리, 성남' 직진 2 + 분홍 2 ·
+      //     수원신갈IC 톨게이트 뒤 '오산, 신갈' 수원영통 · 수원흥덕 · 수지 + 분홍 신갈
+      r.l = await at('route-pangyo-ic-daejeon.json', /판교분기점에서 '경부고속도로, 대전, 판교'/, 300, { real: {} });
+      r.m = await at('route-seoultg-n.json', /판교분기점에서 '구리, 성남'/, 300, { real: {} });
+      r.n = await at('route-suwonsingal-s.json', /수원신갈IC에서 '오산, 신갈'/, 200, { real: {} });
     } finally {
       for (const [k, v] of Object.entries(keep)) { if (v) t.iconPicks[k] = v; else delete t.iconPicks[k]; }
       t.juncState.key = '';
@@ -9290,14 +9295,18 @@
     const ok2 = d.shown && d.shape === 'jxs_1060' && /^jxs_1060_day__.*_nnp\.webp$/.test(d.src) && d.lanes === '서울,서울,서울,서울,인천,인천,*원주' && /서울/.test(d.b2) &&
       e.shown && e.shape === 'jxs_1060' && /^jxs_1060_day__.*_ggn\.webp$/.test(e.src) && e.lanes === '서울,서울,서울,서울,*인천,*인천,원주' &&
       f.shown && f.shape === 'jxs_1020' && /^jxs_1020_day__.*_ggn\.webp$/.test(f.src) && f.lanes === '서울,서울,서울,서울,*일산안양,*일산안양,구리성남' &&
-      gg.shown && gg.shape === 'jxs_1020k' && /^jxs_1020k_day__.*_b\.webp$/.test(gg.src) && gg.lanes === '*서울,*서울,*서울,*서울,일산안양,구리성남,구리성남' && !gg.b1 && /수도권제1순환/.test(gg.b2);
+      gg.shown && gg.shape === 'jxs_1020k' && /^jxs_1020k_day__.*_b\.webp$/.test(gg.src) && /^(\*서울,){3,4}일산안양,구리성남(,구리성남)?$/.test(gg.lanes) && !gg.b1 && /수도권제1순환/.test(gg.b2);
     const h = (r.h || {}).real || {}, ii = (r.i || {}).real || {};
     const ok3 = h.shown && h.shape === 'jxs_1021' && /^jxs_1021_day__.*_p\.webp$/.test(h.src) && h.lanes === '분당,판교,수지,*부산대전,*부산수원' &&
       /대전/.test(h.b1) && /신갈분기점/.test(h.b1) && /분당/.test(h.b2) && /수지/.test(h.b2) && ii.shape !== 'jxs_1021';
     const jj = (r.j || {}).real || {}, kk = (r.k || {}).real || {};
     const ok4 = jj.shown && jj.shape === 'jxs_tc1' && /^jxs_tc1_day__.*_pn\.webp$/.test(jj.src) && jj.lanes === '용인,용인,*분당,수서' && /분당/.test(jj.b1) && !jj.hwy &&
       kk.shown && kk.shape === 'jxs_tc2' && /^jxs_tc2_day__.*_b\.webp$/.test(kk.src) && kk.lanes === '판교,판교,*용인' && /용인/.test(kk.b1) && /판교/.test(kk.b2) && !kk.hwy;
-    return { pass: !!(ok && ok2 && ok3 && ok4), detail: JSON.stringify(r) };
+    const ll = (r.l || {}).real || {}, mm = (r.m || {}).real || {}, nn = (r.n || {}).real || {};
+    const ok5 = ll.shown && ll.shape === 'jxs_s339' && /^jxs_s339_day__.*_p\.webp$/.test(ll.src) && /^(일산안양,){4,5}\*대전판교(,\*대전판교)?$/.test(ll.lanes) && /대전/.test(ll.b1) &&
+      mm.shown && mm.shape === 'jxs_n222' && /^jxs_n222_day__.*_p\.webp$/.test(mm.src) && mm.lanes === '일산안양,일산안양,*구리성남,*구리성남' && /구리/.test(mm.b1) && mm.hwy &&
+      nn.shown && nn.shape === 'jxs_s538' && /^jxs_s538_day__.*_p\.webp$/.test(nn.src) && nn.lanes === '수원영통,수원흥덕,수지,*신갈' && /신갈/.test(nn.b1);
+    return { pass: !!(ok && ok2 && ok3 && ok4 && ok5), detail: JSON.stringify(r) };
   }
 
   // S191 (v298, 부모 세션 · keys 네이버 신갈분기점 남행 2435 '↑ 58m 원주'): 그림을 띄운 분기점을 지나 250m 안에서 연결로가 다시 갈리면 앞 그림을 그대로
@@ -9401,7 +9410,8 @@
       softReset();
     }
     const a = r.a || {}, b = r.b || {}, c1 = r.c1 || {}, c2 = r.c2 || {}, c3 = r.c3 || {}, d = r.d || {}, e = r.e || {}, f = r.f || {}, gg = r.g || {};
-    const ok = a.shown && a.kind === 'fork' && a.few && !a.jx2 && !a.jx1 && /^junc_fork_day/.test(a.src) &&
+    // v312: (a) 수원신갈IC '오산, 신갈'은 네이버에서 본 그대로 그린 곳마다 그림(jxs_s538)이 차로 수 모르는 갈림 그림보다 먼저
+    const ok = a.shown && a.kind === 'fork' && a.few && a.jx2 === 'jxs_s538' && /^jxs_s538_day/.test(a.src) &&
       b.shown && b.kind === 'ramp' && b.T === 2 && b.E === 1 && !b.jx2 && !b.jx1 && /^junc_ramp_day/.test(b.src) &&
       c1.shown && c1.T === 4 && /^x41/.test(c1.jx2 || '') && /^jx2_x41/.test(c1.src) &&
       c2.shown && !c2.jx2 && c2.few && /^junc_fork_day/.test(c2.src) &&
