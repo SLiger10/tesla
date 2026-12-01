@@ -6324,6 +6324,32 @@
     g._fs = ok; g._fsFor = nav.route;
     return ok;
   }
+  // v310 (운전자, 주행 #vhq9 12/1 판교분기점 '구리, 성남': '두 갈래라 애매 — 오른쪽 갈래면 오른쪽으로'): 네이버 길찾기가 '직진'(1)으로 주는
+  //   안내인데 그 자리가 OSM 갈림점(두 갈래)이고 경로 갈래가 한쪽으로 뚜렷이 휘면 그쪽 '방향'(kl/kr)으로 안내한다.
+  //   판교분기점 '구리, 성남'(연결로 안, 일산 갈래는 왼쪽): 경로 갈래 200m 자리 꺾임이 다른 갈래보다 오른쪽으로 25° 넘게, 그 자신도 10° 넘게.
+  //   곧게 가는 '직진'(신갈분기점 '원주' 연결로 안 등, 꺾임이 작다)은 그대로 직진
+  const FORK_SIDE_D = 25, FORK_SIDE_A = 10;
+  function straightForkSide(g) {
+    if (!g || g.t !== 1 || g.i == null || !nav.route || !nav.cum || !nav.cum.length || !jdData.loaded) return null;
+    if (g._sfFor === nav.route) return g._sf;
+    let side = null;
+    const sp = juncSplitAt(g);
+    if (sp && sp.r && sp.r.br && sp.r.br.length === 2) {
+      const geo = jxForkGeo({ left: false }, g);
+      if (geo && geo.forkAng) {
+        const [a, o] = geo.forkAng;
+        if (a - o >= FORK_SIDE_D && a >= FORK_SIDE_A) side = 'r';
+        else if (o - a >= FORK_SIDE_D && a <= -FORK_SIDE_A) side = 'l';
+      }
+    }
+    g._sf = side; g._sfFor = nav.route;
+    return side;
+  }
+  // 화면·음성에 쓰는 안내 문장: straightForkSide 면 네이버 문장 끝 '직진'을 '오른쪽 방향'/'왼쪽 방향'으로
+  function guideSentence(g) {
+    const s = String((g && g.s) || ''), side = straightForkSide(g);
+    return side ? s.replace(/직진$/, side === 'r' ? '오른쪽 방향' : '왼쪽 방향') : s;
+  }
   function turnKind(g) {
     const k = turnKind0(g);
     return (k === 'kl' || k === 'kr') && forkStraight(g) ? 's' : k;
@@ -6360,6 +6386,19 @@
     over_l: '고가차도 진입', over_r: '고가차도 진입', under_l: '지하차도 진입', under_r: '지하차도 진입',
     side_l: '왼쪽 옆길', side_r: '오른쪽 옆길', oside_l: '왼쪽 옆길', oside_r: '오른쪽 옆길',
   };
+  // v310 (운전자, 주행 #vhq9 12/1: '커브·진입에서 차선을 아직 바꿀 수 있는 50m 정도에서 벌써 다음 안내로 넘어가 헷갈림'):
+  //   갈림·나들목 진출입 안내 지점은 고어(두 길이 실제로 갈라지는 곳)보다 앞이라, 지점을 지나자마자 다음 안내로 넘기면 아직 차로를 고르는 중에
+  //   다음 안내가 뜬다. 그런 안내는 지점을 PASS_HOLD_M 더 지날 때까지 그대로 둔다 (거리는 '10m'). 다음 안내가 SOON_M 안이면 붙잡지 않는다
+  //   (그때는 '이어서' 줄이 다음 안내를 이미 보여 준다)
+  const PASS_HOLD_M = 60;
+  const PASS_HOLD_K = new Set(['kl', 'kr', 'sl', 'sr', 'ml', 'mr', 'jc', 'inl', 'inr', 'ins', 'outl', 'outr', 'outs']);
+  function passHold(g) {
+    if (!g || g.i == null || !nav.cum || !nav.guides || !PASS_HOLD_K.has(turnKind0(g))) return false;
+    const last = nav.cum.length - 1, at = nav.cum[Math.min(g.i, last)];
+    if (nav.along - at >= PASS_HOLD_M) return false;
+    const n = nav.guides[nav.guides.indexOf(g) + 1];
+    return !n || nav.cum[Math.min(n.i, last)] - at > SOON_M;
+  }
   // g 다음에 300m 안으로 이어지는 회전들 (최대 2개): [{ g, gap, act }]
   function soonChain(g) {
     const out = [];
@@ -6408,6 +6447,8 @@
   }
   function turnKind0(g) {
     if (!g) return 's';
+    const fs = g.t === 1 ? straightForkSide(g) : null;   // v310: '직진'인데 갈래가 한쪽으로 휘는 갈림점
+    if (fs) return fs === 'r' ? 'kr' : 'kl';             // (경로마다 다르므로 아래 글자 캐시에 넣지 않는다)
     if (g._tkFor === g.s + '|' + g.t) return g._tk;
     let k = turnKind00(g);
     const ks = kindSide(k), ts = textSide(g.s);
@@ -6771,9 +6812,9 @@
       return;
     }
 
-    while (nav.gi < nav.guides.length && nav.cum[nav.guides[nav.gi].i] <= nav.along + 3) nav.gi++;
+    while (nav.gi < nav.guides.length && nav.cum[nav.guides[nav.gi].i] <= nav.along + 3 && !passHold(nav.guides[nav.gi])) nav.gi++;
     nav.next = nav.guides[nav.gi] || null;
-    nav.dg = nav.next ? nav.cum[nav.next.i] - nav.along : nav.remain;
+    nav.dg = nav.next ? Math.max(0, nav.cum[nav.next.i] - nav.along) : nav.remain;
     if (nav.next) announceTurn(nav.next, nav.dg);
     nearEndCheck();   // v288
     renderNav();
@@ -6828,7 +6869,7 @@
       const m = String(g.s || '').match(/^(?:(.+?)에서\s+)?(?:('[^']+')\s*방면으로\s+)?(.+)$/);
       return (m && m[1] ? NM(m[1]) + '에서 ' : '') + (m && m[2] ? NM(m[2].replace(/'/g, '') + ' 방면') + ' ' : '') + '직진입니다';
     }
-    if (g.t !== 121) return markGuide(g.s);
+    if (g.t !== 121) return markGuide(guideSentence(g));
     const p = tollParts(g), f = fareText(p.fare), tg = /톨게이트$/.test(p.name);
     return (tg ? NM(p.name.replace(/톨게이트$/, '')) + '톨게이트' : NM(p.name)) + (f ? ', ' + (f === '무료' ? '통행료 무료' : '통행료 ' + f) : '') + '. 하이패스 차로를 이용하세요';
   }
@@ -9618,7 +9659,7 @@
       const d = dm ? dirNames(dm[1]) : [];
       $('#turnText').textContent = d.length ? d.join(', ') + ' 방면' : (m ? m[1] : tunnelStep ? '지하차도' : '고가차도') + '까지';
     } else {
-      $('#turnText').textContent = (g ? guideText(g.s, mainStraight(g)) : nav.dest.name) + (toGoal && SIDE_WORD[nav.goalSide] ? ' · ' + SIDE_WORD[nav.goalSide] : '');
+      $('#turnText').textContent = (g ? guideText(guideSentence(g), mainStraight(g)) : nav.dest.name) + (toGoal && SIDE_WORD[nav.goalSide] ? ' · ' + SIDE_WORD[nav.goalSide] : '');
     }
     // v248 '비보호' 표: 안내 줄 오른쪽 위 (운전자 '우리는 비보호를 여기다가 써줘도 좋을 거 같아'). 표가 있으면 글에서는 '비보호'를 뺀다 ('좌회전 · 양재대로 방면')
     const unprot = !!g && !restMain && !tnMain && /비보호/.test(String(g.s || ''));
@@ -13013,7 +13054,7 @@
       forksData, setForkData, loadForks, ensureRouteForks, forkLane,
       clData, setColorLines, loadColorLines, ensureRouteColorLines, colorLineAhead,
       signs, signState, setSignData, loadSigns, evalSigns, SIGN_TYPES, road, localOnRoute, routeNamesAt, sameStreet, bumpRoad, signRoad,
-      STT, dict, nearArrivalWhy, arriveNear, nearDist, setParkEntr, parkEntr, parkEntrNear, nearEndCheck, tickClock, tripLog, loadTrips, finishTrip, renderTrips, wxIcon, renderWeather, weather, guideText, dirNames, juncSignHtml, kindSide, textSide, turnKind0, iconKind, findParking, parkLabel, expwayNo, routeRoadAt, jxGoNo, camMiss, camMissCheck, store, goMe, pageCtl, speak, ttsSeen, routeFit, carBehindStart, spotLimit, limitKnown, camWanted, tts, ttsStatus, ttsNotice, renderVoiceState, resumeVisible, camLabel, finalLeg, goalSideIco, legOf, findGate, spotUnchecked, camSpoken, checkTripCover, tripHeight, camSrc, camsNear, fbStep, splitInfo, placeColorRow, schoolTimes, setSchoolTimes, loadSchoolTimes, schoolLimitAt, applySchoolTimes, fb, fbStart, fbCancel, fbSend, fbTick, fbPayload, fbSupport, fbP, fbA, fbPanelOpen, fbPanelClose, fbPreset, fbRecToggle, fbRecStop, fbAudioFlush, fbTextOpen, fbTextSend, fbTextClose, fbAutoRec, arrowSpan, checkSt, sendCheck, checkPoll, checksLoad, reportWrongCard, live, liveSave, liveLoad, liveClear, resumeLive, maybeResume, probeAutoplay, MANUAL_ZOOM_MS, routePointAt, tnDark, inTunnelNow, tunnelDarkTick, namedTunnelAt, isOp, adminToken, renderDevMenu, devMenuOn, authHeaders, placeCredit, updateAttrib, applyNight, nightMode, userReport, uploadDiag, diag, camFixes, sharedFixes, sharedSpots, applyCamFixes, diagnoseMiss, fixFromMiss, loadSharedFixes, devId, turnZones, turnZoneAt, mySpots, driverSpots, addMySpot, removeMySpot, mySpotStatus, applyUserSpots, renderMySpots, isUserSpot, sameRoad, camLevelOk, highwaySpans, onHighwayAt, pathTangent, camOnExpwy, hwSideCam, routeSegNear, fastSideCam, tooFastForCam, tooFastOnRoute, camShort, camBand, sameSpotAhead, camSignSlot, camSignImg, sideAlt, offerSideAlt, takeSideAlt, clearSideAlt, sideBranch, curv, passCam, tunnelCamTick, routeTunnelAt, camRange, outbox, outboxFlush, reportSure, camLoad, renderCamStatus, camNoMap, camFlag, camFlagAdd, renderCamFlags, soonChain, soonSpeech, SOON_M, exitedBefore, juncSplitAt, jxLaneAt, juncWanted, jxSplit2, mainKeep, jxOsmLanes, jxByLanes, jxShape2, jxConfig, jx2ShapeOf, JX2_LANES, JX2_BOARD, jxSideExit, jxCity, jxRoadShort, jxForkGeo, jxCurveAt, jxCurveRow, JX_CURVE, jxHoldPrev, JX_SPOT, jxSpotAt, jxSpotPic, jxSpotCfg, jxFork22At, jxNoPicAt, SEC_JOIN_RULE, loneSecEnd, quietSecEnd, jxShape, jxMirror, JX_BOARD, JX_TEXT, JX_LANES, juncOther, jdData, setJuncDest, loadJuncDest, camFlagUndo, camFlagToday, undoWrongCard, clearConfirmedFlags, CAM_FLAG_CLEAR, secLen, pickCam, camDist, routeTrusted, updateSoundPill, sound: { get unlocked() { return audioUnlocked; }, set unlocked(v) { audioUnlocked = v; } }, camNoUnflag, camUserNo, hdgFix, fixLog, ensureRouteCams, passWhy, pruneTurnCams, camDirOk, routeNet, routeUpstream, laneGuideM, planSignPlace, findBuilding, sunPosStored, eventBody, routeArrived, routeIdleCheck, routeStartup, routeHide, tripEndGap, routeHeading, startsReversed, ROUTE_AHEAD, fitSigns, nvSceneFits, planScene, routeTurnSum, renderJunction, juncState, fitColumn, colBottom, renderSideBadge, roadLimit, setJxTime, foldState: lay, FOLD_STEPS, applyChips, vc, vcPlan, vcLoadList, vcSpeak, vcUse, vcNum, NM, unmark, markGuide, turnSpeech, camSpeech, routeStartSpeech, soonSpeech, SOON_ACT,
+      STT, dict, nearArrivalWhy, arriveNear, nearDist, setParkEntr, parkEntr, parkEntrNear, nearEndCheck, tickClock, tripLog, loadTrips, finishTrip, renderTrips, wxIcon, renderWeather, weather, guideText, dirNames, juncSignHtml, kindSide, textSide, turnKind0, iconKind, findParking, parkLabel, expwayNo, routeRoadAt, jxGoNo, camMiss, camMissCheck, store, goMe, pageCtl, speak, ttsSeen, routeFit, carBehindStart, spotLimit, limitKnown, camWanted, tts, ttsStatus, ttsNotice, renderVoiceState, resumeVisible, camLabel, finalLeg, goalSideIco, legOf, findGate, spotUnchecked, camSpoken, checkTripCover, tripHeight, camSrc, camsNear, fbStep, splitInfo, placeColorRow, schoolTimes, setSchoolTimes, loadSchoolTimes, schoolLimitAt, applySchoolTimes, fb, fbStart, fbCancel, fbSend, fbTick, fbPayload, fbSupport, fbP, fbA, fbPanelOpen, fbPanelClose, fbPreset, fbRecToggle, fbRecStop, fbAudioFlush, fbTextOpen, fbTextSend, fbTextClose, fbAutoRec, arrowSpan, checkSt, sendCheck, checkPoll, checksLoad, reportWrongCard, live, liveSave, liveLoad, liveClear, resumeLive, maybeResume, probeAutoplay, MANUAL_ZOOM_MS, routePointAt, tnDark, inTunnelNow, tunnelDarkTick, namedTunnelAt, isOp, adminToken, renderDevMenu, devMenuOn, authHeaders, placeCredit, updateAttrib, applyNight, nightMode, userReport, uploadDiag, diag, camFixes, sharedFixes, sharedSpots, applyCamFixes, diagnoseMiss, fixFromMiss, loadSharedFixes, devId, turnZones, turnZoneAt, mySpots, driverSpots, addMySpot, removeMySpot, mySpotStatus, applyUserSpots, renderMySpots, isUserSpot, sameRoad, camLevelOk, highwaySpans, onHighwayAt, pathTangent, camOnExpwy, hwSideCam, routeSegNear, fastSideCam, tooFastForCam, tooFastOnRoute, camShort, camBand, sameSpotAhead, camSignSlot, camSignImg, sideAlt, offerSideAlt, takeSideAlt, clearSideAlt, sideBranch, curv, passCam, tunnelCamTick, routeTunnelAt, camRange, outbox, outboxFlush, reportSure, camLoad, renderCamStatus, camNoMap, camFlag, camFlagAdd, renderCamFlags, soonChain, soonSpeech, SOON_M, exitedBefore, juncSplitAt, jxLaneAt, juncWanted, jxSplit2, mainKeep, jxOsmLanes, jxByLanes, jxShape2, jxConfig, jx2ShapeOf, JX2_LANES, JX2_BOARD, jxSideExit, jxCity, jxRoadShort, jxForkGeo, jxCurveAt, jxCurveRow, JX_CURVE, jxHoldPrev, JX_SPOT, jxSpotAt, jxSpotPic, jxSpotCfg, jxFork22At, jxNoPicAt, SEC_JOIN_RULE, loneSecEnd, quietSecEnd, jxShape, jxMirror, JX_BOARD, JX_TEXT, JX_LANES, juncOther, jdData, setJuncDest, loadJuncDest, camFlagUndo, camFlagToday, undoWrongCard, clearConfirmedFlags, CAM_FLAG_CLEAR, secLen, pickCam, camDist, routeTrusted, updateSoundPill, sound: { get unlocked() { return audioUnlocked; }, set unlocked(v) { audioUnlocked = v; } }, camNoUnflag, camUserNo, hdgFix, fixLog, ensureRouteCams, passWhy, pruneTurnCams, camDirOk, routeNet, routeUpstream, laneGuideM, planSignPlace, findBuilding, sunPosStored, eventBody, routeArrived, routeIdleCheck, routeStartup, routeHide, tripEndGap, routeHeading, startsReversed, ROUTE_AHEAD, fitSigns, nvSceneFits, planScene, routeTurnSum, renderJunction, juncState, fitColumn, colBottom, renderSideBadge, roadLimit, setJxTime, foldState: lay, FOLD_STEPS, applyChips, vc, vcPlan, vcLoadList, vcSpeak, vcUse, vcNum, NM, unmark, markGuide, turnSpeech, camSpeech, routeStartSpeech, soonSpeech, SOON_ACT, guideSentence, straightForkSide, passHold, PASS_HOLD_M,
       tripStore: { save: (l) => store.set('trips', l ? JSON.stringify(l) : null) },
       ownZoom, syncZoomGestures, manualZoom, pickAt, closePick, pickTarget, describeAt, placeNear, catTail, queryVariants, regionOf, nameTier, rankPlaces, looksAddr,
       orderByDist, orderAlerts, afterWord,
