@@ -899,6 +899,18 @@ JXS_SPOT = {
             'rightmost green lane has a RIGHT-TURN arrow: a straight shaft along the lane whose head bends to the RIGHT (clockwise, like the '
             'sign ↱), so the arrowhead points toward the RIGHT edge of the picture. It must never point to the left or up-left. '
             'Yellow kerb lines along the right edge, street lights on. ', 1),
+    # v315 여수사거리 '판교, 성남IC' 오른쪽 고속도로 진입 (네이버 176m, 밤): 일반도로 회색 4 곧게 + 초록 1 (경로)이 고어 뒤 오른쪽으로 크게
+    'ys1': ('this is a wide city arterial road (Seongnam-daero), not an expressway, leading to an expressway entrance ramp. It has exactly 5 lanes '
+            'in the foreground: 4 grey lanes on the left and 1 green lane (the route, the entrance ramp) on their right; the outermost lanes may '
+            'be cut by the image edge.',
+            _GEO_HEAD + 'in the foreground all five lanes run straight and parallel; the green lane is separated from the four grey lanes by a '
+            'SOLID white line from the very bottom of the image. A little below the middle of the picture, exactly where the sketch has it, the '
+            'green lane leaves at a small gore with an orange-and-yellow crash cushion and white chevron hatching, and bends to the RIGHT in a '
+            'tight curve that leaves the picture at the right edge, with a raised concrete kerb and a low wall along its outside; the four grey '
+            'lanes continue straight to the horizon, separated by dashed white lines. Yellow double centre line on the far left. City buildings '
+            'and street lights beside the road. The grey lanes have straight-ahead arrows; the green lane has a RIGHT-TURN arrow: a straight '
+            'shaft along the lane whose head bends to the RIGHT (clockwise, like the sign ↱), so the arrowhead points toward the RIGHT edge of '
+            'the picture. It must never point to the left or up-left. ', 2),
     # v311 탄천IC '오른쪽 도시고속도로 진입' (네이버 201m): 회색 2 곧게 + 초록 1 (경로 용인)이 고어 뒤 오른쪽으로 크게
     'tc2': ('this is a city road leading onto an urban expressway entrance, not an expressway itself. It has exactly 3 lanes in the foreground: '
             '2 grey lanes on the left and 1 green lane (the route) on their right; left of the grey lanes is a wide area of yellow chevron '
@@ -1042,6 +1054,7 @@ MODELS['flare26g'], MODELS['sunburst26g'] = MODELS['flare26e'], MODELS['sunburst
 MODELS['flare26n'], MODELS['sunburst26n'] = MODELS['flare26e'], MODELS['sunburst26e']      # v298 jxs 밤 다시 (같은 모델, 앞 후보를 덮어쓰지 않게 파일 이름만 다르게)
 MODELS['flare26p'], MODELS['sunburst26p'] = MODELS['flare26e'], MODELS['sunburst26e']      # v298b ↱ 원근 (운전자 빨간 그림) — 지금 고른 26n 그림을 덮어쓰지 않게
 MODELS['flare26q'], MODELS['sunburst26q'] = MODELS['flare26e'], MODELS['sunburst26e']      # v298c 1060 네이버 길 모양 밑그림 — 26p 그림을 덮어쓰지 않게
+MODELS['s55z'] = MODELS['s55']   # v315 1060 카메라 오른쪽으로 3m 밑그림 — 앞 s55s 그림을 덮어쓰지 않게
 MODELS['s55s'] = MODELS['s55']   # v298c 1060 인천 길 S자(오른쪽 → 왼쪽) 밑그림 — 앞 s55 그림을 덮어쓰지 않게
 MODELS['flare26v'], MODELS['sunburst26v'] = MODELS['flare26e'], MODELS['sunburst26e']      # 초록 길·입체감 (2026-11-15)
 MODELS['flare26s'], MODELS['sunburst26s'] = MODELS['flare26e'], MODELS['sunburst26e']      # 분기점 그림 파란 빛 은은하게
@@ -1054,6 +1067,7 @@ MODELS['flare26f'], MODELS['sunburst26f'] = MODELS['flare26e'], MODELS['sunburst
 MODELS['flare26r'], MODELS['sunburst26r'] = MODELS['flare26e'], MODELS['sunburst26e']      # 낮 나가기 2차 (fix5)
 MODELS['flare26w'], MODELS['sunburst26w'] = MODELS['flare26e'], MODELS['sunburst26e']      # 지하차도 진입 벽 없애기 (fix6)
 MODELS['flare26u'], MODELS['sunburst26u'] = MODELS['flare26'], MODELS['sunburst26']        # 지하차도 진입 새 구도 (under3d, 글로만)
+MODELS['flare26z'], MODELS['sunburst26z'] = MODELS['flare26e'], MODELS['sunburst26e']      # v315 탄천IC tc1 '수서' ↱ 밑그림 다시 — 앞 26n 그림을 덮어쓰지 않게
 T2I_MODELS = {'flare26', 'sunburst26', 'ideo', 'flare26b', 'sunburst26b', 'flare26j', 'sunburst26j', 'flare26u', 'sunburst26u'}
 
 

@@ -2988,6 +2988,7 @@
     { id: 'S194', name: "S194 one off-route, one reroute (v300, driver 2026-11-30 '이탈이 너무 잦은데?' · '2번 3번 계속 경로 이탈을 하는 거 같더라고 새 경로를 찾으면서'; tester trips #7rol 14:14 and #u0cs 23:42 of 11-29: the held reroute answer was dropped 2 s after it came while the car was still turning onto it 6-21 m away, then '경로를 벗어났습니다' again 20 s later): (a) a car turning slowly onto the new road (60° off, 14 km/h, fixes every 0.2 s) keeps the held answer and gets on it — one route call, one '경로를 벗어났습니다', one '새 경로로 안내합니다'; (b) when two held answers on a parallel road 40 m away are dropped and the app asks again 20 s later, '경로를 벗어났습니다' is still said once; (c) an answer on a road the car only crosses is still dropped soon after, and the first departure is still caught within 50 m", fn: s194 },
     { id: 'S195', name: "S195 rest areas without a destination (v303, driver 2026-11-30 '목적지를 찍지 않고 일반 주행하고 있을때 가는 곳이 고속도로면 휴게소 정도는 보여줘도'): driving the same expressway fixtures without a route shows the same next rest area as navigation does, within 150 m (distance along the OSM mainline to the entry ramp, data/rest_ahead.json); driving the other way shows none of them; in the city and below 30 km/h from a standstill nothing shows", fn: s195 },
     { id: 'S196', name: "S196 loop ramps stay matched (v304, driver photo 2026-11-30 09:51 at the 서하남IC exit loop · '보통 이런경우도 있어서 커브길에서 잘 끊기더라구'): the loop entrance passes within 12 m of the road the route takes after the loop, and a car a few metres off the line was matched 350 m ahead onto 서하남로, then never looked back and went off route around the loop. Driving the real Naver route round the loop 4 m left, on and 4 m right of the line at 25 km/h: no reroute, never matched more than 60 m ahead, never off route; a car that reappears 500 m ahead after a 25 s GPS gap is still followed there", fn: s196 },
+    { id: 'S199', name: "S199 camera alarm margin and auto-start (v315, tester note 12/2 '보통 10%초과까지는 무시하고 달리는데' · '안내시작을 누르지 않더라도 자동으로 길안내'; driver 12/3 '그 속도까지 알람이 안뜨게 … 1km/h 좌 우 화살표 … 최대 15km/h', '출발하면 3초 후 추천경로로 안내'): by default the alarm starts just above the limit (62 on a 60, as before); with +10 km/h it starts at 71 (70 is quiet), +5 at 66, +15 at 76, also on 100 and 30; ◀ ▶ step 1 km/h and stop at 0 ('끔') and 15; a route card waits while parked, counts '안내 시작 3 · 2' once the car moves and starts guiding by itself; cancel stops it and the setting turns it off", fn: s199 },
     { id: 'S198', name: "S198 a '직진' fork that bends to one side, and holding a fork until past it (v310, driver on trip #vhq9 12/1 at 판교분기점 '구리, 성남': '두 갈래라 애매 — 오른쪽 갈래면 오른쪽으로', and '차선을 아직 바꿀 수 있는 50m 정도에서 벌써 다음 안내로 넘어가'): Naver's '구리, 성남' 직진 inside the 판교분기점 ramp (the 일산 branch bends left, ours right) shows the right-fork arrow, '오른쪽 방향' and is spoken as '오른쪽 방향' (v314, driver: a two-way curved split is left or right, never 직진 — v313 had it straight like Naver); the other 직진 guides in the fixtures (신갈분기점 '원주', 기흥IC '동탄', 탄천IC, ordinary crossings) stay straight; 20 m past 판교분기점 '일산, 구리' (오른쪽 방향, next guide 545 m on) the card still shows it at 10 m, 40 m past it shows '구리, 성남' (Naver switches 0–23 m past); 20 m past 신갈분기점 '원주, 인천' (next guide 58 m on) and past an ordinary turn the next guide shows at once", fn: s198 },
     { id: 'S197', name: "S197 surface-road cameras under a fast road (v306, 2026-11-30: 7 of the day's 14 'passed without alert' were 내부순환로 · 제2순환(인천-김포) · 인천항고가 over surface-road cameras, and a 정릉로 50 under 내부순환로 alerted at 65 km/h): guiding on 내부순환로 or 인천항고가도로, signal / low-limit / school-zone cameras of another road 4–12 m from the line do not alert and are recorded as another road (o 2); an on-road 내부순환로 70 still alerts; the same camera alerts on its own road", fn: s197 },
     { id: 'S184', name: "S184 a passed camera switches off at once (v289, driver '과속 단속이 지나 갔는데도 계속 속도가 떠 있는 경우가 있어서 … 지나가면 그냥 신호 과속 표시를 꺼 줘야'): two synthetic 60 cameras at 72 km/h — at the first fix past the pole the red over-speed card, the speed row and the red speedometer go off and '통과' lasts no more than 30 m or 2 s; a camera point 90 m off the road clears within 25 m of the closest approach (it used to stay 120 m more behind the 80 m gate); a 20 m GPS jump back after passing does not bring it back; with fixes every 2 s it is gone at the next fix", fn: s184 },
@@ -9007,6 +9008,48 @@
   //   (a) 내부순환로 시속 65: U4·U12·Z 안 뜸, 통과 기록 o 2 · a 0 / O 뜸, 통과 기록 a > 0 · o 없음
   //   (b) 인천항고가도로 시속 85: U4 안 뜸, o 2
   //   (c) 같은 U4 를 이름 없는 일반 길(구간 이름 '정릉로')로 지나면 뜨고 o 없음 (일반도로 카메라는 그대로)
+  // S199 (v315 테스터 쪽지 12/2): 과속 경고 시작 % 와 경로 카드 자동 안내 시작
+  async function s199() {
+    const t = T(), r = { a: {}, b: {} }, keep = { m: t.prefs.camKmh, go: t.prefs.autoGo, kmh: t.state.speedKmh };
+    const first = (lim) => { for (let v = lim; v < lim * 2; v++) { t.state.speedKmh = v; if (t.isOver(lim)) return v; } return null; };
+    try {
+      for (const m of [0, 1, 5, 10, 15]) { t.prefs.camKmh = m; r.a[m] = [first(60), first(100), first(30)]; }
+      // ◀ ▶ 1 km/h 씩, 0~15
+      t.prefs.camKmh = 14; t.camKmhStep(1); t.camKmhStep(1); r.a.up = [t.prefs.camKmh, text('#camKmhVal'), document.getElementById('camKmhUp').disabled];
+      for (let k = 0; k < 20; k++) t.camKmhStep(-1);
+      r.a.dn = [t.prefs.camKmh, text('#camKmhVal'), document.getElementById('camKmhDn').disabled];
+      t.prefs.camKmh = keep.m; t.state.speedKmh = keep.kmh;
+      // 자동 시작: 서 있으면 세지 않고, 움직이면 3초 뒤 저절로 안내
+      const R = buildNavRoute();
+      const plan = async () => { await resetApp(); softReset(); stub.canned['/route'] = R.route; feed(R.P[0], 0, null); t.state.speedKmh = 0; await withTimeout(t.planRoute(R.dest, false), 5000, 'planRoute'); };
+      t.prefs.autoGo = true;
+      await plan();
+      r.b.card = visible('#routeCard'); r.b.meta = text('#rcMeta'); await sleep(1300);
+      r.b.parked = { label: text('#rcStart'), active: !!t.nav.active, alt: t.nav.altIdx || 0 };
+      t.state.speedKmh = 20; await sleep(400); r.b.label = text('#rcStart');
+      await sleep(1000); r.b.label2 = text('#rcStart');
+      await waitFor(() => t.nav.active, 5000, 100);
+      r.b.active = !!t.nav.active; r.b.cardAfter = visible('#routeCard'); r.b.labelAfter = text('#rcStart');
+      t.endNav();
+      // 취소하면 멈춤
+      await plan(); t.state.speedKmh = 20; await sleep(300);
+      document.getElementById('rcCancel').click(); await sleep(3500);
+      r.b.cancelActive = !!t.nav.active;
+      // 끄면 세지 않음
+      t.prefs.autoGo = false;
+      await plan(); t.state.speedKmh = 20; await sleep(3500);
+      r.b.offLabel = text('#rcStart'); r.b.offActive = !!t.nav.active; r.b.offTimer = !!t.rcAuto.timer;
+      t.endNav();
+    } finally { t.prefs.camKmh = keep.m; t.prefs.autoGo = keep.go; t.state.speedKmh = keep.kmh; t.rcAutoStop(); await resetApp(); softReset(); }
+    const a = r.a, b = r.b, eq = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+    const ok = eq(a[0], [62, 102, 32]) && eq(a[1], [62, 102, 32]) && eq(a[5], [66, 106, 36]) && eq(a[10], [71, 111, 41]) && eq(a[15], [76, 116, 46]) &&
+      eq(a.up, [15, '+15 km/h', true]) && eq(a.dn, [0, '끔', true]) &&
+      b.card && /출발하면 3초 뒤 자동 안내/.test(b.meta) && b.parked.label === '안내 시작' && !b.parked.active &&
+      b.label === '안내 시작 3' && /^안내 시작 [123]$/.test(b.label2) && b.active && !b.cardAfter && b.labelAfter === '안내 시작' &&
+      !b.cancelActive && b.offLabel === '안내 시작' && !b.offActive && !b.offTimer;
+    return { pass: ok, detail: JSON.stringify(r) };
+  }
+
   // S198 (v310, 운전자 주행 #vhq9 12/1 판교분기점 '구리, 성남' — '두 갈래라 애매, 오른쪽 갈래면 오른쪽으로' · '차선을 아직 바꿀 수 있는 50m 정도에서
   //   벌써 다음 안내로 넘어가'): (a) 네이버 '직진'(1)인데 OSM 갈림점에서 경로 갈래가 한쪽으로 뚜렷이 휘면 그쪽 '방향'. 다른 직진은 그대로
   //   (b) 갈림·나들목 안내는 지점을 30m 지날 때까지 붙잡는다 (네이버는 0~23m) — 다음 안내가 300m 안이면 붙잡지 않는다, 보통 회전도 붙잡지 않는다
@@ -9359,15 +9402,15 @@
       b1.shown && b1.shape === 'jxs_303' && /^jxsd__t__1(_b)?\.webp$/.test(b1.src) && b1.lanes === '대전,대전,대전,대전,*수원신갈,*수원신갈' && /수원/.test(b1.b1) && !b1.b2 && b1.x1 >= 33 && b1.x1 <= 38 &&
       c.shown && c.shape === 'jxs_839' && c.lanes === '구리대전,구리대전,구리대전,구리대전,*강동서하남,*강동서하남' && /강동/.test(c.b1) && c.x1 >= 67 && c.x1 <= 71 && c.x2 >= 41 && c.x2 <= 45;
     const d = (r.d || {}).real || {}, e = (r.e || {}).real || {}, f = (r.f || {}).real || {}, gg = (r.g || {}).real || {};
-    const ok2 = d.shown && d.shape === 'jxs_1060' && /^jxs_1060_day__.*_nnp\.webp$/.test(d.src) && d.lanes === '서울,서울,서울,서울,인천,인천,*원주' && /서울/.test(d.b2) &&
-      e.shown && e.shape === 'jxs_1060' && /^jxs_1060_day__.*_ggn\.webp$/.test(e.src) && e.lanes === '서울,서울,서울,서울,*인천,*인천,원주' &&
+    const ok2 = d.shown && d.shape === 'jxs_1060' && /^jxs_1060_day__.*_nnp\.webp$/.test(d.src) && d.lanes === '서울,서울,서울,인천,인천,*원주' && /서울/.test(d.b2) &&
+      e.shown && e.shape === 'jxs_1060' && /^jxs_1060_day__.*_ggn\.webp$/.test(e.src) && e.lanes === '서울,서울,서울,*인천,*인천,원주' &&
       f.shown && f.shape === 'jxs_1020' && /^jxs_1020_day__.*_ggn\.webp$/.test(f.src) && f.lanes === '서울,서울,서울,서울,*일산안양,*일산안양,구리성남' &&
       gg.shown && gg.shape === 'jxs_1020k' && /^jxs_1020k_day__.*_b\.webp$/.test(gg.src) && /^(\*서울,){3,4}일산안양,구리성남(,구리성남)?$/.test(gg.lanes) && !gg.b1 && /수도권제1순환/.test(gg.b2);
     const h = (r.h || {}).real || {}, ii = (r.i || {}).real || {};
     const ok3 = h.shown && h.shape === 'jxs_1021' && /^jxs_1021_day__.*_p\.webp$/.test(h.src) && h.lanes === '분당,판교,수지,*부산대전,*부산수원' &&
       /대전/.test(h.b1) && /신갈분기점/.test(h.b1) && /분당/.test(h.b2) && /수지/.test(h.b2) && ii.shape !== 'jxs_1021';
     const jj = (r.j || {}).real || {}, kk = (r.k || {}).real || {};
-    const ok4 = jj.shown && jj.shape === 'jxs_tc1' && /^jxs_tc1_day__.*_pn\.webp$/.test(jj.src) && jj.lanes === '용인,용인,*분당,수서' && /분당/.test(jj.b1) && !jj.hwy &&
+    const ok4 = jj.shown && jj.shape === 'jxs_tc1' && /^jxs_tc1_day__.*_pn\.webp$/.test(jj.src) && jj.lanes === '용인,용인,*분당,수서' && /분당/.test(jj.b1 + jj.b2) && /수서/.test(jj.b1 + jj.b2) && !jj.hwy &&
       kk.shown && kk.shape === 'jxs_tc2' && /^jxs_tc2_day__.*_b\.webp$/.test(kk.src) && kk.lanes === '판교,판교,*용인' && /용인/.test(kk.b1) && /판교/.test(kk.b2) && !kk.hwy;
     const ll = (r.l || {}).real || {}, mm = (r.m || {}).real || {}, nn = (r.n || {}).real || {};
     const ok5 = ll.shown && ll.shape === 'jxs_s339' && /^jxs_s339_day__.*_p\.webp$/.test(ll.src) && /^(일산안양,){4,5}\*대전판교(,\*대전판교)?$/.test(ll.lanes) && /대전/.test(ll.b1) &&

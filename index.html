@@ -1280,6 +1280,19 @@
   .tgl input:checked + i::after { transform: translateX(24px); }
   .tgl input:focus-visible + i { box-shadow: 0 0 0 3px rgba(3, 199, 90, .35); }
   .tgl:has(input:disabled) { opacity: .5; cursor: default; }
+  /* v315 과속 경고음 설정: ◀ 값 ▶ (1 km/h 씩) */
+  .stepper { display: flex; align-items: center; gap: 6px; min-height: 64px; border-bottom: 1px solid var(--soft-line, rgba(127, 127, 127, .2)); }
+  .stepper .st-name { flex: 1; min-width: 0; font-size: 17px; line-height: 1.35; }
+  .stepper .st-name small { display: block; font-size: 13px; color: var(--muted); }
+  .stepper button { flex: none; width: 34px; height: 34px; min-width: 34px; min-height: 0; max-height: 34px; aspect-ratio: 1; border-radius: 50%; border: 0; font-size: 11px; padding: 0; display: grid; place-items: center; background: var(--tgl-off); color: inherit; cursor: pointer; }
+  .stepper button:disabled { opacity: .35; cursor: default; }
+  .stepper b { flex: none; min-width: 72px; text-align: center; font-size: 17px; font-variant-numeric: tabular-nums; }
+  /* v315 (운전자 12/3 '단속 카메라 경고에 대한 옵션처럼 · 토글 끄면 저것도 회색처리'): 단속 카메라 경고 밑의 딸린 설정 — 들여 쓰고 왼쪽 선, 아래 구분선.
+     단속 카메라 경고를 끄면 흐리게 하고 누를 수 없게 */
+  .stepper.sub { margin-left: 6px; padding-left: 14px; border-left: 3px solid var(--soft-line, rgba(127, 127, 127, .25)); border-bottom: 2px solid var(--soft-line, rgba(127, 127, 127, .3)); min-height: 58px; }
+  .stepper.sub .st-name { font-size: 16px; }
+  .tgl:has(#optCams) { border-bottom: 0; }
+  .set-group:has(#optCams:not(:checked)) .stepper.sub { opacity: .38; pointer-events: none; }
   .set-group.mine:has(#mySpotBox:not([hidden])) #myEmpty, .set-group.mine:has(#camFlagBox:not([hidden])) #myEmpty { display: none; }
   .set-group .camflags li { border-bottom-color: var(--soft-line, rgba(127, 127, 127, .2)); }
   .facts { list-style: none; margin: 10px 0 0; padding: 0; }
@@ -2655,6 +2668,10 @@
     <section class="set-group" aria-label="단속·경고">
       <h3>단속·경고</h3>
       <label class="tgl"><span>단속 카메라 경고</span><input type="checkbox" id="optCams"><i aria-hidden="true"></i></label>
+      <div class="stepper sub" role="group" aria-label="과속 경고음 설정">
+        <span class="st-name">과속 경고음 설정<small id="camKmhHint"></small></span>
+        <button type="button" id="camKmhDn" aria-label="1 km/h 줄이기">◀</button><b id="camKmhVal">끔</b><button type="button" id="camKmhUp" aria-label="1 km/h 늘리기">▶</button>
+      </div>
       <label class="tgl"><span>제한속도 없는 신호 전용 카메라 알림</span><input type="checkbox" id="optSigCams"><i aria-hidden="true"></i></label>
       <label class="tgl"><span>과속방지턱 알림</span><input type="checkbox" id="optBumps"><i aria-hidden="true"></i></label>
       <label class="tgl"><span>주정차 단속 카메라</span><input type="checkbox" id="optParking"><i aria-hidden="true"></i></label>
@@ -2697,6 +2714,7 @@
         <option value="traavoidtoll">무료 도로 우선</option>
       </select>
       <p class="hint">경로를 벗어나면 같은 목적지를 추천 경로로 다시 찾습니다.</p>
+      <label class="tgl"><span>경로를 고르고 출발하면 3초 뒤 자동으로 안내 시작</span><input type="checkbox" id="optAutoGo"><i aria-hidden="true"></i></label>
     </section>
 
     <section class="set-group mine" aria-label="내 신고">
@@ -2765,8 +2783,8 @@
 </div>
 
 <!-- 버전을 붙여 새 index.html 이 예전 app.js(브라우저 캐시)와 섞여 로딩되지 않게 한다. 배포 때마다 올린다. -->
-<script src="icons.js?v=2026.11.16-314"></script>
-<script src="img/ai/picks.js?v=2026.11.16-314"></script>
-<script src="app.js?v=2026.11.16-314"></script>
+<script src="icons.js?v=2026.11.16-315"></script>
+<script src="img/ai/picks.js?v=2026.11.16-315"></script>
+<script src="app.js?v=2026.11.16-315"></script>
 </body>
 </html>

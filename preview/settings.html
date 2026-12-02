@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>설정 화면 미리보기 (A 네비형 · B 관리형)</title>
+<!-- v315 (운전자 12/3 '옵션 쪽도 조금 더 네비같은 UI … 관리 인터페이스 느낌이 나도 좋고 이건 보고 결정하겠음'):
+     앱 설정을 두 가지 모양으로 미리 본다. 값은 이 페이지 안에서만 바뀌고 앱 설정에는 닿지 않는다. 테슬라 브라우저 크기(804×638) 기준 -->
+<style>
+  :root { --green: #03c75a; --bg: #0f1216; --card: #181d23; --card2: #20262e; --line: rgba(255,255,255,.09); --txt: #eef1f4; --muted: #8b95a1; --blue: #3b82f6; --red: #ef4444; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, 'Pretendard', 'Noto Sans KR', 'Malgun Gothic', sans-serif; background: #05070a; color: var(--txt); }
+  .top { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #0b0e12; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  .top h1 { font-size: 15px; margin: 0; font-weight: 800; flex: 1; }
+  .top .pick { display: flex; background: var(--card); border-radius: 12px; padding: 3px; }
+  .top .pick button { border: 0; background: none; color: var(--muted); font-size: 15px; font-weight: 800; padding: 8px 16px; border-radius: 9px; cursor: pointer; }
+  .top .pick button.on { background: var(--green); color: #fff; }
+  .top .size { color: var(--muted); font-size: 12px; }
+  .stage { display: flex; justify-content: center; padding: 16px; }
+  .screen { width: 804px; height: 638px; border-radius: 14px; overflow: hidden; position: relative; background: var(--bg); box-shadow: 0 10px 40px rgba(0,0,0,.6); }
+  .note { max-width: 804px; margin: 0 auto 24px; padding: 0 16px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+  .note b { color: var(--txt); }
+  [hidden] { display: none !important; }
+
+  /* ---------- A 네비형: 왼쪽 큰 아이콘 줄 + 오른쪽 큰 칸 ---------- */
+  .a { display: flex; height: 100%; }
+  .a nav { width: 172px; background: #0b0e12; padding: 14px 10px; display: flex; flex-direction: column; gap: 4px; border-right: 1px solid var(--line); }
+  .a nav .ttl { font-size: 20px; font-weight: 900; padding: 4px 10px 12px; }
+  .a nav button { display: flex; align-items: center; gap: 12px; border: 0; background: none; color: var(--muted); font-size: 16px; font-weight: 700; padding: 12px; border-radius: 14px; text-align: left; cursor: pointer; }
+  .a nav button svg { width: 24px; height: 24px; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .a nav button.on { background: var(--card2); color: #fff; }
+  .a nav button.on svg { stroke: var(--green); }
+  .a nav .ver { margin-top: auto; font-size: 12px; color: var(--muted); padding: 8px 12px; }
+  .a main { flex: 1; padding: 18px 20px; overflow-y: auto; }
+  .a h2 { margin: 2px 0 14px; font-size: 22px; font-weight: 900; }
+  .a .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .a .tile { background: var(--card); border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-height: 104px; cursor: pointer; border: 2px solid transparent; }
+  .a .tile.on { border-color: rgba(3,199,90,.55); }
+  .a .tile .row { display: flex; align-items: center; gap: 10px; }
+  .a .tile .ic { width: 40px; height: 40px; border-radius: 12px; background: var(--card2); display: grid; place-items: center; flex: none; }
+  .a .tile .ic svg { width: 22px; height: 22px; stroke: #cfd6de; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .a .tile.on .ic { background: rgba(3,199,90,.16); }
+  .a .tile.on .ic svg { stroke: var(--green); }
+  .a .tile .nm { font-size: 17px; font-weight: 800; flex: 1; line-height: 1.25; }
+  .a .tile .st { font-size: 13px; color: var(--muted); }
+  .a .tile.on .st { color: var(--green); }
+  .a .wide { grid-column: 1 / -1; }
+  .a .step { display: flex; align-items: center; gap: 8px; }
+  .a .step button { width: 56px; height: 52px; border: 0; border-radius: 14px; background: var(--card2); color: #fff; font-size: 22px; cursor: pointer; }
+  .a .step b { flex: 1; text-align: center; font-size: 26px; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .a .seg { display: flex; background: var(--card2); border-radius: 14px; padding: 4px; gap: 4px; }
+  .a .seg button { flex: 1; border: 0; background: none; color: var(--muted); font-size: 15px; font-weight: 800; padding: 12px 6px; border-radius: 11px; cursor: pointer; }
+  .a .seg button.on { background: var(--green); color: #fff; }
+  .a .bar { height: 10px; border-radius: 5px; background: var(--card2); position: relative; overflow: hidden; }
+  .a .bar i { position: absolute; inset: 0 auto 0 0; background: var(--green); border-radius: 5px; }
+
+  /* ---------- B 관리형: 위 탭 + 표처럼 한 줄씩 (이름 · 설명 · 값) ---------- */
+  .b { display: flex; flex-direction: column; height: 100%; background: #f3f5f7; color: #111827; }
+  .b header { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: #fff; border-bottom: 1px solid #e5e7eb; }
+  .b header h2 { margin: 0; font-size: 18px; font-weight: 900; }
+  .b header .srch { flex: 1; height: 38px; border-radius: 10px; border: 1px solid #e5e7eb; background: #f9fafb; padding: 0 12px; font-size: 14px; color: #6b7280; display: flex; align-items: center; }
+  .b header .badge { font-size: 12px; font-weight: 800; background: #ecfdf3; color: #047857; padding: 4px 8px; border-radius: 8px; }
+  .b .tabs { display: flex; gap: 2px; padding: 0 12px; background: #fff; border-bottom: 1px solid #e5e7eb; }
+  .b .tabs button { border: 0; background: none; font-size: 14px; font-weight: 800; color: #6b7280; padding: 11px 12px; border-bottom: 3px solid transparent; cursor: pointer; }
+  .b .tabs button.on { color: #111827; border-bottom-color: var(--green); }
+  .b .body { flex: 1; overflow-y: auto; padding: 14px 16px; }
+  .b table { width: 100%; border-collapse: separate; border-spacing: 0; background: #fff; border-radius: 12px; overflow: hidden; border: 1px solid #e5e7eb; }
+  .b th { text-align: left; font-size: 12px; color: #6b7280; font-weight: 800; padding: 9px 14px; background: #f9fafb; border-bottom: 1px solid #e5e7eb; }
+  .b td { padding: 12px 14px; border-bottom: 1px solid #f0f1f3; font-size: 15px; vertical-align: middle; }
+  .b tr:last-child td { border-bottom: 0; }
+  .b td.nm { font-weight: 800; width: 34%; }
+  .b td.ds { color: #6b7280; font-size: 13px; }
+  .b td.vl { width: 180px; text-align: right; }
+  .b .sw { width: 48px; height: 28px; border-radius: 14px; background: #d1d5db; position: relative; display: inline-block; cursor: pointer; transition: background .15s; }
+  .b .sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .15s; }
+  .b .sw.on { background: var(--green); }
+  .b .sw.on::after { transform: translateX(20px); }
+  .b .stp { display: inline-flex; align-items: center; border: 1px solid #e5e7eb; border-radius: 10px; overflow: hidden; }
+  .b .stp button { width: 38px; height: 34px; border: 0; background: #f9fafb; font-size: 14px; cursor: pointer; }
+  .b .stp b { min-width: 80px; text-align: center; font-size: 14px; }
+  .b select { height: 34px; border-radius: 10px; border: 1px solid #e5e7eb; background: #fff; font-size: 14px; padding: 0 8px; }
+  .b .foot { margin-top: 10px; font-size: 12px; color: #9ca3af; }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>설정 화면 미리보기 · 마음에 드는 쪽을 알려 주세요</h1>
+  <div class="pick"><button id="pA" class="on">A 네비형</button><button id="pB">B 관리형</button></div>
+  <span class="size">804×638 (테슬라 화면)</span>
+</div>
+<div class="stage"><div class="screen">
+  <!-- A -->
+  <div class="a" id="A">
+    <nav id="aNav">
+      <div class="ttl">설정</div>
+    </nav>
+    <main id="aMain"></main>
+  </div>
+  <!-- B -->
+  <div class="b" id="B" hidden>
+    <header><h2>설정</h2><div class="srch">🔍 설정 찾기</div><span class="badge">버전 315</span></header>
+    <div class="tabs" id="bTabs"></div>
+    <div class="body" id="bBody"></div>
+  </div>
+</div></div>
+<div class="note">
+  <b>A 네비형:</b> 왼쪽에 큰 아이콘 메뉴, 오른쪽에 손가락으로 누르기 쉬운 큰 칸이에요. 어두운 바탕이고, 켜진 칸은 초록 테두리예요. 차 화면에서 운전하면서 고치기 쉬운 쪽이에요.<br>
+  <b>B 관리형:</b> 위에 탭이 있고, 표처럼 한 줄에 이름 · 설명 · 값이 나와요. 밝은 관리 화면 느낌이라 한눈에 많이 보이지만 칸이 작아요.<br>
+  이 페이지의 스위치와 ◀ ▶는 눌러 볼 수 있어요. 바꿔도 앱 설정에는 반영되지 않아요. 둘을 섞는 것도 돼요(예: A 모양에 B의 설명 글).
+</div>
+<script>
+const ic = {
+  sound: '<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',
+  cam: '<rect x="2" y="7" width="15" height="10" rx="2"/><path d="m17 10 5-3v10l-5-3"/>',
+  guide: '<path d="M12 2 4 22l8-5 8 5z"/>',
+  map: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>',
+  route: '<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a4 4 0 0 0 0-8H9a4 4 0 0 1 0-8h7"/>',
+  me: '<path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/><circle cx="12" cy="7" r="4"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+  bump: '<path d="M2 18h20M5 18a7 4 0 0 1 14 0"/>', signal: '<rect x="8" y="2" width="8" height="20" rx="3"/><circle cx="12" cy="7" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="17" r="1.5"/>',
+  park: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/>', warn: '<path d="M12 3 2 21h20L12 3z"/><path d="M12 10v4M12 17h.01"/>',
+  junc: '<path d="M12 22V12L5 3M12 12l7-9"/>', lane: '<path d="M6 21V8l-3 3M6 8l3 3M18 21V5"/><path d="m15 8 3-3 3 3"/>', rest: '<path d="M4 3v8a3 3 0 0 0 6 0V3M7 3v18M17 21V3c-2 1-3 4-3 7h3"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  up: '<path d="M12 19V5M5 12l7-7 7 7"/>', traffic: '<path d="M3 12h4l3-8 4 16 3-8h4"/>', tilt: '<path d="M3 20 12 4l9 16H3z"/>', play: '<path d="M6 4l14 8-14 8z"/>',
+};
+const svg = (k) => '<svg viewBox="0 0 24 24">' + (ic[k] || ic.info) + '</svg>';
+// 앱 설정 그대로 (v315)
+const S = [
+  { id: 'sound', name: '소리', ic: 'sound', items: [
+    { k: 'tg', n: '음성 안내', ic: 'sound', v: true, d: '회전·단속 카메라를 말로 알려요' },
+    { k: 'tg', n: '경고음', ic: 'warn', v: true, d: '카메라 앞·과속일 때 삐 소리' },
+    { k: 'bar', n: '음량', ic: 'sound', v: 100, d: '안내 음성·경고음 크기 (0~200%)' } ] },
+  { id: 'cam', name: '단속·경고', ic: 'cam', items: [
+    { k: 'tg', n: '단속 카메라 경고', ic: 'cam', v: true, d: '속도·신호·구간단속' },
+    { k: 'step', n: '과속 경고음 설정', ic: 'warn', v: 0, d: '제한속도 + 이만큼 넘으면 울려요 (1 km/h 씩, 최대 15)' },
+    { k: 'tg', n: '신호 전용 카메라 알림', ic: 'signal', v: false, d: '제한속도 없는 신호 단속' },
+    { k: 'tg', n: '과속방지턱 알림', ic: 'bump', v: true, d: '앞에 턱이 있으면 알려요' },
+    { k: 'tg', n: '주정차 단속 카메라', ic: 'park', v: true, d: '천천히 갈 때만, 소리 없이' },
+    { k: 'tg', n: '주의 표지 알림', ic: 'warn', v: true, d: '미끄러운 도로·낙석·급경사' } ] },
+  { id: 'guide', name: '길안내 화면', ic: 'guide', items: [
+    { k: 'tg', n: '분기점 그림', ic: 'junc', v: true, d: '갈림길·나들목 AI 그림' },
+    { k: 'tg', n: '차로 안내', ic: 'lane', v: true, d: '회전·직진 차로' },
+    { k: 'tg', n: '고속도로 휴게소', ic: 'rest', v: true, d: '앞 휴게소까지 거리' },
+    { k: 'tg', n: '날씨 표시', ic: 'sun', v: true, d: '지금 위치 날씨' } ] },
+  { id: 'map', name: '지도', ic: 'map', items: [
+    { k: 'seg', n: '야간 지도', ic: 'sun', v: 0, o: ['자동', '어둡게', '밝게'], d: '자동이면 해 지면 어둡게' },
+    { k: 'tg', n: '진행 방향이 위로', ic: 'up', v: true, d: '' },
+    { k: 'tg', n: '실시간 교통', ic: 'traffic', v: true, d: '' },
+    { k: 'tg', n: '3D 기울기', ic: 'tilt', v: true, d: '' },
+    { k: 'tg', n: '멈추면 북쪽 위로', ic: 'map', v: true, d: '3초 넘게 서 있으면' } ] },
+  { id: 'route', name: '경로', ic: 'route', items: [
+    { k: 'seg', n: '경로 옵션', ic: 'route', v: 0, o: ['추천', '빠른 길', '편한 길', '무료'], d: '벗어나면 같은 목적지를 다시 찾아요' },
+    { k: 'tg', n: '출발하면 3초 뒤 자동 안내', ic: 'play', v: true, d: '경로를 고르고 시작을 안 눌러도' } ] },
+  { id: 'me', name: '내 신고', ic: 'me', items: [
+    { k: 'tg', n: '신고 위치 보내기', ic: 'me', v: true, d: '제보한 자리와 방향' },
+    { k: 'tg', n: '카메라 알림 통계', ic: 'cam', v: true, d: '익명' } ] },
+  { id: 'info', name: '정보', ic: 'info', items: [
+    { k: 'txt', n: '버전', ic: 'info', v: '2026.11.16-315', d: '' } ] },
+];
+const stepTxt = (v) => (v ? '+' + v + ' km/h' : '끔');
+// ---- A ----
+let aCur = 'cam';
+function renderA() {
+  document.getElementById('aNav').innerHTML = '<div class="ttl">설정</div>' + S.map((g) => '<button data-g="' + g.id + '" class="' + (g.id === aCur ? 'on' : '') + '">' + svg(g.ic) + g.name + '</button>').join('') + '<div class="ver">버전 315</div>';
+  const g = S.find((x) => x.id === aCur);
+  document.getElementById('aMain').innerHTML = '<h2>' + g.name + '</h2><div class="tiles">' + g.items.map((it, i) => {
+    if (it.k === 'tg') return '<div class="tile' + (it.v ? ' on' : '') + '" data-i="' + i + '"><div class="row"><div class="ic">' + svg(it.ic) + '</div><div class="nm">' + it.n + '</div></div><div class="st">' + (it.v ? '켜짐' : '꺼짐') + (it.d ? ' · ' + it.d : '') + '</div></div>';
+    if (it.k === 'step') return '<div class="tile wide' + (it.v ? ' on' : '') + '"><div class="row"><div class="ic">' + svg(it.ic) + '</div><div class="nm">' + it.n + '<div class="st">' + (it.v ? '제한 60 이면 ' + (60 + it.v) + ' km/h 까지 조용히' : '제한속도를 넘으면 바로 울려요') + '</div></div></div><div class="step"><button data-st="' + i + '" data-d="-1">◀</button><b>' + stepTxt(it.v) + '</b><button data-st="' + i + '" data-d="1">▶</button></div></div>';
+    if (it.k === 'seg') return '<div class="tile wide"><div class="row"><div class="ic">' + svg(it.ic) + '</div><div class="nm">' + it.n + '<div class="st">' + it.d + '</div></div></div><div class="seg">' + it.o.map((o, k) => '<button data-sg="' + i + '" data-k="' + k + '" class="' + (k === it.v ? 'on' : '') + '">' + o + '</button>').join('') + '</div></div>';
+    if (it.k === 'bar') return '<div class="tile wide"><div class="row"><div class="ic">' + svg(it.ic) + '</div><div class="nm">' + it.n + '<div class="st">' + it.d + '</div></div><b style="font-size:22px">' + it.v + '%</b></div><div class="step"><button data-br="' + i + '" data-d="-10">−</button><div class="bar" style="flex:1"><i style="width:' + it.v / 2 + '%"></i></div><button data-br="' + i + '" data-d="10">+</button></div></div>';
+    return '<div class="tile wide"><div class="row"><div class="ic">' + svg(it.ic) + '</div><div class="nm">' + it.n + '</div><div class="st">' + it.v + '</div></div></div>';
+  }).join('') + '</div>';
+}
+document.getElementById('A').addEventListener('click', (e) => {
+  const g = S.find((x) => x.id === aCur), t = e.target.closest('button, .tile');
+  if (!t) return;
+  if (t.dataset.g) aCur = t.dataset.g;
+  else if (t.dataset.st) { const it = g.items[+t.dataset.st]; it.v = Math.max(0, Math.min(15, it.v + +t.dataset.d)); }
+  else if (t.dataset.sg) g.items[+t.dataset.sg].v = +t.dataset.k;
+  else if (t.dataset.br) { const it = g.items[+t.dataset.br]; it.v = Math.max(0, Math.min(200, it.v + +t.dataset.d)); }
+  else if (t.dataset.i) { const it = g.items[+t.dataset.i]; it.v = !it.v; }
+  renderA(); renderB();
+});
+// ---- B ----
+let bCur = 'cam';
+function renderB() {
+  document.getElementById('bTabs').innerHTML = S.map((g) => '<button data-g="' + g.id + '" class="' + (g.id === bCur ? 'on' : '') + '">' + g.name + '</button>').join('');
+  const g = S.find((x) => x.id === bCur);
+  document.getElementById('bBody').innerHTML = '<table><tr><th>항목</th><th>설명</th><th style="text-align:right">값</th></tr>' + g.items.map((it, i) => {
+    let v = '';
+    if (it.k === 'tg') v = '<span class="sw' + (it.v ? ' on' : '') + '" data-i="' + i + '"></span>';
+    else if (it.k === 'step') v = '<span class="stp"><button data-st="' + i + '" data-d="-1">◀</button><b>' + stepTxt(it.v) + '</b><button data-st="' + i + '" data-d="1">▶</button></span>';
+    else if (it.k === 'seg') v = '<select data-sg="' + i + '">' + it.o.map((o, k) => '<option value="' + k + '"' + (k === it.v ? ' selected' : '') + '>' + o + '</option>').join('') + '</select>';
+    else if (it.k === 'bar') v = '<span class="stp"><button data-br="' + i + '" data-d="-10">−</button><b>' + it.v + '%</b><button data-br="' + i + '" data-d="10">+</button></span>';
+    else v = it.v;
+    return '<tr><td class="nm">' + it.n + '</td><td class="ds">' + (it.d || '') + '</td><td class="vl">' + v + '</td></tr>';
+  }).join('') + '</table><div class="foot">값을 바꾸면 바로 저장돼요 · 이 기기에만</div>';
+}
+document.getElementById('B').addEventListener('click', (e) => {
+  const g = S.find((x) => x.id === bCur), t = e.target.closest('button, .sw');
+  if (!t) return;
+  if (t.dataset.g) bCur = t.dataset.g;
+  else if (t.dataset.st) { const it = g.items[+t.dataset.st]; it.v = Math.max(0, Math.min(15, it.v + +t.dataset.d)); }
+  else if (t.dataset.br) { const it = g.items[+t.dataset.br]; it.v = Math.max(0, Math.min(200, it.v + +t.dataset.d)); }
+  else if (t.dataset.i) { const it = g.items[+t.dataset.i]; it.v = !it.v; }
+  renderA(); renderB();
+});
+document.getElementById('B').addEventListener('change', (e) => { const g = S.find((x) => x.id === bCur); if (e.target.dataset.sg) g.items[+e.target.dataset.sg].v = +e.target.value; renderA(); });
+const pick = (w) => { document.getElementById('A').hidden = w !== 'A'; document.getElementById('B').hidden = w !== 'B'; document.getElementById('pA').classList.toggle('on', w === 'A'); document.getElementById('pB').classList.toggle('on', w === 'B'); };
+document.getElementById('pA').onclick = () => pick('A');
+document.getElementById('pB').onclick = () => pick('B');
+if (location.hash === '#B') pick('B');
+renderA(); renderB();
+</script>
+</body>
+</html>

@@ -61,6 +61,13 @@
     // 테슬라 브라우저는 'X11; Linux x86_64' 로만 보이므로 그때 기본으로 켠다 (설정에서 바꾸면 그 값을 따른다)
     // v299 (운전자 의견 2026-11-29 '내비게이션 음량 조절을 했으면 좋겠습니다', '독바쪽 누르면 설정 가능하게끔'): 안내 음성·경고음 음량 0~200% (기본 100%)
     vol: (() => { const v = parseFloat(store.get('vol')); return isFinite(v) ? Math.max(0, Math.min(2, v)) : 1; })(),
+    // v315 (테스터 쪽지 12/2 '보통 10%초과까지는 무시하고 달리는데 너무 정해진 속도에서 경보가 울려서', 운전자 12/3 '옵션에 단속카메라 속도 설정해서
+    //   보통은 빨간불이 뜨게 하지만 설정하면 그 속도까지 알람이 안뜨게 … 1km/h 좌 우 화살표로 … 최대 15km/h'): 제한속도 + camKmh 까지는 경고음·빨간 표시 없음
+    //   (0 = 예전처럼 제한속도를 넘으면). 주행 기록의 과속 기록은 그대로 제한속도 기준
+    camKmh: (() => { const v = parseInt(store.get('camKmh'), 10); return isFinite(v) ? Math.max(0, Math.min(15, v)) : 0; })(),
+    // v315 (같은 쪽지 '목적지 검색 후 안내시작을 누르지 않더라도 자동으로 길안내', 운전자 12/3 '목적지 설정만하고 경로 비교에서 시작을 안누르고 출발하면
+    //   3초 후 추천경로로 안내'): 경로 카드가 떠 있는 채로 차가 움직이면 3초 뒤 저절로 안내 시작 (기본 켬)
+    autoGo: store.get('autoGo') !== '0',
     tesla: true,   // 2026-11-14: 테슬라 모드가 유일한 화면 (예전 계기판 화면과 설정의 전환 스위치는 없앴다)
   };
   const proxyUrl = () => (store.get('proxy') || PROXY_DEFAULT).replace(/\/+$/, '');
@@ -68,10 +75,13 @@
   // 자동 카메라 점검 기록, 모든 사용자에게 바로 가는 고침을 보낸다. 없으면(공개 사용자) 궤적·자동 기록 없이 누른 신고만 보낸다
   const adminToken = () => store.get('adminToken') || '';
   const isOp = () => adminToken().length >= 16;
+  // v315 단속 경고를 시작하는 속도: 제한속도 + 1 (예전) 또는 제한속도 + camKmh (60 에 +10 → 70 넘으면)
+  const overAt = (lim) => lim + Math.max(1, prefs.camKmh);
+  const isOver = (lim) => lim > 0 && state.speedKmh > overAt(lim);
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-314'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-315'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -4431,7 +4441,7 @@
       if (!tg.said.evt) tg.said.evt = tripEvent({ kind: 'cam', label: camLabel(c), limit, kmh, lat: c[0], lng: c[1] });
       else if (kmh > tg.said.evt.kmh) { tg.said.evt.kmh = kmh; }
     }
-    if (tg.after && (!isRear(c) || !(limit > 0 && state.speedKmh > limit + 1 && isSpeedCam(c)))) return;   // v289: 지난 보통 카메라는 경고음 없음
+    if (tg.after && (!isRear(c) || !(isOver(limit) && isSpeedCam(c)))) return;   // v289: 지난 보통 카메라는 경고음 없음
     if (!isSpeedCam(c)) { // 신호 전용 카메라: 짧게 한 번만 알린다 (속도 경고 없음)
       if (!tg.said.far && d <= 300) { tg.said.far = true; say('300미터 앞, 신호 단속 카메라입니다.', 1); }
       return;
@@ -4441,7 +4451,7 @@
       tg.said.far = true;
       sayCam(tg, camSpeech(c, d), 2);
     }
-    const over = limit > 0 && state.speedKmh > limit + 1;
+    const over = isOver(limit);
     if (!tg.said.near && d <= 250) {
       tg.said.near = true;
       // v118 (2026-11-15 주행 중 요청 '속도초과 라는 나레이션 없애줘'): 과속이면 말 대신 높은 경고음 세 번 (빨간 카드·반복 경고음은 그대로)
@@ -4547,7 +4557,7 @@
       card._d = tg.after ? 0 : Math.max(0, sd);   // 서랍 칸 순서 (v158)
       const span = Math.max(Number.isFinite(tg.first) ? tg.first : sd, 300);
       $('#camBar').style.width = tg.after ? '100%' : Math.max(0, Math.min(100, (1 - sd / span) * 100)) + '%';
-      card.classList.toggle('over', speedCam && !doubt && camLive(tg) && tg.c[2] > 0 && state.speedKmh > tg.c[2] + 1 && sd < 600);
+      card.classList.toggle('over', speedCam && !doubt && camLive(tg) && isOver(tg.c[2]) && sd < 600);
       card.classList.toggle('signal', !speedCam);
       card.classList.toggle('mobile', tg.c[3] === 8 || isBox(tg.c) || spotUnchecked(tg.c)); // 이동식·박스형·확인 전 신고 지점은 파란색 (v114, v169, v208)
       card.classList.toggle('box', isBox(tg.c));
@@ -4666,11 +4676,12 @@
     const dt = (now - s.t0) / 1000, done = state.odo - s.d0;
     const avg = dt >= 8 ? done / dt * 3.6 : null;
     const remain = sectionRemain(s, done);
-    const over = avg !== null && avg > s.limit;
+    const lt = prefs.camKmh ? overAt(s.limit) : s.limit;   // v315 경고 여유 km/h (기본은 제한속도 그대로)
+    const over = avg !== null && avg > lt;
     let need = null;
     // 평균이 제한을 넘었으면, 끝까지 남은 거리를 이 속도 이하로 달리면 평균이 제한 안으로 들어온다
     if (over && remain !== null && remain > 150) {
-      const leftS = (done + remain) / (s.limit / 3.6) - dt; // 제한속도로 달렸을 때 걸렸을 시간 - 이미 쓴 시간
+      const leftS = (done + remain) / (lt / 3.6) - dt; // 제한속도로 달렸을 때 걸렸을 시간 - 이미 쓴 시간
       need = leftS > 0 ? remain / leftS * 3.6 : 0;
     }
     // v137: 남은 시간 = 구간 전체를 제한속도로 달린 시간 - 이미 쓴 시간 (이보다 빨리 끝 카메라에 닿으면 평균이 제한을 넘는다).
@@ -4735,7 +4746,7 @@
       em.classList.toggle('withd', inBox);
       em.classList.remove('avg-over');
     }
-    el.classList.toggle('over', state.speedKmh > lim + 1);
+    el.classList.toggle('over', isOver(lim));
   }
   function renderCamAvg() {
     const el = $('#camAvg'), hint = $('#camHint'), s = camState.section;
@@ -4786,7 +4797,7 @@
     const lim = currentLimit();
     $('#limitSign').hidden = !lim;
     if (lim) $('#limitVal').textContent = lim;
-    $('#speed').classList.toggle('over', !!lim && state.speedKmh > lim + 1);
+    $('#speed').classList.toggle('over', !!lim && isOver(lim));
   }
   function refreshCamMarkers(f) {
     if (!mapA || !mapA.setCameras) return;
@@ -5683,6 +5694,14 @@
     if (!keepAlerts) { nav.said = {}; nav.gap = 10000; }
     nav.remain = nav.total; nav.next = null; nav.dg = null;
     nav.guides = (r.guide || []).filter((g) => g.i < nav.pts.length).sort((a, b) => a.i - b.i);
+    // v315 (운전자 12/2 여수사거리 네이버 캡처 '176m 판교' · 다음 385m): 네이버 길찾기는 '여수사거리 … 오른쪽 방향'(5)과 29m 뒤 '판교, 성남IC 오른쪽
+    //   고속도로 진입'(66)을 따로 주지만 네이버 앱은 뒤의 진입 하나로 보인다. 우리는 앞의 '오른쪽 방향'을 보이고 다음 칸에 '30m' 가 떴다.
+    //   같은 쪽 '방향'(kl·kr) 바로 뒤 50m 안에 같은 쪽 진입·출구가 오면 앞의 '방향'을 뺀다
+    nav.guides = nav.guides.filter((g, k, A) => {
+      const b = A[k + 1], ka = KIND_BY_CODE[g.t], kb = b && KIND_BY_CODE[b.t];
+      const side = ka === 'kr' ? 'r' : ka === 'kl' ? 'l' : '';
+      return !(side && kb && (kb === 'in' + side || kb === 'out' + side) && nav.cum && nav.cum[b.i] - nav.cum[g.i] <= 50);
+    });
     // v145 에서는 도착 20m 앞의 마지막 회전('우회전 → 8m 도착')을 빼고 도착으로 보였다. v209 (2026-11-24 운전자 '네이버 지도 보면은 도착지점 거의
     // 도착할 때 화살표로 알려 주잖아'): 네이버는 그 회전을 따로 보인다(더샵강동센트럴시티오피스텔 '↱ 645m' 밑 '↰ 229m') → 회전 그대로 둔다.
     // 그다음 칸이 그 회전 화살표·거리, 회전을 지나면 도착 (건물까지 굵은 화살표)
@@ -6014,7 +6033,8 @@
     $('#rcAlts').querySelectorAll('.alt').forEach((b) => { b.onclick = () => selectAlt(+b.dataset.k); });
     $('#rcMeta').textContent = cmp
       ? '고르면 바로 그 경로로 안내합니다 · 다른 경로는 지도에 회색으로'
-      : hhmm(new Date(Date.now() + r.duration)) + ' 도착 예정' + (alts.length > 1 ? ' · 다른 경로는 지도에 회색으로 표시' : '');
+      : hhmm(new Date(Date.now() + r.duration)) + ' 도착 예정' + (alts.length > 1 ? ' · 다른 경로는 지도에 회색으로 표시' : '') +
+        (prefs.autoGo ? ' · 출발하면 3초 뒤 자동 안내' : '');
     // 주차장 입구로 안내하는 중이면 그 이름과 '정문으로' 버튼 (비교 중에는 숨김)
     const pk = !cmp && nav.dest && nav.dest.park;
     $('#rcPark').hidden = !pk;
@@ -6026,6 +6046,37 @@
     $('#rcStart').textContent = cmp ? '이 경로로 안내' : '안내 시작';
     $('#rcCancel').textContent = cmp ? '원래 경로로' : '취소';
     $('#routeCard').hidden = false;
+    if (cmp) rcAutoStop(); else rcAutoGo();
+  }
+  // v315 (테스터 쪽지 12/2 '목적지 검색 후 안내시작을 누르지 않더라도 자동으로 길안내', 운전자 12/3 '목적지 설정만하고 경로 비교에서 시작을 안누르고
+  //   출발하면 3초 후 추천경로로 안내'): 경로 카드가 떠 있는 동안 차가 움직이기 시작하면(5 km/h 넘게) '안내 시작 3 · 2 · 1' 뒤 저절로 시작 —
+  //   고른 경로가 없으면 맨 앞 '추천' 경로. 서 있는 동안은 세지 않는다. 다른 경로를 고르면 다시 3초부터, 취소하면 멈춘다
+  //   (설정 · 경로 '출발하면 3초 뒤 자동으로 안내 시작'으로 끌 수 있음)
+  const RC_AUTO_S = 3, RC_AUTO_KMH = 5;
+  const rcAuto = { timer: 0, left: 0, at: 0 };
+  function rcAutoStop() {
+    clearInterval(rcAuto.timer); rcAuto.timer = 0; rcAuto.at = 0;
+    const b = $('#rcStart');
+    if (b && b.classList.contains('auto')) { b.classList.remove('auto'); b.textContent = nav.comparing ? '이 경로로 안내' : '안내 시작'; }
+  }
+  function rcAutoGo() {
+    rcAutoStop();
+    if (!prefs.autoGo || !nav.preview || nav.active) return;
+    const b = $('#rcStart');
+    b.classList.add('auto');
+    const tick = () => {
+      if ($('#routeCard').hidden || !nav.preview || nav.active || nav.comparing) { rcAutoStop(); return; }
+      if (!rcAuto.at) {
+        if (!(state.speedKmh > RC_AUTO_KMH)) { b.textContent = '안내 시작'; return; }   // 서 있는 동안은 기다린다
+        rcAuto.at = Date.now();
+      }
+      const left = RC_AUTO_S - Math.floor((Date.now() - rcAuto.at) / 1000);
+      if (left > 0) { b.textContent = '안내 시작 ' + left; return; }
+      rcAutoStop();
+      startNav();
+    };
+    rcAuto.timer = setInterval(tick, 250);
+    tick();
   }
 
   // ---------- 하단 위치 띠 → 버튼 (경로 비교 · 재추천 · 경유지) ----------
@@ -7246,7 +7297,9 @@
   // v297 x42c 표지판 세 장 (본선 위 · 출구 차로마다) — tools/jx_scene2.py boards_vis('x42c')
   const JX2_BOARD3 = { l: [0.05, 0.113, 0.47, 0.353], r1: [0.505, 0.113, 0.725, 0.353], r2: [0.745, 0.113, 0.965, 0.353] };
   // v298 곳마다 그림 jxs_<junc_dest id> (tools/jx_scene2.py SPOTS · lane_anchors): 차로 자리는 같은 차로 수 모양 그림과 같다
-  JX2_LANES.jxs_1060 = JX2_LANES.x43; JX2_LANES.jxs_1020 = JX2_LANES.x43;
+  JX2_LANES.jxs_1020 = JX2_LANES.x43;
+  // v315 (운전자 12/2 '카메라 구도를 오른쪽으로 당겨서 원주가 보이게'): 1060 은 카메라를 오른쪽으로 3m — 맨 왼쪽 서울 차로는 그림 밖 (차로 여섯)
+  JX2_LANES.jxs_1060 = [[0.082, 0.803, 0, 0.148, -49.1], [0.229, 0.803, 0, 0.148, -36.8], [0.377, 0.803, 0, 0.148, -18.8], [0.525, 0.803, 1, 0.148, 3.9], [0.672, 0.803, 1, 0.148, 25.4], [0.82, 0.803, 1, 0.148, 41.5]];
   JX2_LANES.jxs_1020k = JX2_LANES.x43.map((p) => [p[0], p[1], p[2] ? 0 : 1, p[3], p[4]]);
   JX2_LANES.jxs_303 = JX2_LANES.x42; JX2_LANES.jxs_839 = JX2_LANES.x42;
   // v306 판교IC 남행 1021 (왼쪽 3 분당·판교·수지 + 오른쪽 2 경로) — tools/jx_scene2.py lane_anchors('jxs_1021')
@@ -7254,6 +7307,8 @@
   // v311 탄천IC (tools/jx_scene2.py lane_anchors('jxs_tc1' · 'jxs_tc2'))
   JX2_LANES.jxs_tc1 = [[0.253, 0.847, 0, 0.165, -37.6], [0.418, 0.847, 0, 0.165, -14.4], [0.582, 0.847, 1, 0.165, 14.4], [0.747, 0.847, 1, 0.165, 37.6]];
   JX2_LANES.jxs_tc2 = [[0.323, 0.879, 0, 0.177, -27.2], [0.5, 0.879, 0, 0.177, 0], [0.677, 0.879, 1, 0.177, 27.2]];
+  // v315 여수사거리 (tools/jx_scene2.py lane_anchors('jxs_ys1'))
+  JX2_LANES.jxs_ys1 = [[0.146, 0.879, 0, 0.177, -45.8], [0.323, 0.879, 0, 0.177, -27.2], [0.5, 0.879, 0, 0.177, 0], [0.677, 0.879, 0, 0.177, 27.2], [0.854, 0.879, 1, 0.177, 45.8]];
   // v312 출퇴근 길 (tools/jx_scene2.py lane_anchors)
   JX2_LANES.jxs_s151 = [[0.171, 0.847, 0, 0.165, -45.8], [0.335, 0.847, 0, 0.165, -27.2], [0.5, 0.847, 0, 0.165, 0], [0.665, 0.847, 1, 0.165, 27.2], [0.829, 0.847, 1, 0.165, 45.8]];
   JX2_LANES.jxs_s159 = [[0.23, 0.77, 0, 0.135, -45.8], [0.365, 0.77, 1, 0.135, -27.2], [0.5, 0.77, 1, 0.135, 0], [0.635, 0.77, 1, 0.135, 27.2], [0.77, 0.77, 1, 0.135, 45.8]];
@@ -7262,7 +7317,7 @@
   JX2_LANES.jxs_1060k = [[0.057, 0.803, 1, 0.148, -50.7], [0.205, 0.803, 1, 0.148, -39.2], [0.352, 0.803, 1, 0.148, -22.2], [0.5, 0.803, 1, 0.148, 0], [0.648, 0.803, 0, 0.148, 22.2], [0.795, 0.803, 0, 0.148, 39.2], [0.943, 0.803, 0, 0.148, 50.7]];
   JX2_LANES.jxs_s538 = [[0.234, 0.879, 0, 0.177, -37.6], [0.411, 0.879, 0, 0.177, -14.4], [0.589, 0.879, 0, 0.177, 14.4], [0.766, 0.879, 1, 0.177, 37.6]];
   JX2_LANES.jxs_s564 = [[0.411, 0.879, 0, 0.177, -14.4], [0.589, 0.879, 1, 0.177, 14.4]];
-  const JX2_NGO = { jxs_s151: 2, jxs_s159: 4, jxs_s339: 2, jxs_n222: 2, jxs_1060k: 4, jxs_s538: 1, jxs_s564: 1, jxs_tc1: 2, jxs_tc2: 1, jxs_1060: 3, jxs_1020: 3, jxs_1020k: 4, jxs_303: 2, jxs_839: 2, jxs_1021: 2, x31: 1, x41: 1, x41s: 1, x41c: 1, x42c: 2, x22: 2, x42: 2, x42s: 2, x43: 3, s31: 3, s41: 4, f22: 2, f22k: 2 };   // 경로 차로 수 (그림 밖으로 잘린 차로 포함)
+  const JX2_NGO = { jxs_s151: 2, jxs_s159: 4, jxs_s339: 2, jxs_n222: 2, jxs_1060k: 4, jxs_s538: 1, jxs_s564: 1, jxs_tc1: 2, jxs_tc2: 1, jxs_ys1: 1, jxs_1060: 3, jxs_1020: 3, jxs_1020k: 4, jxs_303: 2, jxs_839: 2, jxs_1021: 2, x31: 1, x41: 1, x41s: 1, x41c: 1, x42c: 2, x22: 2, x42: 2, x42s: 2, x43: 3, s31: 3, s41: 4, f22: 2, f22k: 2 };   // 경로 차로 수 (그림 밖으로 잘린 차로 포함)
   const JX2_BOARD = { l: [0.08, 0.113, 0.47, 0.353], r: [0.53, 0.113, 0.92, 0.353] };     // tools/jx_scene2.py boards_vis()
   const jx2Key = (s) => (/^jxs_/.test(s) ? s : 'jx2_' + s);   // v298: 곳마다 그림은 picks 이름 그대로 (jxs_1060_day)
   const jxHas2 = (s) => !!(ICON_PICKS[jx2Key(s) + '_day'] && ICON_PICKS[jx2Key(s) + '_night']);
@@ -7388,10 +7443,10 @@
   const JXS_1020_P = [['서울'], ['서울'], ['서울'], ['서울'], ['일산', '안양'], ['구리', '성남'], ['구리', '성남']];
   const JX_SPOT = [
     { id: 1060, at: [37.28315, 127.10385], h: 360, why: "네이버 신갈분기점 북행 '인천, 원주' 355m(원주 길) · 313m(인천 길): 본선 서울 4 + 출구 인천·인천·원주, 표지 2",
-      br: { 1: { pic: 'jxs_1060', lanes: [['서울'], ['서울'], ['서울'], ['서울'], ['인천'], ['인천'], ['원주']], cols: { p: 'nnp', g: 'ggn' },
+      br: { 1: { pic: 'jxs_1060', lanes: [['서울'], ['서울'], ['서울'], ['인천'], ['인천'], ['원주']], cols: { p: 'nnp', g: 'ggn' },
         next: [['원주', 'p'], ['인천', 'g']], sign: { l: [['서울'], 1, 'd'], r: [['인천', '원주'], 50, 'r'] },
         // v299 (운전자가 네이버 그림의 '원주'를 가리키며 '네이버처럼 저렇게 글씨가 나와줘야지'), v300 ('1번처럼만'): 원주 차로 글자는 네이버처럼 바닥에 칠한 글씨 (skewX 52°)
-        rot: { 6: 52 } },
+        rot: { 5: 52 } },   // v315: 차로 여섯이 되어 원주는 다섯째(0부터)
         // v312 서울 유지 (네이버 652~129m: 서울 4 파랑 + 인천 인천 원주 회색, 표지 '1 서울 ↓↓↓' · '50 인천 원주 ↗') — 같은 모양 본선 그림 jxs_1060k (낮 sunburst 2 · 밤 flare 1)
         0: { pic: 'jxs_1060k', lanes: [['서울'], ['서울'], ['서울'], ['서울'], ['인천'], ['인천'], ['원주']], sign: { l: [['서울'], 1, 'd'], r: [['인천', '원주'], 50, 'r'] },
           boards: { l: [0.128, 0.037, 0.532, 0.245], r: [0.58, 0.037, 0.86, 0.245] } } },
@@ -7418,11 +7473,19 @@
     // v311 탄천IC (운전자 '모란 옆길로 빠져서 분당수서간고속도로 들어가기전 탄천 IC 네이버지도 그림 적용' — 네이버 에뮬레이터 2026-12-02 jx_tancheon).
     //   junc_dest 갈림이 없는 일반도로 자리라 안내 지점으로 찾는다 (gp: at = 안내 경로 점, h = 그 앞 경로 방향)
     { id: 'tc1', gp: true, at: [37.432911, 127.123787], h: 265, why: "네이버 산성대로 서행 '탄천IC 직진' 243·96m (밤): 고가 밑 왼쪽 용인 2 · 고어 · 분당(경로 분홍 ↑) · 수서 ↱, 표지 1 '분당 ↑ | ↱ 수서'",
-      br: { 0: { pic: 'jxs_tc1', lanes: [['용인'], ['용인'], ['분당'], ['수서']], cols: { b: 'pn', p: 'pn', g: 'pn' }, sign: { r: [['분당'], 0, 's'] } } },
-      boards: { l: null, r: [0.305, 0.05, 0.658, 0.27] }, blue: true },   // 고른 그림(낮·밤 flare26n 2 — '수서' ↱ 는 AI 가 거꾸로 그려 좌우만 뒤집음)에서 잰 판
+      br: { 0: { pic: 'jxs_tc1', lanes: [['용인'], ['용인'], ['분당'], ['수서']], cols: { b: 'pn', p: 'pn', g: 'pn' }, sign: { l: [['분당'], 0, 's'], r: [['수서'], 0, 'r'] } } },
+      // v315 (운전자 12/2 '분당수서 그림이 이상하게 생겼는데'): 밑그림의 '수서' ↱ 를 곧게 세워 다시 그린 그림(낮 sunburst26z 2 · 밤 flare26z 1) —
+      //   예전 그림은 AI 가 ↰ 로 그린 것을 좌우만 뒤집어 갈고리처럼 보였다. 표지도 네이버처럼 한 판을 둘로 '분당 ↑ | ↱ 수서'
+      boards: { l: [0.31, 0.114, 0.48, 0.351], r: [0.48, 0.114, 0.651, 0.351] }, boardsN: { l: [0.308, 0.056, 0.483, 0.258], r: [0.483, 0.056, 0.659, 0.258] }, blue: true },   // 한 판을 둘로: 왼쪽 반 '분당 ↑' · 오른쪽 반 '수서 ↗'
     { id: 'tc2', gp: true, at: [37.432622, 127.12093], h: 263, why: "네이버 '탄천IC 오른쪽 도시고속도로 진입' 201·100m: 판교 2 ↑ + 용인(경로 파랑 ↱), 표지 2 '판교 분당내곡로 탄천종합운동장 ↑' · '용인 한국잡월드 분당구청 ↗'",
       br: { 0: { pic: 'jxs_tc2', lanes: [['판교'], ['판교'], ['용인']], sign: { l: [['판교'], 0, 's'], r: [['용인'], 0, 'r'] } } },
       boards: { l: [0.51, 0.115, 0.711, 0.352], r: [0.75, 0.115, 0.951, 0.352] }, boardsN: { l: [0.508, 0.058, 0.713, 0.262], r: [0.747, 0.058, 0.95, 0.262] }, blue: true },   // 고른 그림(낮 sunburst26e 1 · 밤 flare26e 1)에서 잰 판 — 높이가 달라 밤은 boardsN
+    // v315 여수사거리 남행 '판교, 성남IC' 오른쪽 고속도로 진입 (운전자 12/2 23:51 네이버 캡처 176m '여기도 이런식으로 좀 설명을 잘 해줬으면 좋겠어 저기 잘봐바').
+    //   네이버: 표지 가운데 '③ 이천 광주 ↑' · 오른쪽 '판교 / 100 성남IC ↗', 5 차로 중 맨 오른쪽 연결로 분홍 '성남IC', 차로 ↑↑↑↑ + ↱.
+    //   앞의 '여수사거리 … 오른쪽 방향'(29m 앞)은 setRoute 에서 빠지고 이 진입 안내가 그 자리를 맡는다. 바닥 글자는 네이버처럼 분홍 '성남IC' 하나 (곧게 가는 차로는 비움)
+    { id: 'ys1', gp: true, at: [37.428991, 127.129273], h: 200, why: "네이버 여수사거리 '판교, 성남IC' 진입 176m (밤): 회색 4 이천·광주 ↑ · 분홍 1 성남IC ↱, 표지 2 '이천 광주 ↑' · '판교 성남IC ↗'",
+      br: { 0: { pic: 'jxs_ys1', lanes: [[], [], [], [], ['성남IC']], cols: { b: 'p', g: 'p', p: 'p' }, sign: { l: [['이천', '광주'], 0, 's'], r: [['판교', '성남IC'], 100, 'r'] } } },
+      boards: { l: [0.354, 0.076, 0.6, 0.28], r: [0.691, 0.077, 0.922, 0.28] }, boardsN: { l: [0.366, 0.052, 0.588, 0.274], r: [0.689, 0.052, 0.911, 0.275] }, lrow: 0.8 },   // 고른 그림(낮·밤 flare26e 1)에서 잰 판
     // v312 운전 기록 출퇴근 길 (운전자 '우리 도로주행 했던 차량들 네이버지도 그림 있는지 없는지 검토 — 있으면 네이버지도꺼 참고해서', 네이버 에뮬레이터 2026-12-02 jx_*).
     //   모두 안내 지점으로 찾는다 (gp). 표지 자리는 고른 낮·밤 그림에서 잰 판
     { id: 's151', gp: true, at: [37.515801, 127.150516], h: 108, why: "네이버 서하남교차로 '수도권제1순환선' 오른쪽 진입 395~92m: 하남 하남 구리 + 판교 판교(파랑), 표지 '하남 ↑' · '100 수도권제1순환선 ↗'",
@@ -7493,7 +7556,7 @@
       }
     }
     const lanes = Array.isArray(b.lanes) ? b.lanes : (key && b.lanes[key]) || b.lanes.def;
-    return { id: sp.row.id, pic: b.pic, key, lanes, cols: key && b.cols ? b.cols[key] : null, bd: b.boards || sp.row.boards, bdN: b.boardsN || sp.row.boardsN || null, blue: !!sp.row.blue, sign: b.sign || null, vy: sp.row.vy || null, rot: b.rot || null, tab: sp.row.tab || null };
+    return { id: sp.row.id, pic: b.pic, key, lanes, cols: key && b.cols ? b.cols[key] : null, bd: b.boards || sp.row.boards, bdN: b.boardsN || sp.row.boardsN || null, blue: !!sp.row.blue, sign: b.sign || null, vy: sp.row.vy || null, rot: b.rot || null, tab: sp.row.tab || null, lrow: sp.row.lrow || null };
   }
   function jxShape2(j, g) {
     if (!j || !NV_KINDS.has(j.kind)) return null;
@@ -7879,7 +7942,8 @@
         const laneNames = jxSp && jxSp.lanes && jxSp.lanes.length === laneAt.length ? jxSp.lanes.map((x) => x.slice())
           : laneAt.map((p0, k) => (p0[2] ? (sideOk ? goName(k).filter((x) => !cv.side.names.includes(x)) : goName(k)) : otLane));
         // 글자 덩어리 폭 (글자 크기 단위): 굵은 한 자 ≈ 1.08, 세 글자 넘는 줄('서하남')은 자간을 좁혀(-0.08em) 1.0. 두 줄은 86% 크기
-        const lineW = (x) => Math.max(2, x.length) * (x.length >= 3 ? 1.0 : 1.08);
+        //   v315: 영문·숫자('성남IC' 의 IC)는 한글 한 자의 0.62 폭으로 센다
+        const lineW = (x) => { const n = [...x].reduce((s, ch) => s + (/[ -~]/.test(ch) ? 0.62 : 1), 0); return Math.max(2, n) * (n >= 3 ? 1.0 : 1.08); };
         const laneUnit = laneNames.map((nm) => (nm.length ? Math.max(...nm.map(lineW)) * (nm.length > 1 ? 0.86 : 1) : 1.3));
         const labelSet = (fit) => {
           const P = laneAt.map((p0, k) => (fit && fit[k] ? [fit[k][0], p0[1], p0[2], fit[k][1], fit[k][2], fit[k][4]] : p0));
@@ -7888,6 +7952,8 @@
           let row = row0;
           // v314 (운전자 '프레임에 살짝 벗어나도 ok'): 차로가 넓은 아래쪽 줄로 — 그림 끝 차로는 반 넘게만 보이면 된다 (예전 80%: 7차로 그림은 0.80 줄에서 글자가 작았다)
           for (let y = 0.92; y > row0 + 0.004; y -= 0.01) if (P.every((p, k) => vis(p, y) >= Math.min(0.55, v0[k] - 0.02))) { row = y; break; }
+          // v315 여수사거리: 연결로가 그림 아래에서 오른쪽 밖으로 나가는 그림은 곳마다 글자 줄(lrow)을 연결로가 다 보이는 높이로
+          if (jxSp && jxSp.lrow) row = jxSp.lrow;
           const fit2 = (y) => {
           const G = P.map((p) => laneGeo(p, y)), ws = G.map((g) => g.w).sort((a, b) => a - b), med = ws[ws.length >> 1];
           let F = 0.43 * med;
@@ -7903,7 +7969,7 @@
           // v268: 글자를 네이버처럼 세로로 펴서(눌러 쓰지 않음) 두 줄 글자가 그림 아래로 나가지 않게 — 글자 덩어리 아래 끝이 0.985 안
           let r = fit2(row);
           const half = (F) => (laneNames.some((nm) => nm.length > 1) ? 1.72 : 1) * F / 0.75 / 2;
-          if (row + half(r.F) > 1.0) { row = Math.max(0.72, 1.0 - half(r.F)); r = fit2(row); }
+          if (row + half(r.F) > 1.0 && !(jxSp && jxSp.lrow)) { row = Math.max(0.72, 1.0 - half(r.F)); r = fit2(row); }
           // v310 (운전자 '오른쪽 하단 글씨를 다 보여주려고 도로 넘어서 밀어넣는데, 조금 잘려도 되니까 도로에 맞게'): 글자는 제 차로 한가운데(그림 밖으로
           //   걸친 차로도 그 차로 자리), 차로와 같은 기울기(JX2_SKEW), 글자 폭은 그 줄의 차로 폭 안(JX2_FILL) — 그림 끝 차로 글자는 그림 끝에서 잘린다.
           //   차로가 거의 다 그림 밖이면 글자가 반 넘게 보이는 데까지만 안으로 (예전엔 모두 그림 안으로 당기고 옆 글자를 밀어 갓길·방음벽 위로 갔다)
@@ -7913,7 +7979,12 @@
             const top = row - half(r.F);
             r.F = Math.min(r.F, ...r.G.map((g, k) => JX2_FILL * laneGeo(P[k], top).w / laneUnit[k]));
           }
-          r.G.forEach((g, k) => { const hw = laneUnit[k] * r.F / 2; g.c = Math.max(0.45 * hw, Math.min(1 - 0.45 * hw, g.x)); });
+          // v315 (운전자 12/2 신갈분기점 '원주' 가 그림 끝에서 'ㅇ' 만 · 여수사거리 '성남IC'): 경로 차로(칠한 차로) 글자는 그림 안에 다 — 다른 차로는 예전처럼 반쯤 잘려도 된다
+          r.G.forEach((g, k) => { const hw = laneUnit[k] * r.F / 2, m = P[k][2] ? hw * 1.08 + 0.01 : 0.45 * hw; g.c = Math.max(m, Math.min(1 - m, g.x)); });
+          //   안으로 당긴 글자가 옆 글자에 겹치면 겹치지 않는 데까지만 (서하남IC 맨 오른쪽 '강동 서하남' — S172)
+          const hwOf = (k) => (laneNames[k].length ? laneUnit[k] * r.F / 2 : 0);
+          for (let k = r.G.length - 1; k > 0; k--) { const g = r.G[k], q = r.G[k - 1]; if (hwOf(k) && hwOf(k - 1) && g.c < g.x) g.c = Math.max(g.c, Math.min(g.x, q.c + hwOf(k - 1) + hwOf(k) + 0.006)); }
+          for (let k = 0; k < r.G.length - 1; k++) { const g = r.G[k], q = r.G[k + 1]; if (hwOf(k) && hwOf(k + 1) && g.c > g.x) g.c = Math.min(g.c, Math.max(g.x, q.c - hwOf(k + 1) - hwOf(k) - 0.006)); }
           return { P, G: r.G, F: r.F };
         };
         const lane = (p0, k, cls, fit, set) => {
@@ -9579,7 +9650,7 @@
     const lim = roadLimit();
     const sp = Math.round(state.speedKmh || 0);
     const sign = card.querySelector('.cam-sign');
-    const cls = 'sidebadge' + (spdOn ? ' spd' : '') + (camOn ? ' cam' : lim ? ' lim' : '') + (spdOn && lim && state.speedKmh > lim + 1 ? ' over' : '') +
+    const cls = 'sidebadge' + (spdOn ? ' spd' : '') + (camOn ? ' cam' : lim ? ' lim' : '') + (spdOn && lim && isOver(lim) ? ' over' : '') +
       (camOn ? ['mobile', 'signal', 'sigspeed', 'aisign', 'ainum', 'doubt', 'rear', 'rear-after', 'seccam'].filter((c) => card.classList.contains(c)).map((c) => ' c-' + c).join('') : '') +
       (camOn && !live ? ' passed' : '');
     const img = camOn && sign.dataset.img ? sign.dataset.img : '';
@@ -11756,8 +11827,8 @@
   $('#qBtn').onclick = doSearch;
   $('#q').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { clearTimeout(qTimer); doSearch(); } });
   $('#q').addEventListener('input', onQueryInput);
-  $('#rcStart').onclick = () => (nav.comparing ? endCompare(true) : startNav());
-  $('#rcCancel').onclick = () => (nav.comparing ? endCompare(false) : endNav());
+  $('#rcStart').onclick = () => { rcAutoStop(); return nav.comparing ? endCompare(true) : startNav(); };
+  $('#rcCancel').onclick = () => { rcAutoStop(); return nav.comparing ? endCompare(false) : endNav(); };
   // 경로 카드: 주차장 입구 ↔ 정문(원래 목적지 자리) 바꿔서 다시 찾기
   $('#rcParkBtn').onclick = () => {
     if (!nav.dest || !nav.dest.park || nav.busy) return;
@@ -12696,7 +12767,8 @@
     const req = el.requestFullscreen || el.webkitRequestFullscreen;
     if (!req) return;
     const p = req.call(el);
-    if (p && p.catch) p.catch(() => toast('이 브라우저에서는 전체화면이 막혀 있습니다.', '', 4000));
+    // v315 (운전자 12/2 '주행 중 전체화면 방법'): 테슬라는 주행 중 전체화면을 막는다 — 주차(P)에서 극장 모드 → YouTube 로 연 주소만 전체화면
+    if (p && p.catch) p.catch(() => toast(state.speedKmh >= 3 ? '주행 중에는 테슬라가 전체화면을 막아요 · 주차(P) 중에 극장 모드 → YouTube 로 열면 전체화면이 돼요' : '이 브라우저에서는 전체화면이 막혀 있어요 · 주차 중 극장 모드 → YouTube 로 열어 보세요', '', 6000));
   };
 
   // 설정
@@ -12735,6 +12807,8 @@
     $('#optTilt').checked = prefs.tilt;
     $('#optTilt').disabled = !prefs.headingUp;
     $('#optRoute').value = prefs.routeOpt;
+    $('#optAutoGo').checked = prefs.autoGo;
+    camKmhShow();
     $('#proxyInput').value = proxyUrl();
     $('#camCount').textContent = cams.loaded ? cams.rows.length.toLocaleString('ko-KR') : '-';
     $('#camDate').textContent = cams.date || '-';
@@ -12974,6 +13048,7 @@
   };
   $('#optCams').onchange = (e) => {
     prefs.cams = e.target.checked; store.set('cams', prefs.cams ? null : '0');
+    camKmhShow();
     if (state.fix) { evalCameras(state.fix); refreshCamMarkers(state.fix); }
   };
   $('#optTraffic').onchange = (e) => {
@@ -13007,6 +13082,22 @@
   };
   $('#optTilt').onchange = (e) => { prefs.tilt = e.target.checked; store.set('tilt', prefs.tilt ? null : '0'); layoutView(); };
   $('#optRoute').onchange = (e) => { prefs.routeOpt = e.target.value; store.set('routeOpt', prefs.routeOpt); };
+  $('#optAutoGo').onchange = (e) => { prefs.autoGo = e.target.checked; store.set('autoGo', prefs.autoGo ? null : '0'); if (!prefs.autoGo) rcAutoStop(); };
+  // v315 과속 경고음 설정 (운전자 12/3 이름·짧은 설명·작은 버튼): ◀ ▶ 로 1 km/h 씩 0~15
+  function camKmhShow() {
+    const v = prefs.camKmh;
+    $('#camKmhVal').textContent = v ? '+' + v + ' km/h' : '끔';
+    $('#camKmhHint').textContent = v ? '제한속도 +' + v + ' km/h 넘으면 울려요' : '제한속도 넘으면 울려요';   // v315 운전자 '간단한 설명정도만'
+    const on = prefs.cams;   // 단속 카메라 경고를 끄면 딸린 설정도 누를 수 없게 (CSS 가 흐리게)
+    $('#camKmhDn').disabled = !on || v <= 0; $('#camKmhUp').disabled = !on || v >= 15;
+  }
+  const camKmhStep = (d) => {
+    prefs.camKmh = Math.max(0, Math.min(15, prefs.camKmh + d)); store.set('camKmh', prefs.camKmh ? String(prefs.camKmh) : null);
+    camKmhShow();
+    if (state.fix) { evalCameras(state.fix); renderLimit(); }
+  };
+  $('#camKmhDn').onclick = () => camKmhStep(-1);
+  $('#camKmhUp').onclick = () => camKmhStep(1);
   $('#proxyInput').onchange = (e) => {
     const v = e.target.value.trim();
     store.set('proxy', v && v !== PROXY_DEFAULT ? v : null);
@@ -13124,7 +13215,7 @@
   // ?debug 일 때만 내부 상태를 콘솔에서 볼 수 있게 연다 (테스트용)
   if (params.has('debug')) {
     window.__tnc = {
-      state, camState, nav, cams, prefs, onFix, setRoute, startNav, endNav, startDemo, stopDemo, renderNav,
+      state, camState, nav, cams, prefs, onFix, setRoute, startNav, endNav, startDemo, stopDemo, renderNav, overAt, isOver, rcAuto, rcAutoStop, sectionStats, camKmhStep,
       planRoute, doSearch, setFollowing, canvasPoint, gesture, glView, glOn, evalCameras, navUpdate, loadCameras, getMap: () => mapA,
       view, layoutView, zoomCtl, autoZoom, motion, alertLog, checkForUpdate, version: APP_VERSION,
       sunElevation, isNightAt, setNightMode, mapNight, openSearch, favs, setFav, idleUpdate, upd, openTray, closeTray, endCompare, selectAlt, pickDest, updateUrl, resumeFrom, renderCam, renderUpdBtn, bumps, bumpState, bumpsNear, evalBumps, arrowSays,
