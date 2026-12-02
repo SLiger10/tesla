@@ -155,6 +155,12 @@ MANUAL = {
     'jxs_839_day__flare26e__1': [0.5, 22.0, 42.5, 62.5, 81.0, 98.0],
     # v311·v312 탄천IC · 출퇴근 길 그림 (2026-12-02): AI 가 차로를 밑그림보다 넓게 그려 찾기가 차선 둘을 한 자리로 잡거나 선 위를 잡았다 — 글자 줄 눈금자
     'jxs_tc1_day__flare26n__2': [20.0, 40.0, 60.5, 82.0],
+    # v316 다시 그린 그림 (차선이 덜 잡혀 글자가 작거나 엇나갔다 — 글자 줄에 눈금자를 대고 읽은 차로 가운데, 그림 밖은 100 넘게·0 아래)
+    'jxs_839_day__flare26y__1': [2.0, 21.0, 40.5, 60.0, 78.5, 95.5],
+    'jxs_s151_day__flare26y__2': [11.0, 34.0, 56.5, 78.0, 97.0],
+    'jxs_1060_day__flare26y__1': [1.0, 19.0, 36.5, 53.0, 72.5, 94.0],
+    'jxs_n222_day__flare26y__1': [-6.0, 31.0, 69.0, 106.0],
+    'jxs_s339_day__flare26y__1': [-5.0, 17.0, 33.0, 49.5, 67.5, 85.5, 102.0],
     # v315 여수사거리: 글자 줄은 점선 사이라 차선이 안 잡힌다 — 화살표 줄에서 소실점으로 늘려 읽은 차로 가운데 (연결로는 실선 81% ~ 그림 끝)
     'jxs_ys1_day__flare26e__1': [5.0, 33.0, 50.0, 68.5, 92.0],
     'jxs_ys1_night__flare26e__1': [10.0, 31.5, 50.0, 70.0, 92.0],
@@ -362,6 +368,12 @@ def main():
         moved = [round(abs(r[0] - a[0]) * 100, 1) for r, a in zip(res, S.lane_anchors(shape))]
         print('%-16s 맞춘 차로 %d/%d  옮긴 정도(그림 폭 %%) %s  잰 차선 %d/%d' % (slot, sum(r[2] for r in res), len(res), moved, nm, len(res)))
         sheet.append((slot, src, shape, res, geo))
+    # v316: 낮 그림을 그대로 밤으로 바꾼 그림('_nightd__')은 어두워 차선이 잘 안 잡힌다 — 구도가 같으니 그 낮 그림의 맞춤을 그대로
+    for slot, f in re.findall(r'"(jxs_[a-z0-9]+)_night": "([^"]+_nightd__[^"]+)"', picks):
+        m = re.search(r'"%s_day": "([^"]+)"' % slot, picks)
+        if m and m.group(1) in out:
+            out[f] = out[m.group(1)]
+            print('%-16s 낮 그림 맞춤 그대로 (%s)' % (slot + '_night', m.group(1)[:-5]))
     json.dump(out, open(os.path.join(ROOT, 'img', 'ai', 'jx2_lanes.json'), 'w', encoding='utf-8'), separators=(',', ':'))
     if '--sheet' in sys.argv:
         tiles = []
