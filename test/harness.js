@@ -2988,7 +2988,7 @@
     { id: 'S194', name: "S194 one off-route, one reroute (v300, driver 2026-11-30 '이탈이 너무 잦은데?' · '2번 3번 계속 경로 이탈을 하는 거 같더라고 새 경로를 찾으면서'; tester trips #7rol 14:14 and #u0cs 23:42 of 11-29: the held reroute answer was dropped 2 s after it came while the car was still turning onto it 6-21 m away, then '경로를 벗어났습니다' again 20 s later): (a) a car turning slowly onto the new road (60° off, 14 km/h, fixes every 0.2 s) keeps the held answer and gets on it — one route call, one '경로를 벗어났습니다', one '새 경로로 안내합니다'; (b) when two held answers on a parallel road 40 m away are dropped and the app asks again 20 s later, '경로를 벗어났습니다' is still said once; (c) an answer on a road the car only crosses is still dropped soon after, and the first departure is still caught within 50 m", fn: s194 },
     { id: 'S195', name: "S195 rest areas without a destination (v303, driver 2026-11-30 '목적지를 찍지 않고 일반 주행하고 있을때 가는 곳이 고속도로면 휴게소 정도는 보여줘도'): driving the same expressway fixtures without a route shows the same next rest area as navigation does, within 150 m (distance along the OSM mainline to the entry ramp, data/rest_ahead.json); driving the other way shows none of them; in the city and below 30 km/h from a standstill nothing shows", fn: s195 },
     { id: 'S196', name: "S196 loop ramps stay matched (v304, driver photo 2026-11-30 09:51 at the 서하남IC exit loop · '보통 이런경우도 있어서 커브길에서 잘 끊기더라구'): the loop entrance passes within 12 m of the road the route takes after the loop, and a car a few metres off the line was matched 350 m ahead onto 서하남로, then never looked back and went off route around the loop. Driving the real Naver route round the loop 4 m left, on and 4 m right of the line at 25 km/h: no reroute, never matched more than 60 m ahead, never off route; a car that reappears 500 m ahead after a 25 s GPS gap is still followed there", fn: s196 },
-    { id: 'S198', name: "S198 a '직진' fork that bends to one side, and holding a fork until past it (v310, driver on trip #vhq9 12/1 at 판교분기점 '구리, 성남': '두 갈래라 애매 — 오른쪽 갈래면 오른쪽으로', and '차선을 아직 바꿀 수 있는 50m 정도에서 벌써 다음 안내로 넘어가'): Naver's '구리, 성남' 직진 inside the 판교분기점 ramp (the 일산 branch bends left, ours right) stays '직진 ↑' like Naver (v313, driver chose Naver over the v310 '오른쪽 방향'); all 직진 guides in the fixtures (신갈분기점 '원주', 기흥IC '동탄', 탄천IC, ordinary crossings) stay straight; 20 m past 판교분기점 '일산, 구리' (오른쪽 방향, next guide 545 m on) the card still shows it at 10 m, 40 m past it shows '구리, 성남' (Naver switches 0–23 m past); 20 m past 신갈분기점 '원주, 인천' (next guide 58 m on) and past an ordinary turn the next guide shows at once", fn: s198 },
+    { id: 'S198', name: "S198 a '직진' fork that bends to one side, and holding a fork until past it (v310, driver on trip #vhq9 12/1 at 판교분기점 '구리, 성남': '두 갈래라 애매 — 오른쪽 갈래면 오른쪽으로', and '차선을 아직 바꿀 수 있는 50m 정도에서 벌써 다음 안내로 넘어가'): Naver's '구리, 성남' 직진 inside the 판교분기점 ramp (the 일산 branch bends left, ours right) shows the right-fork arrow, '오른쪽 방향' and is spoken as '오른쪽 방향' (v314, driver: a two-way curved split is left or right, never 직진 — v313 had it straight like Naver); the other 직진 guides in the fixtures (신갈분기점 '원주', 기흥IC '동탄', 탄천IC, ordinary crossings) stay straight; 20 m past 판교분기점 '일산, 구리' (오른쪽 방향, next guide 545 m on) the card still shows it at 10 m, 40 m past it shows '구리, 성남' (Naver switches 0–23 m past); 20 m past 신갈분기점 '원주, 인천' (next guide 58 m on) and past an ordinary turn the next guide shows at once", fn: s198 },
     { id: 'S197', name: "S197 surface-road cameras under a fast road (v306, 2026-11-30: 7 of the day's 14 'passed without alert' were 내부순환로 · 제2순환(인천-김포) · 인천항고가 over surface-road cameras, and a 정릉로 50 under 내부순환로 alerted at 65 km/h): guiding on 내부순환로 or 인천항고가도로, signal / low-limit / school-zone cameras of another road 4–12 m from the line do not alert and are recorded as another road (o 2); an on-road 내부순환로 70 still alerts; the same camera alerts on its own road", fn: s197 },
     { id: 'S184', name: "S184 a passed camera switches off at once (v289, driver '과속 단속이 지나 갔는데도 계속 속도가 떠 있는 경우가 있어서 … 지나가면 그냥 신호 과속 표시를 꺼 줘야'): two synthetic 60 cameras at 72 km/h — at the first fix past the pole the red over-speed card, the speed row and the red speedometer go off and '통과' lasts no more than 30 m or 2 s; a camera point 90 m off the road clears within 25 m of the closest approach (it used to stay 120 m more behind the 80 m gate); a 20 m GPS jump back after passing does not bring it back; with fixes every 2 s it is gone at the next fix", fn: s184 },
     { id: 'S183', name: "S183 arrival near the destination (v288, driver '어느순간 길안내를 계속 못찾아서 이거 확인좀 해주고 개선해 줘'): synthetic block — the car leaves a route that loops around the block and comes up the side street to the route end; one reroute, the loop answer is shown with a '목적지 근처예요 · 안내 종료' button, and 40 m from the end it says '목적지 부근입니다'; a rejected answer is not re-asked at once and a stop 110 m away ends guidance after 3 s; crawling on a direct route does not end early; a start 200 m away does not end; an OSM parking entrance and GPS loss end it; a loop answer inside 150 m ends it without showing", fn: s183 },
@@ -9057,8 +9057,10 @@
     const bad = [];
     for (const f of straight) {
       for (const o of r.a[f] || []) {
-        // v313 (운전자 '합치고 직진 ↑'): '구리, 성남'도 네이버대로 직진 그대로
-        if (!(o.icon === 's' && o.kind === 's' && !/방향/.test(o.text))) bad.push(f + ' not straight ' + JSON.stringify(o));
+        // v314 (운전자 '양갈래로 커브가 나 있는 길은 왼쪽 오른쪽 (직진 x) 확실하게'): '구리, 성남'은 다시 오른쪽 방향
+        const guri = f === 'route-seoultg-n' && /구리, 성남/.test(o.s);
+        if (guri && !(o.icon === 'kr' && o.kind === 'kr' && /오른쪽 방향/.test(o.text) && !/직진/.test(o.text) && /오른쪽 방향/.test(o.say) && !/직진/.test(o.say))) bad.push('guri ' + JSON.stringify(o));
+        if (!guri && !(o.icon === 's' && o.kind === 's' && !/방향/.test(o.text))) bad.push(f + ' not straight ' + JSON.stringify(o));
       }
     }
     if (!(r.a['route-seoultg-n'] || []).some((o) => /구리, 성남/.test(o.s))) bad.push('guri guide missing');
@@ -12556,6 +12558,33 @@
     }
   }
 
-  window.__harness = { stub, run: runOne, reset: resetApp, feed, scenarios: () => SCENARIOS.map((s) => s.id), geo: { hav, brg, dest } };
+  // 손으로 보기 (운영자 화면 확인용): 저장된 경로의 안내 앞 before m 에서 갈림 그림 카드를 띄운다 — __harness.jx('route-seoultg-n.json', '구리, 성남', 300)
+  async function showJx(f, re, before) {
+    const t = T(), fx = await (await realFetch(harnessDir + 'fixtures/' + f, { cache: 'no-store' })).json();
+    const P = fx.path.map((x) => ({ lat: x[1], lng: x[0] }));
+    const cum = [0]; for (let k = 1; k < P.length; k++) cum.push(cum[k - 1] + hav(P[k - 1], P[k]));
+    const R = { route: fx, P, cum, total: cum[cum.length - 1], dest: { name: '시험', addr: '', lat: P[P.length - 1].lat, lng: P[P.length - 1].lng } };
+    await resetApp(); softReset(); await planAndStart(R);
+    const g = fx.guide.find((x) => String(x.s).indexOf(re) >= 0); if (!g) return 'no guide';
+    const sg = cum[Math.min(g.i, cum.length - 1)];
+    for (let s = Math.max(0, sg - before - 900); s <= sg - before; s += 20) { const a = pointAt(R, s); feed(a.p, 20, a.h); }
+    const a = pointAt(R, sg - before); feed(a.p, 20, a.h);
+    t.juncState.key = ''; t.renderNav(); await sleep(60); t.renderNav();
+    return g.s;
+  }
+  // 그 경로에서 그림 칸이 뜨는 안내 목록 (안내마다 300m 앞에서 그림 이름)
+  async function listJx(f) {
+    const t = T(), fx = await (await realFetch(harnessDir + 'fixtures/' + f, { cache: 'no-store' })).json();
+    const out = [];
+    for (const g of fx.guide) {
+      if (!/분기점|IC|JC|나들목|교차로|방향|출구|진입|도로 주행/.test(String(g.s))) continue;
+      const s = await showJx(f, String(g.s), 300);
+      const ng = t.nav.next;
+      const sh = ng ? t.jxShape2(t.juncInfo(ng), ng) : null;
+      if (sh && document.querySelector('#juncSvg img.jv-day')) out.push([String(g.s).slice(0, 40), sh]);
+    }
+    return out;
+  }
+  window.__harness = { stub, run: runOne, reset: resetApp, feed, jx: showJx, jxList: listJx, scenarios: () => SCENARIOS.map((s) => s.id), geo: { hav, brg, dest } };
   main();
 })();

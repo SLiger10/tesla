@@ -71,7 +71,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-313'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-314'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -6314,7 +6314,9 @@
       const geo = sp && sp.r && sp.r.br && sp.r.br.length >= 2 ? jxForkGeo({ left: false }, g) : null;
       if (geo && geo.forkAng) {
         const [a, o] = geo.forkAng;
-        ok = Math.abs(a) <= 15 && Math.abs(a) < Math.abs(o);
+        // v314 (운전자 '양갈래로 커브가 나 있는 길은 왼쪽 오른쪽 (직진 x)'): 두 갈래가 서로 반대로 휘는 Y 갈림(경로 갈래도 10° 넘게)은 직진으로 바꾸지 않는다
+        const yFork = Math.abs(a) >= FORK_SIDE_A && a * o < 0 && Math.abs(a - o) >= FORK_SIDE_D;
+        ok = Math.abs(a) <= 15 && Math.abs(a) < Math.abs(o) && !yFork;
       } else {
         const last = nav.cum.length - 1, at = nav.cum[Math.min(g.i, last)];
         const b1 = routeBearingAt(Math.max(0, at - 120), at - 10), b2 = routeBearingAt(at + 10, Math.min(nav.cum[last], at + 150));
@@ -6329,8 +6331,9 @@
   //   판교분기점 '구리, 성남'(연결로 안, 일산 갈래는 왼쪽): 경로 갈래 200m 자리 꺾임이 다른 갈래보다 오른쪽으로 25° 넘게, 그 자신도 10° 넘게.
   //   곧게 가는 '직진'(신갈분기점 '원주' 연결로 안 등, 꺾임이 작다)은 그대로 직진.
   //   네이버 앱은 여기 카드가 '↑ 성남'이다 (tesla-nav 에뮬레이터 jx_n222, 2026-12-02) — 운전자가 '오른쪽으로'를 골라 일부러 네이버와 다르다 (v290 과 같은 경우)
-  //   v313 (운전자 '합치고 직진 ↑'): 네이버대로 '↑ 직진' — 판정은 남겨 두고 끈다 (FORK_SIDE_ON)
-  const FORK_SIDE_D = 25, FORK_SIDE_A = 10, FORK_SIDE_ON = false;
+  //   v313 (운전자 '합치고 직진 ↑'): 네이버대로 '↑ 직진' — 판정은 남겨 두고 껐다 (FORK_SIDE_ON)
+  //   v314 (운전자 12/2 '양갈래로 커브가 나 있는 길은 왼쪽 오른쪽 (직진 x) 확실하게 구분해 줘'): 다시 켠다 — 두 갈래로 휘는 갈림은 휘는 쪽 '방향'
+  const FORK_SIDE_D = 25, FORK_SIDE_A = 10, FORK_SIDE_ON = true;
   function straightForkSide(g) {
     if (!FORK_SIDE_ON || !g || g.t !== 1 || g.i == null || !nav.route || !nav.cum || !nav.cum.length || !jdData.loaded) return null;
     if (g._sfFor === nav.route) return g._sf;
@@ -7447,7 +7450,19 @@
   function jxSpotGuideRow(g) {
     if (!g || !nav.pts || !nav.pts.length) return null;
     const k = Math.min(g.i, nav.pts.length - 1), p = nav.pts[k], h = bearing(nav.pts[Math.max(0, k - 3)], p);
-    return JX_SPOT.find((c) => c.gp && angleDiff(c.h, h) <= 45 && haversine(p, { lat: c.at[0], lng: c.at[1] }) <= 40) || null;
+    // v314: 같은 안내 지점이라도 경로가 그림의 칠한 갈래 반대쪽으로 가면 그 그림이 아니다 (판교분기점 북행 일산 길 '일산, 평촌' 왼쪽 도로 주행에
+    //   '구리, 성남' 갈래를 분홍으로 칠한 n222 가 떴다). 왼쪽·오른쪽이 없는 안내(직진)는 그대로
+    const tk = g.t === 1 ? 's' : turnKind0(g), gs =   // 직진(1)은 straightForkSide → juncSplitAt → 여기로 다시 돌아오므로 보지 않는다
+      /(^|_)(k?l|sl|sharp_l|inl|outl|over_l|oside_l|under_l|side_l)$/.test(tk) ? 'l' : /(^|_)(k?r|sr|sharp_r|inr|outr|over_r|oside_r|under_r|side_r)$/.test(tk) ? 'r' : '';
+    const goSide = (c) => {
+      const L = JX2_LANES[c.br && c.br[0] && c.br[0].pic];
+      if (!L || !gs) return '';
+      const go = L.filter((q) => q[2]), ot = L.filter((q) => !q[2]);
+      if (!go.length || !ot.length) return '';
+      const m = (a) => a.reduce((s, q) => s + q[0], 0) / a.length;
+      return m(go) > m(ot) ? 'r' : 'l';
+    };
+    return JX_SPOT.find((c) => c.gp && angleDiff(c.h, h) <= 45 && haversine(p, { lat: c.at[0], lng: c.at[1] }) <= 40 && (!gs || goSide(c) !== (gs === 'l' ? 'r' : 'l'))) || null;
   }
   function jxSpotAt(g) {
     const gr = jxSpotGuideRow(g);
@@ -7847,10 +7862,11 @@
         //     보이는 폭의 120%(네이버처럼 기운 글자가 차선에 조금 걸치는 정도)를 넘거나 옆 글자와 닿으면 그림 전체를 그만큼 줄인다.
         //   두 줄 글자('구리 성남')는 한 줄의 86% (네이버 85% 넘게). 6차로 그림(서하남IC·하남JC)은 나란한 두 출구 차로의 '서하남'(세 글자)이
         //   크기를 정한다 — 우리 AI 그림은 그 두 차로가 네이버보다 좁아 더 키우면 글자끼리 닿는다
-        const JX2_SKEW = 56, JX2_FILL = 0.95;   // v310: 글자 기울기 한도(°) · 글자 폭 / 차로 폭
+        const JX2_SKEW = 56, JX2_FILL = 0.85;   // v310: 글자 기울기 한도(°) · 글자 폭 / 차로 폭
         const JX2_VY = (jxSp && jxSp.vy) || 0.42;   // v298c: 곳마다 그림은 그 그림의 지평선 (1060 은 0.32)
         const laneGeo = (p, y) => {
-          const w = p[3] * (y - JX2_VY) / (p[1] - JX2_VY), x = p[0] + (y - p[1]) * 0.75 * Math.tan(p[4] * Math.PI / 180);
+          // v314: 그림에서 잰 차선이면(jx_lanefit 다섯째 값) 폭은 잰 두 선 사이로 — 소실점 하나로 좁히면 갈림길(Y) 그림에서 차로 폭이 틀렸다
+          const w = p[5] != null ? Math.max(0.02, p[3] + (y - p[1]) * p[5]) : p[3] * (y - JX2_VY) / (p[1] - JX2_VY), x = p[0] + (y - p[1]) * 0.75 * Math.tan(p[4] * Math.PI / 180);
           const a = Math.max(0.015, x - w / 2), b = Math.min(0.985, x + w / 2);
           return { x, w, c: (a + b) / 2, aw: Math.max(0, b - a), y };
         };
@@ -7866,11 +7882,12 @@
         const lineW = (x) => Math.max(2, x.length) * (x.length >= 3 ? 1.0 : 1.08);
         const laneUnit = laneNames.map((nm) => (nm.length ? Math.max(...nm.map(lineW)) * (nm.length > 1 ? 0.86 : 1) : 1.3));
         const labelSet = (fit) => {
-          const P = laneAt.map((p0, k) => (fit && fit[k] ? [fit[k][0], p0[1], p0[2], fit[k][1], fit[k][2]] : p0));
+          const P = laneAt.map((p0, k) => (fit && fit[k] ? [fit[k][0], p0[1], p0[2], fit[k][1], fit[k][2], fit[k][4]] : p0));
           const row0 = P[0][1], vis = (p, y) => { const g = laneGeo(p, y); return g.aw / g.w; };
           const v0 = P.map((p) => vis(p, row0));
           let row = row0;
-          for (let y = 0.92; y > row0 + 0.004; y -= 0.01) if (P.every((p, k) => vis(p, y) >= Math.min(0.8, v0[k] - 0.02))) { row = y; break; }
+          // v314 (운전자 '프레임에 살짝 벗어나도 ok'): 차로가 넓은 아래쪽 줄로 — 그림 끝 차로는 반 넘게만 보이면 된다 (예전 80%: 7차로 그림은 0.80 줄에서 글자가 작았다)
+          for (let y = 0.92; y > row0 + 0.004; y -= 0.01) if (P.every((p, k) => vis(p, y) >= Math.min(0.55, v0[k] - 0.02))) { row = y; break; }
           const fit2 = (y) => {
           const G = P.map((p) => laneGeo(p, y)), ws = G.map((g) => g.w).sort((a, b) => a - b), med = ws[ws.length >> 1];
           let F = 0.43 * med;
@@ -7886,12 +7903,16 @@
           // v268: 글자를 네이버처럼 세로로 펴서(눌러 쓰지 않음) 두 줄 글자가 그림 아래로 나가지 않게 — 글자 덩어리 아래 끝이 0.985 안
           let r = fit2(row);
           const half = (F) => (laneNames.some((nm) => nm.length > 1) ? 1.72 : 1) * F / 0.75 / 2;
-          if (row + half(r.F) > 0.985) { row = Math.max(0.72, 0.985 - half(r.F)); r = fit2(row); }
+          if (row + half(r.F) > 1.0) { row = Math.max(0.72, 1.0 - half(r.F)); r = fit2(row); }
           // v310 (운전자 '오른쪽 하단 글씨를 다 보여주려고 도로 넘어서 밀어넣는데, 조금 잘려도 되니까 도로에 맞게'): 글자는 제 차로 한가운데(그림 밖으로
           //   걸친 차로도 그 차로 자리), 차로와 같은 기울기(JX2_SKEW), 글자 폭은 그 줄의 차로 폭 안(JX2_FILL) — 그림 끝 차로 글자는 그림 끝에서 잘린다.
           //   차로가 거의 다 그림 밖이면 글자가 반 넘게 보이는 데까지만 안으로 (예전엔 모두 그림 안으로 당기고 옆 글자를 밀어 갓길·방음벽 위로 갔다)
           r.F = Math.min(r.F, ...r.G.map((g, k) => JX2_FILL * g.w / laneUnit[k]));
-          r.F = Math.max(r.F, 0.5 * 0.43 * Math.min(...r.G.map((g) => g.w)));
+          // v314 (운전자 음성 제보 12/2 판교분기점 '바닥 그림 구리 일산 글씨가 삐져나와'): 글자 덩어리 윗끝 줄의 차로 폭(멀수록 좁다) 안에 들게
+          for (let it = 0; it < 3; it++) {
+            const top = row - half(r.F);
+            r.F = Math.min(r.F, ...r.G.map((g, k) => JX2_FILL * laneGeo(P[k], top).w / laneUnit[k]));
+          }
           r.G.forEach((g, k) => { const hw = laneUnit[k] * r.F / 2; g.c = Math.max(0.45 * hw, Math.min(1 - 0.45 * hw, g.x)); });
           return { P, G: r.G, F: r.F };
         };

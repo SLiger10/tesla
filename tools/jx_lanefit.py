@@ -160,8 +160,8 @@ MANUAL = {
     'jxs_tc2_night__flare26e__1': [14.0, 46.0, 78.0],
     'jxs_s151_day__flare26e__2': [5.0, 30.5, 51.5, 70.5, 91.0],
     'jxs_s151_night__sunburst26e__1': [6.0, 31.5, 53.0, 73.5, 94.0],
-    'jxs_s159_day__sunburst26e__1': [13.0, 35.5, 50.5, 65.0, 80.0],
-    'jxs_s159_night__sunburst26e__2': [13.0, 35.0, 49.0, 63.0, 78.0],
+    'jxs_s159_day__sunburst26e__1': [22.5, 36.5, 50.5, 65.0, 80.0],   # v314: 첫 차로는 흰 실선(15%) 오른쪽 — 예전 13% 는 그 왼쪽 갈래 위였다
+    'jxs_s159_night__sunburst26e__2': [23.0, 36.5, 50.0, 63.5, 77.0],
     'jxs_n222_day__flare26e__2': [10.0, 38.0, 61.0, 84.0],
     'jxs_n222_night__flare26e__2': [12.0, 38.5, 60.0, 81.0],
     'jxs_1060k_day__sunburst26e__2': [-7.0, 14.0, 34.5, 52.5, 71.5, 92.0, 112.0],
@@ -169,6 +169,156 @@ MANUAL = {
     'jxs_1060_nightd__flare26e__2': [4.5, 19.6, 35.3, 50.4, 68.3, 84.9, 100.7],   # 낮 flare26p 2 를 밤으로 바꾼 그림: 낮 맞춤 그대로 (밤 자동 맞춤 0/7)
 }
 
+
+# v314 (운전자 음성 제보 2026-12-02 판교분기점 '바닥 그림 구리 일산 글씨가 삐져나와'): 차로 글자를 그림의 실제 차선에 맞추려고 글자 줄 둘레
+#   (보이는 띠 62~100%)의 흰 차선을 직선으로 찾는다. 노면 화살표는 길쭉하지 않은 덩어리라 뺀다(차선·점선 조각은 길쭉하다).
+#   차로 둘레 두 선을 다 찾고 서로 엇갈리지 않으면 그 차로의 가운데·폭·기울기·폭 늘어남을 잰 값으로 (맞춤 3)
+def _components(m):
+    parent = []
+
+    def find(a):
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+    runs, prev = [], []
+    for y in range(m.shape[0]):
+        row = m[y]
+        cur = []
+        if row.any():
+            d = np.diff(np.concatenate([[0], row.astype(np.int8), [0]]))
+            j = 0
+            for s0, e0 in zip(np.nonzero(d == 1)[0], np.nonzero(d == -1)[0]):
+                lab = None
+                while j < len(prev) and prev[j][1] < s0 - 1:
+                    j += 1
+                k = j
+                while k < len(prev) and prev[k][0] <= e0:
+                    pl = find(prev[k][2])
+                    if lab is None:
+                        lab = pl
+                    elif pl != lab:
+                        parent[pl] = lab
+                    k += 1
+                if lab is None:
+                    lab = len(parent)
+                    parent.append(lab)
+                cur.append((s0, e0, lab))
+                runs.append((y, s0, e0, lab))
+        prev = cur
+    groups = {}
+    for y, s0, e0, lab in runs:
+        groups.setdefault(find(lab), []).append((y, s0, e0))
+    return list(groups.values())
+
+
+def _line_points(a, night, ya, yb):
+    r, g, b = a[..., 0].astype(int), a[..., 1].astype(int), a[..., 2].astype(int)
+    mn = np.minimum(np.minimum(r, g), b)
+    mx = np.maximum(np.maximum(r, g), b)
+    m = (mn > (150 if night else 175)) & (mx - mn < 55)
+    m[:int(ya)] = False
+    m[int(yb):] = False
+    xs, ys = [], []
+    for runs in _components(m):
+        if sum(e - s for _, s, e in runs) < 25:
+            continue
+        yy = np.concatenate([np.full(e - s, y) for y, s, e in runs]).astype(float)
+        xx = np.concatenate([np.arange(s, e) for y, s, e in runs]).astype(float)
+        ev = np.sort(np.linalg.eigvalsh(np.cov(np.vstack([xx, yy]))))
+        el = math.sqrt(ev[1] / max(ev[0], 1e-6))
+        if el >= 5.5 or (el >= 2.6 and max(e - s for _, s, e in runs) <= 0.05 * N):   # 짧은 점선 조각도 (화살표 머리는 넓다)
+            xs.append(xx)
+            ys.append(yy)
+    if not xs:
+        return np.zeros(0), np.zeros(0)
+    return np.concatenate(xs), np.concatenate(ys)
+
+
+def measure_lines(path, shape, lanes):
+    """lanes: finish() 결과 [[가운데, 폭, 기울기°, 맞춤], …] → 차로 경계선 n+1 개 [(표, 글자 줄 x px, tan)] (못 찾으면 None)"""
+    S.use(shape)
+    a = np.asarray(Image.open(path).convert('RGB').resize((N, N), Image.BILINEAR))
+    yl = S.Y0 + S.lane_anchors(shape)[0][1] * (N - S.Y0)
+    xs, ys = _line_points(a, '_night' in os.path.basename(path), S.Y0 + 0.62 * (N - S.Y0), S.Y0 + 0.995 * (N - S.Y0))
+    cs = [v[0] * N for v in lanes]
+    ws = [v[1] * N for v in lanes]
+    bnd = [cs[0] - ws[0] / 2] + [(cs[k] + cs[k + 1]) / 2 for k in range(len(cs) - 1)] + [cs[-1] + ws[-1] / 2]
+    out = []
+    for k, b in enumerate(bnd):
+        lw = ws[min(len(ws) - 1, max(0, k - 1))]
+        best = None
+        for ph in np.radians(np.arange(-75, 75.1, 1.0)):
+            if abs(b + (S.HZ - yl) * math.tan(ph) - N / 2) > 0.3 * N:   # 지평선에서 그림 가운데 쪽으로 모이는 선만
+                continue
+            x0s = xs - (ys - yl) * math.tan(ph)
+            sel = np.abs(x0s - b) <= 0.4 * lw
+            if not sel.any():
+                continue
+            h, e = np.histogram(x0s[sel], bins=np.arange(b - 0.4 * lw, b + 0.4 * lw + 3, 3.0))
+            hs = np.convolve(h, [1, 1, 1], 'same')
+            j = int(hs.argmax())
+            if best is None or hs[j] > best[0]:
+                best = (int(hs[j]), float(e[j] + 1.5), math.tan(ph))
+        out.append(best if best and best[0] >= 250 else None)
+    return out, yl
+
+
+def refine(path, shape, lanes):
+    """잰 경계선으로 차로마다 [가운데, 폭, 기울기°, 맞춤, 폭 늘어남(보이는 띠 높이 1 당 그림 폭 비율)].
+    못 잰 경계선은 그 그림에서 잰 선들의 기울기(글자 줄 x 에 따라 곧게 — 그림마다 소실점)로, 잰 선이 둘이 안 되면 그림 소실점으로 잇는다.
+    맞춤은 두 선 다 잼 3, 하나만 4, 둘 다 어림 그대로"""
+    try:
+        L, yl = measure_lines(path, shape, lanes)
+    except Exception as e:   # noqa: BLE001
+        print('  선 찾기 실패', e)
+        return lanes, 0
+    ya, yb = S.Y0 + 0.62 * (N - S.Y0) - yl, N - yl
+    cs = [v[0] * N for v in lanes]
+    ws = [v[1] * N for v in lanes]
+    bnd = [cs[0] - ws[0] / 2] + [(cs[k] + cs[k + 1]) / 2 for k in range(len(cs) - 1)] + [cs[-1] + ws[-1] / 2]
+    # 잰 선이 옆 선과 엇갈리면(띠 위·아래 어디서든 차로 폭 45% 보다 가까우면) 버린다
+    for k in range(len(L)):
+        if L[k] is None:
+            continue
+        lw = ws[min(len(ws) - 1, max(0, k - 1))]
+        if abs(L[k][1] - bnd[k]) > 0.4 * lw:
+            L[k] = None
+    for k in range(len(L) - 1):
+        a, b = L[k], L[k + 1]
+        if a and b and any(b[1] + dy * b[2] - (a[1] + dy * a[2]) < 0.45 * ws[k] * (yl + dy - S.HZ) / (yl - S.HZ) for dy in (ya, 0, yb)):   # 멀수록 차로가 좁다
+            L[k if a[0] < b[0] else k + 1] = None
+    got = [(l[1], l[2]) for l in L if l]
+    if len(got) >= 2:
+        xs_ = np.array([g[0] for g in got])
+        ts_ = np.array([g[1] for g in got])
+        beta, alpha = np.polyfit(xs_, ts_, 1)
+        tan_at = lambda x: alpha + beta * x   # noqa: E731
+    else:
+        tan_at = lambda x: (x - N / 2) / (yl - S.HZ)   # noqa: E731
+    B = [(l[1], l[2], True) if l else (bnd[k], tan_at(bnd[k]), False) for k, l in enumerate(L)]
+    # 옆 차로 하나는 좁고 하나는 넓으면 둘 사이 선을 잘못 잡은 것 (밤 x42: 첫 차로 화살표 끝을 선으로) — 그 선은 어림으로
+    wd = [B[k + 1][0] - B[k][0] for k in range(len(lanes))]
+    med = sorted(wd)[len(wd) // 2]
+    for k in range(1, len(lanes)):
+        a, b = wd[k - 1] / med, wd[k] / med
+        if B[k][2] and ((a < 0.8 and b > 1.2) or (a > 1.2 and b < 0.8)):
+            B[k] = (bnd[k], tan_at(bnd[k]), False)
+    out, n = [], 0
+    for k, v in enumerate(lanes):
+        l, r = B[k], B[k + 1]
+        nm = int(l[2]) + int(r[2])
+        c, w = (l[0] + r[0]) / 2 / N, (r[0] - l[0]) / N
+        if nm == 0 or not (abs(c - v[0]) <= 0.3 * v[1] and 0.6 * v[1] <= w <= 1.6 * v[1]):
+            # 어림 가운데·폭 그대로, 기울기·폭 늘어남만 이 그림의 선 기울기로 (예전 밑그림 기울기는 AI 그림과 크게 달랐다)
+            x0, x1 = (v[0] - v[1] / 2) * N, (v[0] + v[1] / 2) * N
+            t0, t1 = tan_at(x0), tan_at(x1)
+            out.append([v[0], v[1], round(math.degrees(math.atan((t0 + t1) / 2)), 1), v[3], round((t1 - t0) * (N - S.Y0) / N, 3)])
+            continue
+        n += nm == 2
+        tc = (l[1] + r[1]) / 2
+        out.append([round(c, 3), round(w, 3), round(math.degrees(math.atan(tc)), 1), 3 if nm == 2 else 4, round((r[1] - l[1]) * (N - S.Y0) / N, 3)])
+    return out, n
 
 def finish(res, shape):
     """[가운데, 폭, 맞춤] → [가운데, 폭, 기울기°, 맞춤]. 폭은 이웃 가운데와의 거리, 기울기는 가운데에서 다시 셈"""
@@ -205,9 +355,9 @@ def main():
         if res is None:
             print('%-16s 흰 점이 모자라 밑그림 자리' % slot)
             continue
-        out[f] = finish(res, shape)
+        out[f], nm = refine(src, shape, finish(res, shape))
         moved = [round(abs(r[0] - a[0]) * 100, 1) for r, a in zip(res, S.lane_anchors(shape))]
-        print('%-16s 맞춘 차로 %d/%d  옮긴 정도(그림 폭 %%) %s' % (slot, sum(r[2] for r in res), len(res), moved))
+        print('%-16s 맞춘 차로 %d/%d  옮긴 정도(그림 폭 %%) %s  잰 차선 %d/%d' % (slot, sum(r[2] for r in res), len(res), moved, nm, len(res)))
         sheet.append((slot, src, shape, res, geo))
     json.dump(out, open(os.path.join(ROOT, 'img', 'ai', 'jx2_lanes.json'), 'w', encoding='utf-8'), separators=(',', ':'))
     if '--sheet' in sys.argv:
