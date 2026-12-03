@@ -48,14 +48,14 @@ def call(path, body=None):
         headers['X-Goog-Api-Key'] = key
     data = json.dumps(body).encode('utf-8') if body is not None else None
     req = urllib.request.Request(API + path, data=data, headers=headers, method='POST' if data else 'GET')
-    for k in range(5):
+    for k in range(8):
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
                 return json.loads(r.read().decode('utf-8'))
         except urllib.error.HTTPError as e:
             msg = e.read().decode('utf-8', 'replace')[:400]
-            if e.code in (429, 500, 503) and k < 4:
-                time.sleep(2 * (k + 1))
+            if e.code in (403, 429, 500, 503) and k < 7:   # 403: 결제 연결 직후 잠깐씩 거절될 때가 있다
+                time.sleep(5 * (k + 1))
                 continue
             raise SystemExit('Google TTS 오류 %d: %s' % (e.code, msg))
     raise SystemExit('Google TTS: 다시 해도 실패')
