@@ -878,6 +878,7 @@ LANE_SV = {'b': (0.85, 1.32), 'p': (0.62, 1.3)}
 TOP = (HZ - 10) / H    # 이 위(하늘·표지판)는 색을 바꾸지 않는다
 
 
+_TRACED = ('jxs_ys1', 'jxs_1060', 'jxs_839', 'jxs_s538', 'jxs_s564', 'jxs_s151', 'jxs_tc1', 'jxs_tc2')   # v320 네이버를 따라 칠한 밑그림 (아래 jx_trace)
 SKIP = ()   # v318: 색을 바꾸지 않는 칸 (보이는 띠 비율 x0, y0, x1, y1) — 지평선이 그림 위로 올라간 구도에서 표지판이 TOP 아래로 내려온다 (s564 밤 표지가 분홍)
 
 
@@ -995,14 +996,25 @@ def recolor_lanes(im, name, cols, ref=None):
             continue
         own = regs[k] | (full & ~np.any(regs, axis=0) & (dist[k] <= dmin))
         mask = own & paint
+        if name in _TRACED and c != 'n' and _T.TRACE[name]['go'][k].get('fill'):
+            # v320 (부모 세션: 7번 '원주' 높이에서 분홍 가장자리가 울퉁불퉁): AI 가 그 차로 일부를 회색으로 그렸다 — 차로 칸 안 아스팔트도 칠해 흰 실선까지 매끈하게
+            asp = (ss_ < 70) & (vv > 35) & (vv < 175) & (rr < 175)
+            mask = mask | (regs[k] & asp)
         if c == 'n':
             grey.append(mask)
             continue
         _apply(hsv, mask, c, None)
     res = np.array(Image.fromarray(hsv, 'HSV').convert('RGB'))
+    base = np.array([78, 83, 91])
+    if name in _TRACED and grey:
+        # v320 (부모 세션: 밤 그림의 회색으로 바꾼 차로가 본선보다 푸르스름): 그 그림 본선 아스팔트의 색으로 (밝기는 칠의 밝기를 따른다)
+        ot = np.array(Image.fromarray((masks(name)[1] * 255).astype(np.uint8)).resize(im.size, Image.NEAREST)) > 0
+        rgb0 = np.asarray(out)
+        if ot.sum() > 200:
+            base = np.median(rgb0[ot], axis=0) / 0.85
     for mask in grey:
         v = np.asarray(out.convert('HSV'))[..., 2][mask].astype(float)
-        res[mask] = (np.array([78, 83, 91])[None, :] * (0.7 + 0.3 * v[:, None] / 255.0)).astype(np.uint8)
+        res[mask] = np.clip(base[None, :] * (0.7 + 0.3 * v[:, None] / 255.0), 0, 255).astype(np.uint8)
     return Image.fromarray(res)
 
 
