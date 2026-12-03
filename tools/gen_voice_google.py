@@ -137,6 +137,7 @@ def main():
     ap.add_argument('--sample', nargs='?', const='', help='샘플: 쉼표로 목소리 이름 (비우면 고른 몇 개)')
     ap.add_argument('--voice', help='361개 전부를 이 목소리로')
     ap.add_argument('--rate', type=float, default=1.0, help='말 빠르기 (1.0 보통, MeloTTS 판은 1.1)')
+    ap.add_argument('--missing', action='store_true', help='--voice 와 함께: 소리 파일이 아직 없는 조각만 만든다 (새로 넣은 조각)')
     a = ap.parse_args()
     if not shutil.which('ffmpeg'):
         raise SystemExit('ffmpeg 가 필요합니다')
@@ -174,9 +175,17 @@ def main():
             ap.error('--list, --sample, --voice 중 하나')
         with open(CLIPS, encoding='utf-8') as fh:
             d = json.load(fh)
+        out_dir = os.path.join(ROOT, 'audio', 'voice')
         items = [(c['id'], c.get('say') or c['text']) for c in d['clips']]
-        gain = build(items, a.voice, a.rate, os.path.join(ROOT, 'audio', 'voice'), tmp)
-        d['audio'] = 'google-%s-s%s-1' % (a.voice, ('%g' % a.rate))
+        if a.missing:
+            items = [it for it in items if not os.path.exists(os.path.join(out_dir, it[0] + '.mp3'))]
+            if not items:
+                print('새로 만들 조각이 없습니다')
+                return
+        gain = build(items, a.voice, a.rate, out_dir, tmp)
+        base = 'google-%s-s%s-' % (a.voice, ('%g' % a.rate))
+        m = re.match(re.escape(base) + r'(\d+)$', d.get('audio', ''))
+        d['audio'] = base + str(int(m.group(1)) + 1 if m else 1)   # 판이 바뀌어야 앱이 새 조각을 받는다
         d['date'] = time.strftime('%Y-%m-%d')
         d['note'] = re.sub(r'\(MeloTTS[^)]*\)', '(Google Cloud Text-to-Speech %s, 속도 %g)' % (a.voice, a.rate), d.get('note', ''))
         clips = d.pop('clips')

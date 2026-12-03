@@ -6956,13 +6956,15 @@
     if (m && !/^(회전교차로|로터리)$/.test(m[1]) && m[1].indexOf(NM_MARK) < 0) t = NM(m[1]) + '에서 ' + t.slice(m[0].length);
     return t;
   }
+  // 운전자 (2026-12-03) '좌회전 우회전 직진 이게 좀 반말이야, 좌회전입니다 해줘야지': 안내 동작 말 끝에 '입니다'
+  const polite = (t) => (/(니다|세요|요)\.?\s*$/.test(t) ? t : String(t).replace(/\s+$/, '') + '입니다');
   function turnSpeech(g) {
     // v290: 곧게 가는 갈림길은 '신갈분기점에서 대전 방면 직진입니다' (네이버 문장 '왼쪽 도로 주행' 대신 — 운전자 선택, 네이버와 다름)
     if (g.t !== 121 && forkStraight(g)) {
       const m = String(g.s || '').match(/^(?:(.+?)에서\s+)?(?:('[^']+')\s*방면으로\s+)?(.+)$/);
       return (m && m[1] ? NM(m[1]) + '에서 ' : '') + (m && m[2] ? NM(m[2].replace(/'/g, '') + ' 방면') + ' ' : '') + '직진입니다';
     }
-    if (g.t !== 121) return markGuide(guideSentence(g));
+    if (g.t !== 121) return polite(markGuide(guideSentence(g)));
     const p = tollParts(g), f = fareText(p.fare), tg = /톨게이트$/.test(p.name);
     return (tg ? NM(p.name.replace(/톨게이트$/, '')) + '톨게이트' : NM(p.name)) + (f ? ', ' + (f === '무료' ? '통행료 무료' : '통행료 ' + f) : '') + '. 하이패스 차로를 이용하세요';
   }
@@ -6988,7 +6990,7 @@
   // v246: 이번 안내 뒤 300m 안에 이어지는 회전을 음성에 붙인다 — ', 이어서 30미터 앞 왼쪽 방향' (10m 단위, 둘째까지)
   function soonSpeech(g) {
     const ch = g && g.t !== 121 ? soonChain(g) : [];
-    return ch.map((x, k) => (k ? ', 다시 ' : ', 이어서 ') + spokenDist(Math.max(10, Math.round(x.gap / 10) * 10)) + ' 앞 ' + x.act).join('');
+    return ch.map((x, k) => (k ? '. 다시 ' : '. 이어서 ') + spokenDist(Math.max(10, Math.round(x.gap / 10) * 10)) + ' 앞 ' + polite(x.act)).join('');
   }
   // 하이패스(톨게이트) 카드: 경로 위 다음 톨게이트가 2km 안이면 이름·남은 거리·통행료를 보여 준다
   // ---------- 분기점 그림 (2026-11-14 요청: 다른 내비의 IC·분기점 확대 그림처럼) ----------

@@ -125,6 +125,10 @@ for h in range(1, 13):
     MAN.append('회전교차로에서 %d시 방향' % h)
 for k, t in enumerate(MAN):
     add('m_%03d' % k, t, 'maneuver')
+# 운전자 (2026-12-03) '좌회전 우회전 직진 이게 좀 반말이야, 좌회전입니다 해줘야지': 동작 뒤 '입니다'를 통째로 녹음한 조각
+# (따로 녹음한 '우회전' + '입니다.'를 이으면 끊겨 들린다. vcPlan 은 가장 긴 조각을 먼저 고른다)
+for k, t in enumerate(MAN):
+    add('mi_%03d' % k, t + '입니다.', 'maneuver')
 
 # 6. 숫자·단위 (길안내 시작 'N킬로미터, 약 M분', 도착 예정 'N분', 통행료 'N원'). 1~99 는 통째로, 그 위는 백·천·만 자리 조각
 for n in range(1, 100):
@@ -138,11 +142,17 @@ add('n_dot', '점', 'number')
 for cid, t in (('u_km', '킬로미터'), ('u_m', '미터'), ('u_min', '분'), ('u_hour', '시간'), ('u_won', '원')):
     add(cid, t, 'unit')
 
+# 소리 묶음 판·만든 날·메모는 지금 파일 것을 이어 쓴다 (소리를 만드는 tools/gen_voice_google.py 가 바꾼다)
+try:
+    with open(OUT, encoding='utf-8') as fh:
+        prev = json.load(fh)
+except (OSError, ValueError):
+    prev = {}
 doc = {
-    'v': 1, 'date': '2026-11-28', 'audio': 'melotts-kr-s1.1-1',   # 소리 묶음 판: 소리를 다시 만들면 올린다 (앱 Cache Storage 이름)
+    'v': 1, 'date': prev.get('date', '2026-11-28'), 'audio': prev.get('audio', 'melotts-kr-s1.1-1'),   # 소리 묶음 판 (앱 Cache Storage 이름)
     'count': len(clips), 'chars': sum(len(c['text']) for c in clips),
-    'note': "앱 음성 조각 (app.js vcPlan 이 말 문장을 이 조각들로 바꾼다). 이름(장소·방면·목적지·톨게이트 이름)은 음성에서 뺀다. "
-            "소리 파일: audio/voice/<id>.* (MeloTTS 로 이 PC 에서 한 번 만듦). 숫자 조각은 한글 읽기.",
+    'note': prev.get('note') or ("앱 음성 조각 (app.js vcPlan 이 말 문장을 이 조각들로 바꾼다). 이름(장소·방면·목적지·톨게이트 이름)은 음성에서 뺀다. "
+            "소리 파일: audio/voice/<id>.* (MeloTTS 로 이 PC 에서 한 번 만듦). 숫자 조각은 한글 읽기."),
     'clips': clips,
 }
 with open(OUT, 'w', encoding='utf-8', newline='\n') as fh:   # 한 줄에 조각 하나 (고친 것이 diff 에서 잘 보이게)
