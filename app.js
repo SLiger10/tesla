@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s7'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s8'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -4851,6 +4851,10 @@
     store.set('recent', JSON.stringify(list.slice(0, 8)));
   }
 
+  // 운전자 2026-12-03 '최근목적지 지우기 버튼, 목적지 옆에 삭제버튼, 전체삭제버튼'
+  function removeRecent(p) { store.set('recent', JSON.stringify(recents().filter((x) => !samePlace(x, p)))); }
+  function clearRecents() { store.set('recent', '[]'); }
+
   // ---------- 즐겨찾기: 집 · 회사 · 별표 장소 (이 차 브라우저에 저장) ----------
   function favs() {
     try {
@@ -4910,7 +4914,7 @@
     const cats = '<div class="qcats">' + QUICK_CATS.map((c) => '<button class="qcat" data-c="' + esc(c) + '">' + esc(c) + '</button>').join('') + '</div>';
     const head = '<div class="quick">' + chip('home', '집', f.home) + chip('work', '회사', f.work) + '</div>' + cats;
     const rec = recents().filter((r) => !f.list.some((x) => samePlace(x, r)));
-    renderSections([{ title: '즐겨찾기', items: f.list }, { title: '최근 목적지', items: rec }],
+    renderSections([{ title: '즐겨찾기', items: f.list }, { title: '최근 목적지', items: rec, recent: true }],
       '즐겨찾기와 최근 목적지가 없습니다. 장소 이름이나 주소를 검색하세요.', head);
     $('#results').querySelectorAll('.qcat').forEach((b) => {
       b.onclick = () => { $('#q').value = b.dataset.c; clearTimeout(qTimer); doSearch(); };
@@ -4934,7 +4938,7 @@
     let html = head || '';
     sections.forEach((s) => {
       if (!s.items || !s.items.length) return;
-      html += (s.title ? '<div class="rtitle">' + esc(s.title) + '</div>' : '') + s.items.map((it) => {
+      html += (s.title ? '<div class="rtitle">' + esc(s.title) + (s.recent ? '<button class="rclear">전체 삭제</button>' : '') + '</div>' : '') + s.items.map((it) => {
         const k = flat.push(it) - 1;
         const dist = it._gap != null ? '경로 ' + fmtDist(it._gap) : (state.fix ? fmtDist(haversine(state.fix, it)) : '');
         const sub = [it.category, it.addr].filter(Boolean).join(' · ');
@@ -4942,7 +4946,8 @@
         const tag = fk === 'home' ? '<span class="ftag">집</span>' : fk === 'work' ? '<span class="ftag">회사</span>' : '';
         return '<div class="rrow"><button class="result" data-k="' + k + '"><div><div class="nm">' + tag + esc(it.name) + '</div>' +
           (sub ? '<div class="sub">' + esc(sub) + '</div>' : '') + '</div><div class="dist">' + dist + '</div></button>' +
-          '<button class="star' + (fk ? ' on' : '') + '" data-k="' + k + '" aria-label="즐겨찾기">' + (fk ? '★' : '☆') + '</button></div>' +
+          '<button class="star' + (fk ? ' on' : '') + '" data-k="' + k + '" aria-label="즐겨찾기">' + (fk ? '★' : '☆') + '</button>' +
+          (s.recent ? '<button class="rdel" data-k="' + k + '" aria-label="최근 목적지에서 삭제">✕</button>' : '') + '</div>' +
           '<div class="favmenu" data-k="' + k + '" hidden>' +
           '<button data-a="fav">★ 즐겨찾기</button><button data-a="home">집으로</button><button data-a="work">회사로</button>' +
           (fk ? '<button data-a="remove">빼기</button>' : '') + '</div>';
@@ -4951,6 +4956,15 @@
     if (!flat.length) { box.innerHTML = (head || '') + '<div class="empty">' + esc(emptyNote || '결과가 없습니다.') + '</div>'; return; }
     box.innerHTML = html;
     box.querySelectorAll('.result').forEach((b) => { b.onclick = () => pickDest(flat[+b.dataset.k]); });
+    box.querySelectorAll('.rdel').forEach((b) => {
+      b.onclick = () => { removeRecent(flat[+b.dataset.k]); toast('최근 목적지에서 지웠어요', '', 1500); renderStart(); };
+    });
+    const rc = box.querySelector('.rclear');
+    if (rc) rc.onclick = () => {
+      if (rc.dataset.sure) { clearRecents(); toast('최근 목적지를 모두 지웠어요', '', 2000); renderStart(); return; }
+      rc.dataset.sure = '1'; rc.textContent = '한 번 더 누르면 모두 삭제';
+      setTimeout(() => { if (rc.isConnected) { delete rc.dataset.sure; rc.textContent = '전체 삭제'; } }, 3000);
+    };
     box.querySelectorAll('.star').forEach((b) => {
       b.onclick = () => {
         const m = box.querySelector('.favmenu[data-k="' + b.dataset.k + '"]');
