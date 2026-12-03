@@ -2391,6 +2391,10 @@
   #fbTextSheet textarea { font-size: 20px; }
   .fbp-btn[data-k="text"] span { font-size: 12.5px; line-height: 1.12; white-space: normal; word-break: keep-all; text-align: center; padding: 0 2px; }
 </style>
+<style>
+  /* 의견(음성)·제보 버튼 숨김 — 받은 내용을 둘 저장소(Cloudflare KV)를 연결하지 않아서. 다시 쓰려면 이 style 을 지운다 */
+  #camMissBtn, .fbwrap, #fbPanel { display: none !important; }
+</style>
 </head>
 <body>
 <div id="app">
