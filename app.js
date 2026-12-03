@@ -5746,6 +5746,7 @@
     nav.arrowKey = null;
     if (mapA && mapA.setTurnArrow) mapA.setTurnArrow(null);
     if (!keepAlerts) camState.target = null; // 재탐색 때는 진행 중인 카메라 안내를 유지
+    if (nav.active) demoFollowRoute();   // 데모 주행 중 경로가 바뀌면 (재탐색·교통 갱신·다른 경로) 새 경로로 갈아탄다
   }
 
   // ---------- 추천 경로 여러 개 ----------
@@ -6205,6 +6206,7 @@
     if (!quiet) say(routeStartSpeech(nav.dest.name, nav.total, nav.route.duration), 1);
     liveRouteSave(); liveSave(true);   // v200: 새로 열려도 이어 가게
     renderNav();
+    demoFollowRoute();
   }
   function endNav() {
     nav.gen++; nav.busy = false; nav.byDemo = false;
@@ -11533,13 +11535,23 @@
     return demoRoad;
   }
 
-  let demoSaved = null, demoGen = 0;
+  let demoSaved = null, demoGen = 0, demoPts = null;   // demoPts: 데모가 따라 달리는 안내 경로 (없으면 데모 길)
+  // 운전자 (2026-12-03) '데모모드가 제대로 길안내 한곳으로 가지를 않아 지멋대로가': ?demo=1 로 열면 경로가 없을 때 데모가 먼저 시작돼
+  // 데모 길을 달렸고, 그 뒤 안내를 시작해도 그 길을 계속 가서 재탐색만 되풀이했다. 안내가 시작되거나 경로가 바뀌면 그 경로로 갈아탄다
+  function demoFollowRoute() {
+    if (!state.demoTimer || !nav.active || !nav.pts || demoPts === nav.pts) return;
+    const by = nav.byDemo;
+    nav.byDemo = false;   // 데모를 다시 시작하면서 안내까지 끄지 않게
+    startDemo();          // 경로가 있으면 기다리지 않고 바로 그 경로로 달린다
+    nav.byDemo = by;
+  }
   async function startDemo() {
     stopDemo(true);
     $('#gpsNotice').hidden = true;   // 위치 권한이 꺼져 있어도 데모는 볼 수 있게
     const gen = ++demoGen;
     if (nav.preview) { startNav(); nav.byDemo = true; } // 데모가 시작한 안내는 데모가 끝나면 함께 끝낸다
     const onRoute = !!(nav.active && nav.pts);
+    demoPts = onRoute ? nav.pts : null;
     let path, stops, turns;
     if (onRoute) {
       path = nav.pts.slice();
