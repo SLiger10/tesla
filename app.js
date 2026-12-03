@@ -26,7 +26,7 @@
 
   // 길안내 서버(Cloudflare Worker). 내 Worker 를 만들면 여기에 주소를 넣는다. 비어 있으면 서버 없이 동작
   // (원작자 서버로는 아무 요청도 보내지 않는다)
-  const PROXY_DEFAULT = '';
+  const PROXY_DEFAULT = 'https://tesla-nav.codinghouse-kr.workers.dev';
   // 서버가 없을 때 쓰는 네이버 지도 Client ID (지도 표시용 공개 값, 네이버 콘솔에 등록한 도메인에서만 동작)
   const MAP_KEY_DEFAULT = 'distirmpjn';
   // 서버가 없으면 요청이 바로 실패하도록 쓰는 주소 (.invalid 는 어디로도 연결되지 않는 예약 도메인)
