@@ -37,6 +37,7 @@ def reading(text):
     """소리 만들 때 읽을 글: 숫자를 한글로 (g2pkk 는 '미터'·'시' 같은 단위 앞 숫자만 바꾸고 '제한속도 110입니다'의 110 은
     '일일영'으로 읽었다). 시계 방향은 고유어 ('12시 방향' → '열두 시 방향'), 나머지는 한자어 ('110' → '백십')"""
     t = re.sub(r'(\d+)시 방향', lambda m: NATIVE_HOUR[int(m.group(1))] + ' 시 방향', text)
+    t = re.sub(r'(\d+)시간', lambda m: NATIVE_HOUR[int(m.group(1))] + ' 시간', t)   # 2시간 → 두 시간
     t = re.sub(r'(\d+)\.(\d)', lambda m: ko_num(int(m.group(1))) + '쩜' + ko_num(int(m.group(2))), t)   # 5.1 → 오쩜일 (운전자 12/3 '오쩜으로')
     return re.sub(r'\d+', lambda m: ko_num(int(m.group(0))), t)
 
@@ -147,6 +148,14 @@ for cid, t in (('u_km', '킬로미터'), ('u_m', '미터'), ('u_min', '분'), ('
 for n in range(10, 1000):
     v = '%d' % (n // 10) if n % 10 == 0 else '%d.%d' % (n // 10, n % 10)
     add('k_%d' % n, v + '킬로미터', 'km')
+
+# 8. 걸리는 시간 통째 (운전자 2026-12-03 '약 10분 이것도 이상해'): app.js routeStartSpeech '약 N분 걸립니다.' · '약 H시간 M분 걸립니다.'
+for m in range(1, 60):
+    add('tm_%d' % m, '약 %d분 걸립니다.' % m, 'time')
+    add('tmr_%d' % m, '%d분 걸립니다.' % m, 'time')
+for h in range(1, 13):
+    add('th_%d' % h, '약 %d시간' % h, 'time')
+    add('thx_%d' % h, '약 %d시간 걸립니다.' % h, 'time')
 
 # 소리 묶음 판·만든 날·메모는 지금 파일 것을 이어 쓴다 (소리를 만드는 tools/gen_voice_google.py 가 바꾼다)
 try:
