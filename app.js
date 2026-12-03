@@ -4980,22 +4980,40 @@
     return { gu, dong: t.length >= 3 && /(동|읍|면|가|리)$/.test(last) ? last : '' };
   }
   // v155: 지역 이름은 낱말로 견준다 — '강동구청'은 '강동구'를 글자로 품고 있지만 지역을 적은 게 아니다 (글자로 견주면 '강동구 강동구청'을 안 찾았다)
-  // 네이버 지역 검색은 '장기동 돼지대방어'처럼 동·읍·면을 띄어 쓰면 못 찾고, 붙여 쓰거나('장기동돼지대방어') 빼면('돼지대방어') 찾는다.
-  // 시 이름('김포 돼지대방어')은 띄어 써도 찾는다. 그래서 붙인 형태와 동을 뺀 형태를 함께 찾고, 결과는 가까운 순으로 고른다
+  // 네이버 지역 검색(한 번에 5곳까지, 더 받기 없음)에서 운전자가 확인한 것 (2026-12):
+  //  - '장기동 돼지대방어'처럼 동·읍·면만 띄어 쓰면 못 찾고, 붙여 쓰거나('장기동돼지대방어') 빼면('돼지대방어') 찾는다
+  //  - '김포 대방어'는 김포의 다른 가게 5곳만 주고, '김포시 장기동 대방어'처럼 시 + 동을 함께 쓰면 그 동네 안에서 찾는다
+  // 그래서 동을 적었으면 앞에 시를 붙이고, 아무 지역도 안 적었으면 지금 있는 시 + 동을 붙여 찾는다. 결과는 가까운 순으로 고른다
   const isDongWord = (t) => /^[가-힣]{1,6}(동|읍)$/.test(t) || (/^[가-힣]{1,6}면$/.test(t) && !/(냉|라|쫄|밀|국|짜장|짬뽕|우동)면$/.test(t));
+  function queryParts(q) {
+    const toks = q.split(/\s+/).filter(Boolean);
+    const dongs = toks.filter(isDongWord), rest = toks.filter((t) => !isDongWord(t));
+    const cityTyped = toks.length > 1 && toks.some((t) => !/(동|읍|면)$/.test(t) && REGION_WORD.test(t)); // '하남 코스트코'처럼 시·구를 이미 적었다
+    return { toks, dongs, rest, cityTyped, here: regionOf(road.area) };
+  }
   function queryVariants(q) {
-    const toks = q.split(/\s+/).filter(Boolean), out = [q];
+    const { toks, dongs, rest, cityTyped, here } = queryParts(q), out = [q];
     const push = (v) => { v = v.trim(); if (v && !out.includes(v)) out.push(v); };
-    if (toks.length > 1) {
-      push(toks.join(''));
-      const rest = toks.filter((t) => !isDongWord(t));
-      if (rest.length && rest.length < toks.length) push(rest.join(' '));
+    if (dongs.length && !cityTyped && here.gu && dongs.includes(here.dong)) push(here.gu + ' ' + q); // 지금 있는 동을 적었으면 시를 바로 안다
+    if (toks.length > 1) push(toks.join(''));
+    if (dongs.length && rest.length) push(rest.join(' '));
+    if (!dongs.length && !cityTyped) {
+      if (here.gu && here.dong) push(here.gu + ' ' + here.dong + ' ' + q);
+      if (here.gu) push(here.gu + ' ' + q);
+      if (here.dong) push(here.dong + toks.join(''));
     }
-    if (toks.length > 1 && REGION_WORD.test(toks[0])) return out.slice(0, 4); // '하남 코스트코'처럼 지역을 이미 적었으면 내 위치를 붙이지 않는다
-    const r = regionOf(road.area);
-    if (r.gu && !toks.includes(r.gu)) push(r.gu + ' ' + q);
-    if (r.dong && !toks.includes(r.dong)) push(r.dong + toks.join('')); // 지금 있는 동은 띄어 쓰면 못 찾아서 붙여 쓴다
     return out.slice(0, 4);
+  }
+  // 지금 있는 곳이 아닌 동을 적었으면, 그 동이 어느 시인지 주소 검색으로 알아내 '시 + 입력'으로 한 번 더 찾는다
+  async function otherDongSearch(q, near) {
+    const { dongs, cityTyped, here } = queryParts(q);
+    const dong = dongs.find((d) => d !== here.dong);
+    if (!dong || cityTyped) return { items: [] };
+    const g = await api('/geocode', near ? { query: dong, near } : { query: dong }, null, 4000);
+    const best = (g.items || []).slice().sort((x, y) => (+x.dist || 0) - (+y.dist || 0))[0];
+    const gu = best ? regionOf(best.addr || best.name).gu : '';
+    if (!gu) return { items: [] };
+    return api('/search', { query: gu + ' ' + q }, null, 4000);
   }
   const looksAddr = (q) => /\d/.test(q) && /(로|길|동|가|리|읍|면)\s*\d/.test(q);
   // 이름이 검색어와 맞는 정도: 4 같음 · 3 앞이 같음 · 2 들어 있음 · 1 낱말이 이름·분류·주소에 다 있음 · 0 그 밖
@@ -5045,6 +5063,7 @@
     const [geo, ...pois] = await Promise.allSettled([
       api('/geocode', near ? { query: q, near } : { query: q }),
       ...variants.map((v) => api('/search', { query: v })),
+      otherDongSearch(q, near),
     ]);
     if (seq !== searchSeq) return; // 더 최근 검색이 있으면 이 결과는 버린다
     const places = [], addrs = [], seen = new Set();
