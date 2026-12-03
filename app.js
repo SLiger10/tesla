@@ -81,7 +81,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-320'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -7492,7 +7492,7 @@
     //   앞의 '여수사거리 … 오른쪽 방향'(29m 앞)은 setRoute 에서 빠지고 이 진입 안내가 그 자리를 맡는다. 바닥 글자는 네이버처럼 분홍 '성남IC' 하나 (곧게 가는 차로는 비움)
     { id: 'ys1', gp: true, at: [37.428991, 127.129273], h: 200, why: "네이버 여수사거리 '판교, 성남IC' 진입 176m (밤): 회색 4 이천·광주 ↑ · 분홍 1 성남IC ↱, 표지 2 '이천 광주 ↑' · '판교 성남IC ↗'",
       // v318 (운전자 12/3 '17번 다시 — 제대로 참고하라니까'): 네이버 176m 를 처음부터 — 표지 영문 병기, 성남IC 화살표 ↘
-      br: { 0: { pic: 'jxs_ys1', lanes: [[], [], ['성남 IC']], cols: { b: 'p', g: 'p', p: 'p' }, sign: { l: [['이천/Icheon', '광주/Gwangju'], 0, 's'], r: [['판교/Pangyo', '성남IC/Seongnam IC'], 100, 'dr'] } } },
+      br: { 0: { pic: 'jxs_ys1', lanes: [[], [], ['성남IC']], cols: { b: 'p', g: 'p', p: 'p' }, rot: { 2: 24 }, at: { 2: [0.68, 0.90, 0.6] }, sign: { l: [['이천/Icheon', '광주/Gwangju'], 0, 's'], r: [['판교/Pangyo', '성남IC/Seongnam IC'], 100, 'dr'] } } },
       boards: { l: [0.426, 0.315, 0.645, 0.464], r: [0.724, 0.315, 0.943, 0.464] }, vy: 0.5, lrow: 0.92, loose: true, fsk: 0.85 },   // v320 네이버 화면을 따라 칠한 밑그림의 판 · 지평선 · 글자 줄 (고른 낮·밤 그림에서 판 자리 0.5% 안)
     // v312 운전 기록 출퇴근 길 (운전자 '우리 도로주행 했던 차량들 네이버지도 그림 있는지 없는지 검토 — 있으면 네이버지도꺼 참고해서', 네이버 에뮬레이터 2026-12-02 jx_*).
     //   모두 안내 지점으로 찾는다 (gp). 표지 자리는 고른 낮·밤 그림에서 잰 판

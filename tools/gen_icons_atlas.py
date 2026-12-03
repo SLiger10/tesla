@@ -1109,6 +1109,16 @@ JXS['jxs_tc1_dayfix'] = (('ai/jxs_tc1_day__sunburst26t__1.png',),
                          'green lane, near the bottom right) is now a straight-ahead arrow; redraw it as a right-turn arrow: its shaft points straight '
                          'up along that lane and its head bends to the RIGHT (the Korean road marking for turning right, like the symbol ↱), '
                          'white, the same size and in the same place.' + _KEEP, JX_DAY)
+# v321 (운전자 12/3 17번에 빨간 X — 표지 기둥 왼쪽 빗금 표시 위쪽 끝): AI 가 그 위에 네이버에 없는 분리대와 갈라지는 차로를 세웠다
+JXS['jxs_ys1_dayfix'] = (('ai/jxs_ys1_day__s55t__1.png',),
+                         'Edit this junction view. Change ONLY these things. (1) Just left of the sign pole, at the far end of the flat white-bordered '
+                         'parallelogram with diagonal hatching painted on the road, there is a raised brown concrete median / barrier that rises and runs '
+                         'far into the distance, with a separate lane splitting off to its right. REMOVE that barrier and that extra lane completely: the '
+                         'marking is only flat white paint on the asphalt (white border and diagonal hatching), nothing stands on it, and right of it the '
+                         'right edge of the main road (a thick white dashed line) simply follows the main road as it curves gently to the left in the '
+                         'distance. (2) At the foot of the sign pole, on the kerb corner just above the green lane, add one orange traffic drum, a small '
+                         'black-and-yellow striped crash cushion and two thin orange delineator posts. (3) The chevron markings inside the green lane are '
+                         'clean, smooth, slightly lighter green chevrons with crisp straight edges (no jagged edges, no specks).' + _KEEP, JX_DAY)
 JXS['jxs_839_dayfix'] = (('ai/jxs_839_day__flare26t__2.png',),
                          'Edit this junction view. Change ONLY ONE thing: at the bottom right, outside the solid white edge line of the rightmost green '
                          'lane, there are short white dash pieces on the shoulder and kerb that look like another lane. Remove them: the strip right of '
@@ -1121,7 +1131,7 @@ NIGHT_FROM_DAY = {
     's159': 'jxs_s159_day__flare26y__1.png', '1021': 'jxs_1021_day__sunburst26e__1.png', 's538': 'jxs_s538_day__sunburst26t__1.png',
     'tc2': 'jxs_tc2_day__sunburst26t__1.png', 'tc1': 'jxs_tc1_dayfix__flare26t__2.png',
     '1020': 'jxs_1020_day__s55y__1.png', '1020k': 'jxs_1020k_day__flare26y__1.png', '303': 'jxs_303_day__flare26y__1.png',
-    'ys1': 'jxs_ys1_day__s55t__1.png',
+    'ys1': 'jxs_ys1_dayfix__sunburst26t__2.png',
     '1060': 'jxs_1060_day__sunburst26t__1.png', 'n222': 'jxs_n222_day__flare26y__1.png', 's339': 'jxs_s339_day__flare26y__1.png',
 }
 _NIGHTD = (_NIGHT_HEAD + 'Redraw THIS EXACT picture as the same scene at night. Keep everything else identical: the camera, every lane and lane '

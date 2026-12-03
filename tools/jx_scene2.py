@@ -996,7 +996,7 @@ def recolor_lanes(im, name, cols, ref=None):
             continue
         own = regs[k] | (full & ~np.any(regs, axis=0) & (dist[k] <= dmin))
         mask = own & paint
-        if name in _TRACED and c != 'n' and _T.TRACE[name]['go'][k].get('fill'):
+        if name in _TRACED and c != 'n' and ((_T.TRACE[name].get('go') or [{}] * (k + 1))[k]).get('fill'):
             # v320 (부모 세션: 7번 '원주' 높이에서 분홍 가장자리가 울퉁불퉁): AI 가 그 차로 일부를 회색으로 그렸다 — 차로 칸 안 아스팔트도 칠해 흰 실선까지 매끈하게
             asp = (ss_ < 70) & (vv > 35) & (vv < 175) & (rr < 175)
             mask = mask | (regs[k] & asp)
