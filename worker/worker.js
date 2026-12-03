@@ -18,7 +18,7 @@
 //   없으면 /pass 는 {ok:false} 만 돌려주고 아무것도 저장하지 않는다 (앱은 그 묶음을 버린다).
 
 const ALLOWED_ORIGINS = [
-  'https://bravecheeze.github.io',
+  'https://sliger10.github.io',
   'http://localhost:8765',
 ];
 const NCP = 'https://maps.apigw.ntruss.com';
@@ -153,7 +153,7 @@ const AUTO_SEEN_MS = 3600e3;
 //   네이버가 답하지 않으면(5xx·네트워크) 이번에는 넘기기만 하고 표시하지 않는다.
 //   (고정 카메라 자료 cameras.json 은 2.7MB 라 여기서 읽지 않는다 — 고정 카메라는 길 위에 있어 길 검사로 남는다)
 const AUTO_NEAR_M = 100, AUTO_SKIP_TTL = 30 * 86400, AUTO_ROUTE_M = 300;
-const APP_DATA = 'https://bravecheeze.github.io/tesla-naver-cluster/data/';
+const APP_DATA = 'https://sliger10.github.io/tesla/data/';
 let spotCache = { at: 0, rows: [] };
 async function driverSpotRows() {
   if (Date.now() - spotCache.at < 3600e3) return spotCache.rows;
@@ -496,7 +496,7 @@ function sameToken(a, b) {
 const hipassCache = { list: null, at: 0 };
 const HIPASS_API = 'https://data.ex.co.kr/openapi/trafficOprgPrcd/tolofHipasCrgwOpclPrssList';
 // data.ex.co.kr 는 User-Agent 가 없거나 curl 이면 '400 Request Blocked' 로 막는다 (2026-11-14 확인). Worker fetch 는 기본 UA 가 없으므로 넣는다
-const HIPASS_HEADERS = { 'User-Agent': 'Mozilla/5.0 (compatible; tesla-nav/1.0; +https://bravecheeze.github.io/tesla-naver-cluster/)', 'Accept': 'application/json' };
+const HIPASS_HEADERS = { 'User-Agent': 'Mozilla/5.0 (compatible; tesla-nav/1.0; +https://sliger10.github.io/tesla/)', 'Accept': 'application/json' };
 
 function json(body, status, cors, cacheSeconds) {
   const headers = { 'Content-Type': 'application/json; charset=utf-8', ...cors };
