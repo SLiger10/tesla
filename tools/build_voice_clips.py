@@ -37,6 +37,7 @@ def reading(text):
     """소리 만들 때 읽을 글: 숫자를 한글로 (g2pkk 는 '미터'·'시' 같은 단위 앞 숫자만 바꾸고 '제한속도 110입니다'의 110 은
     '일일영'으로 읽었다). 시계 방향은 고유어 ('12시 방향' → '열두 시 방향'), 나머지는 한자어 ('110' → '백십')"""
     t = re.sub(r'(\d+)시 방향', lambda m: NATIVE_HOUR[int(m.group(1))] + ' 시 방향', text)
+    t = re.sub(r'(\d+)\.(\d)', lambda m: ko_num(int(m.group(1))) + ' 점 ' + ko_num(int(m.group(2))), t)   # 5.1 → 오 점 일
     return re.sub(r'\d+', lambda m: ko_num(int(m.group(0))), t)
 
 
@@ -141,6 +142,11 @@ add('n_man', '만', 'number')
 add('n_dot', '점', 'number')
 for cid, t in (('u_km', '킬로미터'), ('u_m', '미터'), ('u_min', '분'), ('u_hour', '시간'), ('u_won', '원')):
     add(cid, t, 'unit')
+
+# 7. 킬로미터 통째 (운전자 2026-12-03 '5.1키로미터 어색, 오쩜일킬로미터 자연스럽게'): app.js spokenDist 가 만드는 1~99.9킬로미터
+for n in range(10, 1000):
+    v = '%d' % (n // 10) if n % 10 == 0 else '%d.%d' % (n // 10, n % 10)
+    add('k_%d' % n, v + '킬로미터', 'km')
 
 # 소리 묶음 판·만든 날·메모는 지금 파일 것을 이어 쓴다 (소리를 만드는 tools/gen_voice_google.py 가 바꾼다)
 try:

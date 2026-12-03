@@ -775,7 +775,7 @@
   // 시험 페이지는 시험이 켤 때만 ('1'·'2') — 다른 음성 시험(S117 가짜 음성 엔진 등)이 그대로 speechSynthesis 를 보게
   const vcOn = () => { const v = store.get('voiceClips'); return testPage ? v === '1' || v === '2' : v !== '0'; };
   // 말 문장 → 조각 열쇠 (빈칸은 무시, 쉼표·마침표는 쉼). 모자라면 null
-  const vcNorm = (t) => String(t).replace(/[\s,.]+/g, '');
+  const vcNorm = (t) => String(t).replace(/(\d)\.(\d)/g, '$1\u00b7$2').replace(/[\s,.]+/g, '').replace(/\u00b7/g, '.');   // 소수점(5.1)은 남긴다: '5.1킬로미터' 조각과 '51킬로미터'가 갈리게
   function vcLoadList() {
     if (vc.list || vc.listP) return vc.listP;
     vc.listP = (vc.fetch || fetch)('data/voice_clips.json?v=' + APP_VERSION).then((r) => (r.ok ? r.json() : null)).then((j) => {
@@ -821,7 +821,7 @@
       let best = null, bestEnd = i;
       let k = '', j = i;
       while (j < t.length && k.length < vc.maxLen) {
-        if (t[j] === ',' || t[j] === '.') { j++; continue; }
+        if (t[j] === ',' || (t[j] === '.' && !(/\d/.test(t[j - 1] || '') && /\d/.test(t[j + 1] || '')))) { j++; continue; }
         k += t[j]; j++;
         const id = vc.keys.get(k);
         if (id) { best = id; bestEnd = j; }
