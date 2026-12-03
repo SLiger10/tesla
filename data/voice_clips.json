@@ -1,4 +1,4 @@
-{"v": 1, "date": "2026-11-28", "audio": "melotts-kr-s1.1-1", "count": 361, "chars": 2185, "note": "앱 음성 조각 (app.js vcPlan 이 말 문장을 이 조각들로 바꾼다). 이름(장소·방면·목적지·톨게이트 이름)은 음성에서 뺀다. 소리 파일: audio/voice/<id>.* (MeloTTS 로 이 PC 에서 한 번 만듦). 숫자 조각은 한글 읽기.",
+{"v": 1, "date": "2026-12-03", "audio": "google-ko-KR-Neural2-A-s1.1-1", "count": 361, "chars": 2185, "note": "앱 음성 조각 (app.js vcPlan 이 말 문장을 이 조각들로 바꾼다). 이름(장소·방면·목적지·톨게이트 이름)은 음성에서 뺀다. 소리 파일: audio/voice/<id>.* (Google Cloud Text-to-Speech ko-KR-Neural2-A, 속도 1.1). 숫자 조각은 한글 읽기.",
 "clips": [
 {"id": "f_route_start", "text": "경로 안내를 시작합니다.", "g": "fixed"},
 {"id": "f_off_route", "text": "경로를 벗어났습니다. 다시 탐색합니다.", "g": "fixed"},
