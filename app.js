@@ -6498,8 +6498,7 @@
     if (!g || !nav.guides || !nav.cum) return out;
     const last = nav.cum.length - 1;
     let k = nav.guides.indexOf(g), prev = g;
-    // 운전자 (2026-12-03) '3턴 다 안내 하지말고 지금 현재턴과 다음턴까지만': 이어지는 회전은 하나만 (예전 둘)
-    while (k >= 0 && out.length < 1) {
+    while (k >= 0 && out.length < 2) {
       const n = nav.guides[k + 1];
       if (!n) break;
       const act = SOON_ACT[turnKind(n)];
@@ -6990,7 +6989,8 @@
   }
   // v246: 이번 안내 뒤 300m 안에 이어지는 회전을 음성에 붙인다 — ', 이어서 30미터 앞 왼쪽 방향' (10m 단위, 둘째까지)
   function soonSpeech(g) {
-    const ch = g && g.t !== 121 ? soonChain(g) : [];
+    // 운전자 (2026-12-03) '3턴 다 안내 하지말고 지금 현재턴과 다음턴까지만', '화면은 그대로둬': 음성은 이어지는 회전 하나만, 화면은 예전처럼 둘
+    const ch = g && g.t !== 121 ? soonChain(g).slice(0, 1) : [];
     return ch.map((x, k) => (k ? '. 다시 ' : '. 이어서 ') + spokenDist(Math.max(10, Math.round(x.gap / 10) * 10)) + ' 앞 ' + polite(x.act)).join('');
   }
   // 하이패스(톨게이트) 카드: 경로 위 다음 톨게이트가 2km 안이면 이름·남은 거리·통행료를 보여 준다
