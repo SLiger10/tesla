@@ -160,6 +160,14 @@ MANUAL = {
     'jxs_1020k_day__flare26y__1': [-9.0, 14.0, 35.0, 53.5, 73.0, 93.0, 113.0],
     'jxs_s151_day__flare26y__2': [11.0, 34.0, 56.5, 78.0, 97.0],
     'jxs_1060_day__flare26y__1': [1.0, 19.0, 36.5, 53.0, 72.5, 94.0],
+    'jxs_1060_day__flare26m__1': [8.7, 29.0, 46.8, 64.3, 81.8, 90.0],   # v318 눈금자 (서울 1차로는 그림 밖, 원주는 오른쪽 끝)
+    'jxs_839_day__flare26m__2': [4.0, 17.0, 36.0, 54.5, 73.5, 92.5],   # v318 눈금자 (맨 왼쪽 차로는 거의 그림 밖 — 글자는 안쪽 끝에)
+    'jxs_s538_day__flare26m__1': [10.0, 36.5, 60.5, 87.0],
+    'jxs_s564_day__flare26m__1': [50.5],   # v318 눈금자 (가운데 분홍 한 차로)
+    'jxs_s151_day__flare26m__2': [11.0, 33.0, 53.0, 75.0, 95.0],   # v318 눈금자 (위에서 본 서하남교차로)
+    'jxs_tc1_day__sunburst26m__1': [13.5, 30.5, 57.5, 74.5],   # v318 눈금자 (위에서 본 탄천IC 고가)
+    'jxs_tc2_day__s55m__1': [32.5, 50.5, 68.0],   # v318 눈금자 (위에서 본 탄천IC 교차로)
+    'jxs_ys1_day__flare26m__2': [19.5, 44.5, 72.5],   # v318 눈금자 (네이버처럼 새로 — 본선 둘 · 성남IC)   # v318 눈금자 (AI 가 차로를 밑그림보다 넓게)
     'jxs_n222_day__flare26y__1': [-6.0, 31.0, 69.0, 106.0],
     'jxs_s339_day__flare26y__1': [-5.0, 17.0, 33.0, 49.5, 67.5, 85.5, 102.0],
     # v315 여수사거리: 글자 줄은 점선 사이라 차선이 안 잡힌다 — 화살표 줄에서 소실점으로 늘려 읽은 차로 가운데 (연결로는 실선 81% ~ 그림 끝)
@@ -350,12 +358,23 @@ def finish(res, shape):
     return out
 
 
+# v318: 밑그림을 새로 그렸지만 아직 옛 그림을 쓰는 곳 (새 그림을 고르면 빼기)
+KEEP_OLD = set(os.environ.get('JX_KEEP_OLD', '').split(',')) - {''}
+
+
 def main():
     picks = open(os.path.join(ROOT, 'img', 'ai', 'picks.js'), encoding='utf-8').read()
     out, sheet = {}, []
+    jp = os.path.join(ROOT, 'img', 'ai', 'jx2_lanes.json')
+    old = json.load(open(jp, encoding='utf-8')) if os.path.exists(jp) else {}
     for slot, f in re.findall(r'"((?:jx2|jxs)_[a-z0-9]+_(?:day|night))": "([^"]+)"', picks):   # v298: 곳마다 그림 jxs_<id> 도
         shape = (slot[4:] if slot.startswith('jx2_') else slot).rsplit('_', 1)[0]
         src = os.path.join(ROOT, 'tools', 'icon-src', 'ai', f[:-5] + '.png')
+        if ((f[:-5] in MANUAL and len(MANUAL[f[:-5]]) != len(S.lane_anchors(shape))) or shape in KEEP_OLD) and f in old:
+            # v318: 밑그림을 새로 그렸는데 아직 옛 그림을 쓰는 곳 — 옛 맞춤 그대로 (새 그림을 고르면 그때 다시)
+            out[f] = old[f]
+            print('%-16s 밑그림이 바뀌어 옛 맞춤 그대로' % slot)
+            continue
         res, geo = fit(src, shape)
         if f[:-5] in MANUAL:
             m = MANUAL[f[:-5]]

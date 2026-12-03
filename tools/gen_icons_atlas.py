@@ -845,15 +845,21 @@ _BOARDS_R = ('Sign boards: two plain dark-green Korean expressway direction boar
              'from the RIGHT half of the gantry exactly where the sketch has them (nothing hangs over the left lanes), completely BLANK')
 JXS_SPOT = {
     # 1060 신갈JC 북행 '인천 인천 원주'
-    '1060': ('the road has exactly 7 lanes in the foreground: 4 grey lanes go straight on the left and 3 green lanes (the exit, side by side, '
-             'separated by dashed white lines) on their right; the outermost lanes may be cut by the image edge.',
-             _GEO_HEAD + 'in the foreground all lanes run straight and parallel; the three green exit lanes are separated from the four grey through '
-             'lanes by a SOLID white line from the very bottom of the image. The horizon sits high, so the road fills most of the picture. The road splits '
-             'close ahead, just beyond the road arrows, exactly where the sketch has it, with white chevron hatching in the gore and grass behind it. '
-             'Right after the gore the three green exit lanes swing widely to the right together; then the left two of them curve back to the LEFT '
-             'in a smooth S-bend and run on toward the horizon just right of the grey through lanes, disappearing behind the right sign board; the rightmost green lane separates even earlier at a second '
-             'white chevron-hatched gore and sweeps in a wide curve to the right edge. The grey through lanes continue straight to the horizon. The through lanes and the left two exit lanes have straight-ahead arrows; the rightmost exit lane '
-             'has ' + _ARROW45, 2),
+    # v318 (운전자 12/3 '7번 8번 다시' — 네이버 355m): 원주는 맨 앞부터 따로, 인천 둘만 고어 뒤 S 로 오른쪽, 위에서 내려다본 구도
+    '1060': ('the road has exactly 7 lanes in the foreground: 4 grey lanes go straight on the left and 3 green lanes on their right (two '
+             'green lanes side by side separated by a dashed white line, then a narrow gap with a double solid white line, then one more '
+             'green lane along the right guard rail); the leftmost grey lane is cut by the left image edge.',
+             _GEO_HEAD + 'seen from HIGH above like a navigation app junction view, looking down the road, so the whole split is visible '
+             'below the sign boards. On the far left a yellow centre line, a light concrete median and part of the opposite carriageway; '
+             'the line between the first and the second grey lane is a SOLID BLUE line (bus-only lane). The four grey through lanes run '
+             'straight up under the left sign board. The two left green lanes are separated from the grey lanes by a SOLID white line from '
+             'the very bottom; they run straight to the gore just beyond the road arrows, where a yellow-and-black striped crash cushion '
+             'with a few orange barrels stands on the gore nose with a SHORT patch of white chevron hatching, and a grassy island with a '
+             'small tree behind it; beyond the gore these two green lanes bend smoothly to the right in a gentle S-curve and disappear under '
+             'the right sign board. The rightmost green lane is its own ramp from the very bottom, separated from the two green lanes by a '
+             'double solid white line, and it sweeps in a wide curve to the right edge of the image along a metal guard rail with green '
+             'shrubs behind. The grey through lanes and the two left green lanes have straight-ahead arrows; the rightmost green lane has '
+             + _ARROW45, 2),
     # 1020 판교JC 서울TG 쪽 '일산·안양 | 구리·성남 ×2' (1020k 는 같은 그림, 경로 = 본선)
     '1020': ('the road has exactly 7 lanes in the foreground: 4 grey lanes go straight on the left and 3 green lanes (the route, side by side, '
              'separated by dashed white lines) exit on their right; the outermost lanes may be cut by the image edge.'
@@ -877,8 +883,10 @@ JXS_SPOT = {
             _GEO_HEAD + 'in the foreground all lanes run straight and parallel; the two green exit lanes are the rightmost lanes, separated from '
             'the four grey through lanes by a dashed white line. The road splits close ahead, a little below the middle of the picture, exactly '
             'where the sketch has it, at a gore with white chevron hatching; after the gore the two green exit lanes bend strongly to the right '
-            'and leave the picture at the right edge, while the four grey through lanes bend clearly to the LEFT in one long curve after the gore '
-            'and leave the picture toward the upper left (the two roads swing apart like a dog-leg: through road left, exit right). Right of the '
+            'and leave the picture at the right edge, while the four grey through lanes run straight a little longer and then bend gently to the RIGHT '
+            'in the distance and disappear under the sign boards (the through road is a gentle RIGHT-hand dog-leg too; it never bends left). '
+            'Seen from higher above like a navigation app junction view; left of the first grey lane a wide light-grey concrete median and the '
+            'opposite carriageway beyond it. Right of the '
             'exit lanes runs one more grey ramp lane that curves right alongside them. Every lane, including the two exit lanes, has a '
             'straight-ahead arrow that points along its lane, nearly upright like the arrows of a navigation app junction view. ', 'r'),
     # 1021 판교IC 남행 '대전, 신갈분기점' (v306, 네이버 에뮬레이터 345m: 왼쪽 3 분당·판교·수지 · 오른쪽 2 경로, 표지 2)
@@ -892,50 +900,61 @@ JXS_SPOT = {
              '(grey panels between steel posts) runs along the right edge of the green lanes, exactly as in the sketch. Every lane has a '
              'straight-ahead arrow that points along its lane. ', 2),
     # v311 탄천IC 산성대로 서행 '직진' (네이버 243m): 고가 밑 일반도로 4 차로 — 왼쪽 2 회색 · 오른쪽 2 초록(경로 분당 + 우회전 수서)
-    'tc1': ('this is a city arterial road in Seongnam, not an expressway. It has exactly 4 lanes in the foreground: 2 grey lanes on the left and '
-            '2 green lanes on their right (separated from each other by a dashed white line); the outermost lanes may be cut by the image edge.',
-            _GEO_HEAD + 'the whole scene is UNDER a wide elevated expressway: a massive grey concrete viaduct deck crosses the picture from left '
-            'to right just above the horizon, carried by thick round concrete pillars, and the road passes underneath it. In the foreground all '
-            'four lanes run straight and parallel; the two green lanes are separated from the two grey lanes by a SOLID white line from the very '
-            'bottom of the image. A little below the middle of the picture, exactly where the sketch has it, a narrow raised gore with white '
-            'chevron hatching and a small yellow-black bollard separates the two groups. After the gore the two grey lanes continue under the '
-            'viaduct and bend only slightly to the LEFT; the two green lanes go straight ahead. The rightmost green lane ends in a right-turn '
-            'pocket at a small intersection just beyond the viaduct. The grey lanes and the left green lane have straight-ahead arrows; the '
-            'rightmost green lane has a RIGHT-TURN arrow: a straight shaft along the lane whose head bends to the RIGHT (clockwise, like the '
-            'sign ↱), so the arrowhead points toward the RIGHT edge of the picture. It must never point to the left or up-left. '
-            'Yellow kerb lines along the right edge, street lights on. ', 1),
+    # v318 (운전자 12/3 '15번은 완전 네이버처럼 위에서 본 느낌으로'): 네이버 243m 를 처음부터
+    'tc1': ('this is a city arterial road in Seongnam, not an expressway, seen from HIGH above (about 30 degrees down) like a navigation '
+            'app junction view. It has exactly 4 lanes in the foreground: 2 grey lanes on the left, then a raised island, then 1 green lane '
+            '(the route) and 1 grey lane on its right.',
+            _GEO_HEAD + 'a thick grey concrete overpass crosses the WHOLE picture some distance ahead, exactly where the sketch has it, '
+            'carried by square concrete piers; the ONE sign board is fixed to the front face of that overpass (no gantry). The camera is well '
+            'before the overpass, so the road under it and beyond it is visible. A yellow centre line runs along the left edge of the two '
+            'left grey lanes, which bend slightly to the LEFT under the overpass; guard rail, grass and a street light on the far left. Between '
+            'those grey lanes and the green lane a long narrow white-outlined island with white chevron hatching starts low in the picture and '
+            'widens toward one overpass pier, with a yellow-and-black crash cushion and red-white posts at its nose by the pier. The green '
+            'lane goes STRAIGHT ahead under the overpass. The rightmost grey lane turns RIGHT just past the overpass into a city '
+            'intersection with yellow kerb lines and road markings on the right. The left grey lanes and the green lane have straight-ahead '
+            'arrows; the rightmost grey lane has ' + _ARROW45, 1),
     # v315 여수사거리 '판교, 성남IC' 오른쪽 고속도로 진입 (네이버 176m, 밤): 일반도로 회색 4 곧게 + 초록 1 (경로)이 고어 뒤 오른쪽으로 크게
-    'ys1': ('this is a wide city arterial road (Seongnam-daero), not an expressway, leading to an expressway entrance ramp. It has exactly 5 lanes '
-            'in the foreground: 4 grey lanes on the left and 1 green lane (the route, the entrance ramp) on their right; the outermost lanes may '
-            'be cut by the image edge.',
-            _GEO_HEAD + 'in the foreground all five lanes run straight and parallel; the green lane is separated from the four grey lanes by a '
-            'SOLID white line from the very bottom of the image. A little below the middle of the picture, exactly where the sketch has it, the '
-            'green lane leaves at a small gore with an orange-and-yellow crash cushion and white chevron hatching, and bends to the RIGHT in a '
-            'tight curve that leaves the picture at the right edge, with a raised concrete kerb and a low wall along its outside; the four grey '
-            'lanes continue straight to the horizon, separated by dashed white lines. Yellow double centre line on the far left. City buildings '
-            'and street lights beside the road. The grey lanes have straight-ahead arrows; the green lane has a RIGHT-TURN arrow: a straight '
-            'shaft along the lane whose head bends to the RIGHT (clockwise, like the sign ↱), so the arrowhead points toward the RIGHT edge of '
-            'the picture. It must never point to the left or up-left. ', 2),
+    # v318 (운전자 12/3 '17번 다시 — 제대로 참고하라니까'): 네이버 176m 를 처음부터
+    'ys1': ('this is a wide city arterial road (Seongnam-daero) at a big intersection in Seongnam, not an expressway, seen from slightly above. '
+            'In the foreground there are 4 grey lanes on the left (no arrows on them, only lane lines) and 1 green lane (the route, the entrance '
+            'ramp to the expressway) on their right; the leftmost grey lane is cut by the image edge.',
+            _GEO_HEAD + 'the four grey lanes sweep to the LEFT in a wide curve ahead; a yellow centre line runs along their left edge with a '
+            'grassy median beyond it, and the line between the second and the third grey lane is a BLUE dashed bus-lane line (all other grey '
+            'lane lines white dashed). The green lane is separated from the grey lanes by a SOLID white line from the very bottom; it runs '
+            'STRAIGHT ahead for a long way and only in the middle of the picture, exactly where the sketch has it, turns smoothly to the RIGHT '
+            'along a raised kerb with a yellow edge line and a light-grey concrete sidewalk and low wall on its outside, leaving the picture at '
+            'the right edge. Where the grey lanes and the green lane part there is a small gore with a short patch of white hatching, an '
+            'orange-and-black striped barrier and a few orange delineator posts, right at the foot of ONE grey sign pole that stands between '
+            'the two sign boards (the boards hang from short arms on that single pole; there is NO gantry across the road). A concrete '
+            'overpass crosses far away on the horizon behind the boards. On the green lane: two faint white chevron stripes and ONE SMALL '
+            'white arrow like ↱ (short straight shaft, tip turning right) placed in the middle of the lane well above the bottom fifth, so the '
+            'lane clearly goes straight first. City buildings and street lights. ', 2),
     # v311 탄천IC '오른쪽 도시고속도로 진입' (네이버 201m): 회색 2 곧게 + 초록 1 (경로 용인)이 고어 뒤 오른쪽으로 크게
-    'tc2': ('this is a city road leading onto an urban expressway entrance, not an expressway itself. It has exactly 3 lanes in the foreground: '
-            '2 grey lanes on the left and 1 green lane (the route) on their right; left of the grey lanes is a wide area of yellow chevron '
-            'hatching (no lane). The outermost lane may be cut by the image edge.',
-            _GEO_HEAD + 'in the foreground all three lanes run straight and parallel; the green lane is separated from the two grey lanes by a '
-            'SOLID white line from the very bottom of the image. A little below the middle of the picture, exactly where the sketch has it, '
-            'the green lane leaves at a small gore with chevron hatching and bends to the RIGHT in a wide curve that leaves the picture at the '
-            'right edge just below the horizon, with trees and a grass verge along its outside; the two grey lanes continue straight to the '
-            'horizon. Yellow double centre line on the far left. The grey lanes have straight-ahead arrows; the green lane has ' + _ARROW45, 'r'),
+    # v318 (운전자 12/3 '16번도 위에서 본 느낌으로'): 네이버 201m 를 처음부터
+    'tc2': ('this is a city road at a wide intersection in Seongnam leading onto an urban expressway entrance, not an expressway, seen from '
+            'HIGH above (about 30 degrees down) like a navigation app junction view. In the foreground there are exactly 3 lanes: 2 grey lanes '
+            'in the middle and 1 green lane (the route) on their right; left of them a wide multi-lane city road area.',
+            _GEO_HEAD + 'ahead lies a WIDE city intersection: a big cross road runs left to right across the middle of the picture and many '
+            'lanes with white dashed lines and yellow centre lines spread out on the left. In the lower left corner a YELLOW chevron-hatched '
+            'traffic island with orange-and-white delineator posts. The two grey lanes, bounded by solid white lines, run STRAIGHT ahead '
+            'through the intersection. The green lane is separated from them by a SOLID white line from the very bottom; just before the '
+            'intersection, exactly where the sketch has it, it curves to the RIGHT into an entrance slip road that leaves the picture at the '
+            'right edge, with a YELLOW chevron-hatched area on its outside, a kerb, a grass verge and tall trees on the right. The two sign '
+            'boards hang side by side from ONE tall pole with an arm on the right side of the road (no gantry across the road). The grey lanes '
+            'have straight-ahead arrows; the green lane has ' + _ARROW45, 2),
     # v312 운전 기록 출퇴근 길 (네이버 에뮬레이터 2026-12-02 jx_*)
-    's151': ('this is a city road just before an expressway entrance, not an expressway. It has exactly 5 lanes in the foreground: 3 grey lanes '
-             'on the left and 2 green lanes (the route, separated by a dashed white line) on their right; left of the grey lanes is a wide area of '
-             'yellow chevron hatching. The outermost lanes may be cut by the image edge.',
-             _GEO_HEAD + 'this is a city intersection approach (v316, like the navigation app view): in the foreground all five lanes run straight '
-             'and parallel; the two green lanes are separated from the grey lanes by a SOLID white line. Just beyond the lane arrows, exactly where '
-             'the sketch has it, the two green lanes turn to the RIGHT in a tight sweeping curve (a right-turn slip ramp) with a yellow kerb line on '
-             'their outside, and leave the picture at the right edge. The three grey lanes continue straight ahead through the intersection to the '
-             'horizon. Yellow double centre line and yellow chevron hatching on the far left; a small yellow-hatched island between the grey lanes '
-             'and the green ramp in the distance; a concrete ramp wall rising toward an elevated road in the middle distance on the right. Every '
-             'lane has a straight-ahead arrow that points along its lane. ', 2),
+    # v318 (운전자 12/3 '13번은 완전 네이버처럼 위에서 본 느낌으로'): 네이버 298m 를 처음부터
+    's151': ('this is a wide city intersection approach just before an expressway entrance, seen from HIGH above (about 35 degrees down) '
+             'like a navigation app junction view, not an expressway. In the foreground there are exactly 5 lanes: 3 grey lanes on the left '
+             'and 2 green lanes (the route, separated by a dashed white line) on their right; a yellow centre line runs along the left edge of '
+             'the grey lanes with the opposite carriageway beyond it.',
+             _GEO_HEAD + 'the three grey lanes run straight ahead toward the overpass on the horizon. The two green lanes are separated from '
+             'the grey lanes by a SOLID white line from the very bottom and almost at once sweep to the RIGHT in a wide curve (a right-turn '
+             'slip road) with a raised kerb and a strip of sidewalk on their outside, leaving the picture at the right edge in the lower half. '
+             'Between the green lanes and the grey lanes the intersection asphalt opens up. YELLOW chevron-hatched islands exactly where the '
+             'sketch has them: one on the left of the grey lanes (where a left road branches off up-left) and one right of the third grey lane '
+             'in the distance, next to a grey ramp road that climbs up to the right toward the overpass. A long concrete overpass crosses the '
+             'far background behind the sign boards. Every lane has one straight-ahead arrow just above the bottom fifth. ', 2),
     's159': ('the road has exactly 5 lanes in the foreground: 1 grey lane on the far left and 4 green lanes (the route, side by side, separated by '
              'dashed white lines) on its right; the outermost lanes may be cut by the image edge.',
              _GEO_HEAD + 'in the foreground all lanes run straight and parallel; the four green lanes are separated from the grey lane by a SOLID '
@@ -972,20 +991,24 @@ JXS_SPOT = {
     's538': ('this is a wide expressway interchange road just after a toll gate. It has exactly 4 lanes in the foreground: 3 grey lanes on the left '
              'and 1 green lane (the route) on their right; the outermost lanes may be cut by the image edge.',
              _GEO_HEAD + 'in the foreground all lanes run straight and parallel; the green lane is separated from the grey lanes by a SOLID white '
-             'line from the very bottom of the image. A little below the middle of the picture, exactly where the sketch has it, the green lane '
-             'leaves at a gore with white chevron hatching and bends to the RIGHT in a wide curve to the right edge; the three grey lanes continue '
-             'straight to the horizon. A grey sound wall stands far away on the right. The grey lanes have straight-ahead arrows; the green lane has '
-             'a straight-ahead arrow that points along its lane. ', 2),
+             'line from the very bottom of the image. A little below the middle of the picture, exactly where the sketch has it, the grey lanes '
+             'bend gently to the LEFT and the green lane keeps going straight, so a narrow gore with white chevron hatching opens between them. '
+             'A tall transparent sound wall runs right beside the green lane on the right. Seen from HIGH above like a navigation app junction view '
+             '(v318). The three grey lanes are normal-width lanes; directly left of the first grey lane there is only a solid white edge line, a '
+             'narrow shoulder and a TALL CONCRETE WALL that follows the curve (no wide empty lane, no median, no opposite carriageway, no blue bus '
+             'lane). Far ahead a concrete overpass crosses the road behind the sign boards. The grey lanes have straight-ahead arrows; the green '
+             'lane has a straight-ahead arrow that points along its lane. ', 2),
     # v316 s564 수원신갈IC '수원, 신갈' (운전자 12/3 '양갈래가 아니라 한 길에서 둘로 갈라지는 혼합 길, 완전히 네이버를 따라'): 네이버 260~107m
-    's564': ('this is an expressway interchange ramp seen from slightly above. In the foreground there is ONE ramp road with exactly 2 lanes: a '
-             'NARROW grey lane on the left and a WIDE green lane (the route) on its right, separated by a SOLID white line; to the right of the green '
-             'lane, beyond a strip of white diagonal hatching, runs a SEPARATE grey ramp road.',
-             _GEO_HEAD + 'this is NOT a symmetric Y fork. The wide green lane is the main ramp: it goes straight ahead and only far away bends gently '
-             'to the RIGHT. The narrow grey lane on its left peels off to the LEFT a little below the middle of the picture, exactly where the '
-             'sketch has it, with no wide gore, and curves away to the left edge behind a metal guardrail. On the right, the separate grey ramp '
-             'road with a dashed centre line runs beside the green lane and curves away to the right. Grass slopes between the roads, an '
-             'elevated expressway viaduct crosses far away in the background on the right. Each lane has a straight-ahead arrow that points '
-             'along its lane. ', 2),
+    # v318 (운전자 12/3 '11번도 길이 두 갈래인데 한 방향에서 갈래가 나눠지는 거임'): 네이버 149~0m
+    's564': ('this is an expressway interchange ramp seen from HIGH above like a navigation app junction view. In the foreground there is ONE '
+             'WIDE green lane (the route) in the middle of the picture, with exactly one straight-ahead arrow on it. Left of it, beyond a strip '
+             'of white diagonal hatching, runs one grey ramp lane; right of it, beyond another strip of white diagonal hatching, runs another '
+             'grey ramp lane; metal guard rails and grass slopes on both outer sides.',
+             _GEO_HEAD + 'this is ONE road that splits into two branches ahead, exactly where the sketch has it: the left grey lane and its '
+             'hatching swing away to the LEFT (towards the left edge, behind a guard rail) and the wide green lane sweeps to the RIGHT in a wide '
+             'curve towards the upper right, while the right grey ramp lane curves away further right. A white chevron-hatched gore opens '
+             'between the left grey branch and the green lane where they part. No other lane is green. An elevated expressway viaduct crosses '
+             'far away in the background on the right. The green lane has a straight-ahead arrow that points along its lane. ', 2),
 }
 _GEO_1020 = (_GEO_HEAD + 'in the foreground all lanes run straight and parallel; the three exit lanes are separated from the four through lanes by '
              'a SOLID white line from the very bottom of the image. The road splits close ahead, a little below the middle of the picture, '
@@ -1002,7 +1025,7 @@ _NIGHT_HEAD = ('IT IS NIGHT (most important): draw this junction view at night, 
                'stay clearly visible. Only the time of day changes: everything else follows the instructions below exactly. ')
 JXS = {}
 # v316 (운전자 12/3 '파란 버스전용차로도 그려 주기'): 밑그림(jx_scene2 bus)의 1·2차로 사이 파란 점선을 그대로
-JXS_BUS = {'1020', '1020k', '303', '1060'}
+JXS_BUS = {'1020', '1020k', '303'}   # v318 1060 은 네이버처럼 파란 실선 (글에 따로)
 _BUS = ('BUS LANE: the line between the first (leftmost) and the second lane is a BLUE dashed line (the Korean expressway bus-only lane '
         'marking), exactly where the sketch has it; every other lane line stays white. ')
 for _id, (_t, _g, _b) in JXS_SPOT.items():
@@ -1013,16 +1036,25 @@ for _id, (_t, _g, _b) in JXS_SPOT.items():
         _e = _e.replace(_BOARDS2, _BOARDS_R)
     if _id in JXS_BUS:
         _e = _e + _BUS
+    if _id == 'tc1':
+        _e = _e.replace('the overhead sign gantry', 'the overpass with the sign board fixed to it (no gantry)').replace('hanging from the gantry', 'fixed to the front of the overpass')
+    if _id == 'tc2':
+        _e = _e.replace('the overhead sign gantry', 'the single sign pole with an arm on the right (no gantry)').replace('hanging from the gantry', 'hanging from the arm of one pole on the right')
+    if _id == 'ys1':
+        _e = _e.replace('the overhead sign gantry', 'the single sign pole between the two boards (no gantry)')
+    if _id == '1060':
+        _e = _e.replace("seen from the driver's eye just above the road, looking straight down the lanes", 'seen from high above the road like a navigation junction view, looking down the lanes')
     JXS['jxs_%s_day' % _id] = (('ref/jxs_%s.png' % _id,), _e % _t, JX_DAY)
     JXS['jxs_%s_night' % _id] = (('ref/jxs_%s.png' % _id,), _NIGHT_HEAD + _e % _t, JX_NIGHT)
 # v316 (운전자 12/3 '낮 밤 그림이 많이 달라져버리는데 말 그대로 같은 그림에서 낮과 밤만 바뀌게'): 고른 낮 그림을 그대로 밤으로 — 곳마다
 #   NIGHT_FROM_DAY 에 고른 낮 그림(tools/icon-src/ai 의 png)을 적으면 'jxs_<id>_nightd' 칸이 생긴다
 NIGHT_FROM_DAY = {
-    's564': 'jxs_s564_day__flare26y__1.png', '839': 'jxs_839_day__flare26y__1.png', 's151': 'jxs_s151_day__flare26y__2.png',
-    's159': 'jxs_s159_day__flare26y__1.png', '1021': 'jxs_1021_day__sunburst26e__1.png', 's538': 'jxs_s538_day__flare26e__1.png',
-    'tc2': 'jxs_tc2_day__sunburst26e__1.png', 'tc1': 'jxs_tc1_day__sunburst26z__2.png',
+    's564': 'jxs_s564_day__flare26m__1.png', '839': 'jxs_839_day__flare26m__2.png', 's151': 'jxs_s151_day__flare26m__2.png',
+    's159': 'jxs_s159_day__flare26y__1.png', '1021': 'jxs_1021_day__sunburst26e__1.png', 's538': 'jxs_s538_day__flare26m__1.png',
+    'tc2': 'jxs_tc2_day__s55m__1.png', 'tc1': 'jxs_tc1_day__sunburst26m__1.png',
     '1020': 'jxs_1020_day__s55y__1.png', '1020k': 'jxs_1020k_day__flare26y__1.png', '303': 'jxs_303_day__flare26y__1.png',
-    '1060': 'jxs_1060_day__flare26y__1.png', 'n222': 'jxs_n222_day__flare26y__1.png', 's339': 'jxs_s339_day__flare26y__1.png',
+    'ys1': 'jxs_ys1_day__flare26m__2.png',
+    '1060': 'jxs_1060_day__flare26m__1.png', 'n222': 'jxs_n222_day__flare26y__1.png', 's339': 'jxs_s339_day__flare26y__1.png',
 }
 _NIGHTD = (_NIGHT_HEAD + 'Redraw THIS EXACT picture as the same scene at night. Keep everything else identical: the camera, every lane and lane '
            'line, the coloured lane paint, every white road arrow exactly as drawn, the gore hatching, kerbs, grass, guardrails, walls, the gantry and '
@@ -1094,6 +1126,7 @@ MODELS['flare26p'], MODELS['sunburst26p'] = MODELS['flare26e'], MODELS['sunburst
 MODELS['flare26q'], MODELS['sunburst26q'] = MODELS['flare26e'], MODELS['sunburst26e']      # v298c 1060 네이버 길 모양 밑그림 — 26p 그림을 덮어쓰지 않게
 MODELS['flare26y'], MODELS['sunburst26y'], MODELS['s55y'] = MODELS['flare26e'], MODELS['sunburst26e'], MODELS['s55']   # v316 운전자 16곳 검토 다시 그림 (12/3 밤)
 MODELS['s55z'] = MODELS['s55']   # v315 1060 카메라 오른쪽으로 3m 밑그림 — 앞 s55s 그림을 덮어쓰지 않게
+MODELS['flare26m'], MODELS['sunburst26m'], MODELS['s55m'] = MODELS['flare26e'], MODELS['sunburst26e'], MODELS['s55']   # v318 1060 원주 따로 · 위에서 본 구도 (운전자 12/3 7·8번 다시)
 MODELS['s55s'] = MODELS['s55']   # v298c 1060 인천 길 S자(오른쪽 → 왼쪽) 밑그림 — 앞 s55 그림을 덮어쓰지 않게
 MODELS['flare26v'], MODELS['sunburst26v'] = MODELS['flare26e'], MODELS['sunburst26e']      # 초록 길·입체감 (2026-11-15)
 MODELS['flare26s'], MODELS['sunburst26s'] = MODELS['flare26e'], MODELS['sunburst26e']      # 분기점 그림 파란 빛 은은하게

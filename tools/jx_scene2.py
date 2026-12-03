@@ -48,13 +48,18 @@ def use(name=None):
     """v298c (운전자가 네이버 신갈JC 그림을 가리키며 '네이버 지도처럼 길을 만들어'): 곳마다 그림은 지평선을 더 높게(sh['vy'], 보이는 띠 비율) —
     네이버처럼 길 바닥이 그림을 더 차지해 고어 뒤 휘는 길이 크게 보인다. 글자 줄(lz)의 차로 자리·폭은 그대로 되게 눈높이를 같이 올린다.
     그림·차로 자리·색칠·검사 함수가 처음에 부른다 (앱 app.js 도 그 그림의 지평선 JX_SPOTS vy 를 쓴다)"""
-    global HZ, CAM_H, Z0, TOP
+    global HZ, CAM_H, Z0, TOP, XOFF, SKIP
     HZ, CAM_H, Z0 = _BASE
+    XOFF = 0.0
+    SKIP = (SHAPES[name].get('skip', ()) if name and name in SHAPES else ())
     sh = SHAPES.get(name) if name else None
+    if sh and sh.get('vx'):
+        XOFF = (sh['vx'] - 0.5) * W
     if sh and sh.get('vy'):
         lz = sh['lz']
         hz = Y0 + sh['vy'] * (H - Y0)
-        CAM_H = CAM_H * (HZ + F * CAM_H / lz - hz) / (F * CAM_H / lz)
+        yl = Y0 + sh['ly'] * (H - Y0) if sh.get('ly') else HZ + F * CAM_H / lz   # v318: 글자 줄 높이를 따로 (차로 폭은 lz 로)
+        CAM_H = (yl - hz) * lz / F
         HZ = hz
         Z0 = F * CAM_H / (H - HZ)
     TOP = (HZ - 10) / H
@@ -197,6 +202,19 @@ def _cam(sh, c):
     return sh
 
 
+def _gap(sh, side, g):
+    """v318 1060: 갈래 side 차로를 g m 오른쪽으로 (네이버 인천 | 원주 사이 겹실선 틈)"""
+    sh['lanes'] = [(ln[0] + g, ln[1] + g) + tuple(ln[2:]) if ln[2] == side else ln for ln in sh['lanes']]
+    return sh
+
+
+def _lanes(sh, lanes, go):
+    """v318: 차로를 직접 (s564 네이버처럼 가운데 분홍 한 차로 + 양옆 빗금 너머 회색 길 — za 가 있는 차로는 글자·칠에서 빠진다)"""
+    sh['lanes'] = lanes
+    sh['go'] = go
+    return sh
+
+
 def _widths(sh, xs):
     """v316: 차로 경계 X 를 직접 (네이버 s564 처럼 좁은 회색 + 넓은 분홍)"""
     sh['lanes'] = [(xs[i], xs[i + 1]) + tuple(ln[2:]) for i, ln in enumerate(sh['lanes'])]
@@ -206,7 +224,12 @@ def _widths(sh, xs):
 # 1060 출구 셋 (v298c, 운전자 '네이버는 인천 가는 길이 왼쪽으로 꺾게 돼 있는데 우린 오른쪽으로 꺾다가 직진'): 고어(16m) 뒤 오른쪽으로 크게 벌어졌다가
 #   26m 부터 왼쪽으로 꺾여 45m 부터는 거의 곧게 (본선 바로 오른쪽, 오른쪽 표지판 뒤로 들어간다)
 _B1060 = [(0.12, 0.04, 16.0), (0.0, -0.06, 26.0), (0.0, 0.02, 45.25)]
-_BY = (0.335, 0.515)   # 표지판 높이는 모든 그림이 같다 (문형 틀 BEAM 아래)
+_BY = (0.335, 0.515)
+ZG1060 = 17.0
+TC1_OVER = 16.5
+CAM1060 = 1.1
+B1060_I = [(0.0, 0.05, 19.0)]   # v318 인천 둘: 고어 뒤 오른쪽으로 → 다시 위로 (S)
+B1060_W = [(0.0, 0.09, 15.0)]                                        # v318 원주: 맨 앞부터 따로, 일찍 오른쪽으로 크게   # 표지판 높이는 모든 그림이 같다 (문형 틀 BEAM 아래)
 SPOTS = {
     # 1060 신갈JC 북행 '인천 · 원주' (네이버 355m): 본선 서울 ×4 + 출구 3 '인천 인천 원주'. 고어 f 0.26 (Z 24) — 출구는 맨 앞부터 실선으로 갈라져
     #   고어 뒤 셋이 함께 오른쪽으로 휘고, 맨 오른쪽 원주 한 차로가 곧 더 오른쪽으로 갈라진다(f 0.18, Z 35). 인천 ↑ ↑ · 원주 ↱.
@@ -216,8 +239,13 @@ SPOTS = {
     #   고어를 16m 로 당겨 출구 셋이 고어 바로 뒤에서 크게 오른쪽으로 벌어졌다가 다시 왼쪽으로 꺾여 들어가고 (네이버 인천 두 차로),
     #   원주 한 차로는 14m 부터 따로 오른쪽 끝으로 크게 돈다 (네이버 분홍 차로)
     #   v315: 카메라를 오른쪽으로 3m (맨 오른쪽 '원주' 차로가 그림 끝에서 잘려 글자가 'ㅇ' 만 보였다 — 운전자 '카메라 구도를 오른쪽으로 당겨서')
-    'jxs_1060': dict(_cam(_spot(4, 3, 16.0, {0: [], 1: _B1060, 2: _B1060 + [(0.25, 0.07, 14.0)]},
-                                ((0.12, _BY[0], 0.53, _BY[1]), (0.57, _BY[0], 0.86, _BY[1])), k=2, turn_lanes=(6,), zs2=14.0, arrow45=True), 3.0), vy=0.32, arrow_up=0.25, bus=1),   # v316 1·2차로 사이 파란 점선
+    #   v318 (운전자 12/3 '7번 8번 다시' — 네이버 355m · 313m 와 나란히): 원주 한 차로는 맨 앞부터 실선으로 따로(인천 오른쪽, 가드레일 옆) 일찍 오른쪽으로
+    #   크게 돌고, 인천 두 차로만 고어(노랑 충격흡수대 + 짧은 빗금, 뒤는 잔디) 뒤 부드럽게 S 자로 오른쪽. 1차로 왼쪽 노란 중앙선, 1·2차로 사이 파란 실선.
+    #   카메라 조금 더 위 (지평선 36%)
+    'jxs_1060': dict(_gap(_cam(_spot(4, 3, ZG1060, {0: [], 1: B1060_I, 2: B1060_W},
+                                ((0.12, _BY[0], 0.53, _BY[1]), (0.57, _BY[0], 0.86, _BY[1])), k=2, turn_lanes=(6,), arrow45=True, lz=9.2), CAM1060), 2, 0.6),
+                     vy=0.14, arrow_up=0.25, bus=1, bus_solid=True, yellow=True, apart=True, cushion=True, hatch_w=2.5,
+                     recolor_dx=0.06, recolor_grow=0.14, skip=((0.113, 0.0, 0.532, 0.23), (0.563, 0.0, 0.868, 0.23))),
     # 1020 판교JC 서울TG 쪽 '일산·안양 | 구리·성남 ×2' (네이버 342m): 본선 서울 ×4 곧게 + 출구 3. 고어 f 0.375 (Z 17, 빗금) 바로 뒤에서 출구 셋이
     #   함께 크게 오른쪽으로 (그림 가운데 높이에서 오른쪽 끝으로). 표지판 1: 출구 위 '수도권제1순환 고속도로 ↗'.
     #   출구 세 차로 모두 곧은 ↑ (keys 네이버 일산 길 308m · 구리 길 342m 둘 다 — 처음 밑그림의 구리 ↱ 는 차로줄을 보고 잘못 넣었다).
@@ -236,8 +264,11 @@ SPOTS = {
     #   고어(f 0.40, Z 16, 빗금) 뒤에서 크게 오른쪽으로. 출구 ↑ ↑. 표지판 2 (둘 다 오른쪽): '구리 / 하남분기점 ↑' · '강동 서하남 ↗'
     #   v316 (운전자 12/3 '네이버는 오른쪽으로 꺾이는 도그렉인데 우리는 왼쪽'): 네이버 339·242·141m — 본선 넷은 고어 뒤에서 뚜렷하게 왼쪽으로 크게 돌고,
     #   출구 둘(파랑)은 고어 바로 뒤에서 오른쪽으로 급히 꺾여 본선과 크게 벌어진다. 출구 오른쪽 바깥에 회색 다른 길 하나
-    'jxs_839': dict(_spot(4, 2, 15.0, {0: [(-0.07, -0.0045, 16.0)], 1: [(0.20, 0.030, 15.0)]},
-                          ((0.44, _BY[0], 0.68, _BY[1]), (0.70, _BY[0], 0.94, _BY[1])), solid=False), far={'x': 11.6, 'w': 3.6, 'z0': 15.0, 'bend': (0.20, 0.030)}),
+    #   v318 (운전자 12/3 '12번 왼쪽 직진은 오른쪽으로 꺾이는 거임'): 네이버 316·176m — 본선 넷은 고어 뒤 멀리서 완만하게 오른쪽으로(표지판 아래로),
+    #   출구 둘은 더 크게 오른쪽. 1차로 왼쪽은 넓은 회색 분리대와 맞은편 길. 조금 더 위에서 (지평선 26%)
+    'jxs_839': dict(_cam(_spot(4, 2, 12.5, {0: [(0.0, 0.010, 18.0)], 1: [(0.20, 0.032, 12.5)]},
+                          ((0.44, _BY[0], 0.68, _BY[1]), (0.70, _BY[0], 0.94, _BY[1])), solid=False), 1.0), far={'x': 10.6, 'w': 3.6, 'z0': 12.5, 'bend': (0.20, 0.032)},
+                    vy=0.26, opp=3.0, skip=((0.43, 0.06, 0.95, 0.295),)),
     # 1021 판교IC 남행 '대전, 신갈분기점' (v306, 운전자 '이게 실제 도로랑 다르면 안돼서 네이버지도를 참고해달라고' — 네이버 에뮬레이터 654·345·90m):
     #   판교분기점에서 내려온 연결로 5 차로가 왼쪽 3 '분당 판교 수지' · 오른쪽 2 '부산 대전 · 부산 수원'(경로, 분홍 유도선)으로 갈린다.
     #   맨 앞부터 실선, 고어(빗금)는 그림 가운데 조금 아래. 왼쪽 셋은 고어 뒤 크게 왼쪽으로 휘어 그림 왼쪽 끝으로, 오른쪽 둘은 곧게 가다
@@ -248,21 +279,47 @@ SPOTS = {
     # tc1 산성대로 서행 '탄천IC 직진' (네이버 243·96m, 밤): 고가 밑 4 차로 — 왼쪽 2 '용인 용인'은 고어(빗금) 뒤 조금 왼쪽으로,
     #   오른쪽 2 는 '분당'(경로, 분홍 ↑) · '수서'(↱ 우회전). 표지판 1: 가운데 '분당 ↑ | ↱ 수서' (파란 일반도로 표지)
     #   v315: 왼쪽 '용인'은 네이버처럼 아주 조금만 왼쪽으로, '수서' ↱ 는 화면에서 곧게 세운 몸통 + 70° 오른쪽 (arrow_up)
-    'jxs_tc1': dict(_spot(2, 2, 15.0, {0: [(-0.015, -0.0015, 15.0)], 1: []}, ((0.30, _BY[0], 0.66, _BY[1]),), turn_lanes=(3,), arrow45=True), city=True, arrow_up=0.25),
+    #   v318 (운전자 12/3 '15번은 완전 네이버처럼 위에서 본 느낌으로'): 네이버 243m 를 처음부터 — 높은 데서 내려다봄, 길 위를 가로지르는 고가(표지가 고가에 붙음)를
+    #   멀리서. 용인 둘(왼쪽 노란 중앙선)은 조금 왼쪽으로, 용인 | 분당 사이 흰 빗금 섬(고가 기둥 앞 충격흡수대), 분당 분홍 곧게, 수서는 교차로에서 오른쪽
+    'jxs_tc1': dict(_lanes(_spot(2, 2, 14.5, {0: [(-0.04, -0.004, 9.0)], 1: [], 2: [(0.0, 0.05, 16.0)]}, ((0.35, _BY[0], 0.57, _BY[1]),),
+                                 turn_lanes=(3,), arrow45=True, lz=8.6, hatch=False),
+                           [(-9.47, -5.87, 0), (-5.87, -2.27, 0), (-0.27, 3.33, 1), (3.33, 6.93, 2)], (1,)),
+                    city=True, arrow_up=0.25, vy=0.17, ly=0.82, cushion=True, yellow=True, gantry=False, overpass=TC1_OVER, piers=(-12.0, -1.27, 9.5),
+                    side_hatch=((-2.27, 0, -0.27, 1, 15.0),), arrow_z=(9.0, 11.0), skip=((0.34, 0.10, 0.58, 0.36),),
+                    extra=({'kind': 'road', 'pts': [(6.9, 12.0), (6.9, 80.0), (60.0, 80.0), (60.0, 12.0)]},)),
     # tc2 '탄천IC 오른쪽 도시고속도로 진입' (네이버 201·100m): 왼쪽 노란 빗금 + '판교 판교' ↑ 곧게, 오른쪽 '용인'(경로, 파랑 ↱)이 고어 뒤
     #   오른쪽으로 크게 휘어 나간다. 표지판 2 (오른쪽): '판교 분당내곡로 탄천종합운동장 ↑' · '용인 한국잡월드 분당구청 ↗'
-    'jxs_tc2': dict(_spot(2, 1, 14.0, {0: [], 1: [(0.22, 0.030, 14.0)]}, ((0.50, _BY[0], 0.72, _BY[1]), (0.74, _BY[0], 0.96, _BY[1])),
-                          turn_lanes=(2,), arrow45=True), city=True),
+    #   v318 (운전자 12/3 '16번도 위에서 본 느낌으로'): 네이버 201m 를 처음부터 — 높은 데서 내려다봄, 앞에 넓은 교차로(가로지르는 길), 왼쪽 아래 노란 빗금 섬과
+    #   주황 기둥, 판교 둘 곧게, 용인(파랑)은 맨 앞부터 실선으로 따로 가다 교차로 앞에서 오른쪽 연결로로 휜다(바깥 노란 빗금, 오른쪽 나무). 표지는 오른쪽 기둥에
+    'jxs_tc2': dict(_cam(_spot(2, 1, 17.0, {0: [], 1: [(0.0, 0.09, 16.0)]}, ((0.48, _BY[0], 0.66, _BY[1]), (0.67, _BY[0], 0.86, _BY[1])),
+                               turn_lanes=(2,), arrow45=True, lz=8.3, hatch=False), -0.2),
+                    city=True, vy=0.30, ly=0.87, arrow_z=(9.0, 11.0), arrow_k=0.7, pole=(16.0, 21.0),
+                    extra=({'kind': 'road', 'pts': [(-6.0, 7.0), (-40.0, 7.0), (-40.0, 200.0), (-6.0, 200.0)]},
+                           {'kind': 'road', 'pts': [(-40.0, 26.0), (40.0, 26.0), (40.0, 36.0), (-40.0, 36.0)]},
+                           {'kind': 'yhatch', 'pts': [(-6.0, 6.5), (-6.0, 15.0), (-10.0, 15.0), (-10.0, 6.5)]},
+                           {'kind': 'yhatch', 'side': 1, 'pts': [(6.2, 13.0), (6.2, 26.0), (9.5, 26.0), (9.5, 13.0)]})),
     # v315 ys1 여수사거리 '판교, 성남IC' 오른쪽 고속도로 진입 (운전자 12/2 23:51 네이버 캡처 176m 밤 '여기도 이런식으로 좀 설명을 잘 해줬으면'):
     #   회색 4 곧게 (국도 3 '이천 광주') + 맨 오른쪽 1 (경로 분홍 '성남IC' ↱)이 고어(주황 충격흡수대) 뒤 곧 오른쪽으로 크게 휜다.
     #   표지 2: 가운데 '③ 이천 광주 ↑' · 오른쪽 '판교 / 100 성남IC ↗'
-    'jxs_ys1': dict(_spot(4, 1, 16.0, {0: [], 1: [(0.24, 0.032, 16.0)]}, ((0.36, _BY[0], 0.60, _BY[1]), (0.68, _BY[0], 0.92, _BY[1])),
-                          turn_lanes=(4,), arrow45=True), city=True, arrow_up=0.25),
+    #   v318 (운전자 12/3 '17번 다시 — 제대로 참고하라니까, 기존 거에서 바꾸기만 했냐'): 네이버 176m 를 처음부터 — 본선 넷은 앞에서 왼쪽으로 크게 휘고
+    #   (노란 중앙선, 파란 버스차선 점선), 분홍 성남IC 는 맨 앞부터 실선으로 따로 곧게 올라가다 멀리(그림 가운데쯤) 낮은 턱·벽을 따라 오른쪽으로 돈다.
+    #   갈라지는 코에 짧은 빗금 + 주황 시선유도봉, 가운데 표지 기둥, 멀리 고가. 분홍 화살표는 작은 ↱ 를 글자 위 멀리 (바로 꺾이는 것처럼 안 보이게)
+    'jxs_ys1': dict(_cam(_spot(4, 1, 12.0, {0: [(-0.10, -0.022, 11.0)], 1: [(0.0, 0.30, 12.5)]}, ((0.43, _BY[0], 0.64, _BY[1]), (0.73, _BY[0], 0.95, _BY[1])),
+                               turn_lanes=(4,), arrow45=True, lz=5.5), 6.07), city=True, vy=0.36, vx=0.62, ly=0.88, arrow_z=(7.0, 8.4), arrow_k=0.6, hatch_w=2.0, overpass=70.0,
+                    pole=(1.2, 13.5), arrows_go_only=True, bus=2, yellow=True),
     # v312 운전 기록 출퇴근 길 (운전자 '도로주행 했던 차량들 네이버지도 그림 있는지 검토 — 있으면 네이버지도꺼 참고해서', 네이버 에뮬레이터 2026-12-02 jx_*):
     # s151 서하남교차로 남행 '수도권제1순환선' 오른쪽 진입 (네이버 395~92m): 회색 3 '하남 하남 구리' 곧게 + 파랑 2 '판교 판교' 고어 뒤 오른쪽. 표지 2
     #   v316 (운전자 12/3 '그림이 완전히 다르고 표지판도 문제'): 네이버 395~298m — 교차로에서 파랑 둘이 그림 아래 가까이부터 오른쪽으로 급히 돌아
     #   (우회전 연결로) 오른쪽 끝으로 나가고, 회색 셋은 곧게. 표지 둘은 가운데 문형에 붙어서
-    'jxs_s151': dict(_spot(3, 2, 14.5, {0: [], 1: [(0.42, 0.075, 14.5)]}, ((0.34, _BY[0], 0.55, _BY[1]), (0.57, _BY[0], 0.80, _BY[1])), hatch=False), city=True),
+    #   v318 (운전자 12/3 '13번은 완전 네이버처럼 위에서 본 느낌으로'): 네이버 298m 를 처음부터 — 높은 데서 내려다봄(지평선 14%), 하남 2 · 구리 1 곧게,
+    #   파랑 판교 둘은 맨 앞부터 실선으로 갈라져 곧 오른쪽으로 크게 돈다. 1차로 왼쪽 노란 빗금 섬(왼쪽으로 벌어지는 길), 구리 오른쪽 위 노란 빗금 섬과
+    #   오른쪽 위로 올라가는 회색 연결로, 멀리 고가. 표지 '(180) 하남 ↑' · '(100) 수도권제1순환선 ↘'
+    'jxs_s151': dict(_cam(_spot(3, 2, 6.0, {0: [], 1: [(0.15, 0.12, 6.0)]}, ((0.34, _BY[0], 0.53, _BY[1]), (0.54, _BY[0], 0.78, _BY[1])), hatch=False, lz=7.1), -0.54),
+                     city=True, vy=0.14, ly=0.92, yellow=True, overpass=80.0, arrow_z=(7.6, 9.2), skip=((0.33, 0.10, 0.79, 0.36),),
+                     extra=({'kind': 'road', 'pts': [(1.0, 5.5), (1.0, 40.0), (40.0, 40.0), (12.0, 5.5)]},
+                            {'kind': 'yhatch', 'pts': [(-8.6, 8.0), (-8.6, 24.0), (-13.0, 24.0)]},
+                            {'kind': 'yhatch', 'pts': [(2.5, 13.0), (2.5, 30.0), (7.5, 30.0)]},
+                            {'kind': 'road', 'pts': [(2.5, 30.0), (8.5, 30.0), (20.0, 70.0), (13.0, 70.0)]})),
     # s159 서하남IC '판교, 송파' (네이버 380~41m): 회색 1 '구리 상일' 곧게 + 파랑 4 '판교 송파' 오른쪽으로 크게. 표지 2
     #   v316 (운전자 12/3 '아예 최신판으로'): 네이버 185m — 파랑 넷이 고어 뒤 더 크게 오른쪽으로 쓸고 나가고, 회색 '구리 상일'은 곧게 다리 밑으로.
     #   카메라 조금 더 위 (지평선 34%)
@@ -278,13 +335,21 @@ SPOTS = {
     'jxs_1060k': dict(_spot(4, 3, 16.0, {0: [], 1: _B1060, 2: _B1060 + [(0.25, 0.07, 14.0)]},
                             ((0.12, _BY[0], 0.53, _BY[1]), (0.57, _BY[0], 0.86, _BY[1])), k=2, go_exit=False, turn_lanes=(6,), zs2=14.0, arrow45=True), vy=0.32),
     # s538 수원신갈IC 톨게이트 뒤 '오산, 신갈' (네이버 226~44m): 회색 3 '수원영통 · 수원흥덕 · 수지' + 분홍 1 '신갈' 오른쪽. 표지 2
-    'jxs_s538': _spot(3, 1, 15.0, {0: [], 1: [(0.18, 0.025, 15.0)]}, ((0.30, _BY[0], 0.52, _BY[1]), (0.54, _BY[0], 0.78, _BY[1]))),
+    #   v318 (운전자 12/3 '10번도 왼쪽 도로 다시 봐줘 버스쪽'): 네이버 199·149m — 회색 셋은 조금 왼쪽으로 휘고, 1차로 바로 왼쪽은 흰 실선 다음 높은
+    #   콘크리트 벽(넓은 갓길·분리대·맞은편 길 없음), 멀리 고가가 가로지른다. 분홍은 짧은 빗금 고어 뒤 곧게, 오른쪽 높은 방음벽. 위에서 (지평선 20%), 차로 넓게
+    'jxs_s538': dict(_cam(_spot(3, 1, 11.0, {0: [(-0.08, -0.016, 10.0)], 1: [(0.0, 0.002, 20.0)]}, ((0.30, _BY[0], 0.52, _BY[1]), (0.54, _BY[0], 0.78, _BY[1])),
+                                lz=7.4, wall=5.0), 0.3), vy=-0.02, ly=0.86, wall_l=1.6, skip=((0.27, 0.0, 0.79, 0.24),)),
     # s564 수원신갈IC '수원, 신갈' (네이버 260~107m): 연결로 안 1 + 1 — 왼쪽 회색 '오산(동탄)' 왼쪽으로 · 분홍 '신갈' 오른쪽으로. 표지 2
     #   v316 (운전자 12/3 '양갈래 길이 아니라 한 길에서 둘로 갈라지는 혼합 길 — 완전히 네이버를 따라'): 네이버 260~107m 는 넓은 분홍 한 차로가
     #   곧게 가다 멀리서 완만히 오른쪽, 왼쪽 좁은 회색 '오산(동탄)'은 고어 없이 실선 밖으로 왼쪽으로 빠지고(가드레일), 분홍 오른쪽엔 흰 빗금 띠 너머
     #   다른 회색 연결로가 나란히 가다 오른쪽으로. 카메라는 더 위에서 (지평선 보이는 띠 30%)
-    'jxs_s564': dict(_widths(_spot(1, 1, 13.0, {0: [(-0.26, -0.040, 13.0)], 1: [(0.04, 0.010, 18.0)]}, ((0.25, _BY[0], 0.50, _BY[1]), (0.52, _BY[0], 0.77, _BY[1])),
-                                   hatch=False), [-3.4, -0.6, 4.0]), vy=0.30, far={'x': 5.6, 'w': 3.8, 'z0': 12.7, 'bend': (0.10, 0.018)}),
+    #   v318 (운전자 12/3 '11번도 길이 두 갈래인데 한 방향에서 갈래가 나눠지는 거임'): 네이버 149~0m — 가운데 넓은 분홍 한 차로('신갈' 글자 하나),
+    #   양옆 빗금 띠 너머 회색 길(왼쪽 = 오산 쪽, 오른쪽 = 다른 연결로)과 가드레일. 앞쪽 빗금 고어에서 왼쪽 회색은 왼쪽으로, 분홍은 오른쪽으로 휜다.
+    #   아주 높은 데서 내려다본 구도 (지평선이 그림 위)
+    'jxs_s564': dict(_lanes(_spot(1, 1, 6.5, {0: [(-0.12, -0.07, 6.0)], 1: [(0.15, 0.12, 6.0)], 3: [(0.25, 0.16, 6.0)]},
+                                  ((0.36, _BY[0], 0.56, _BY[1]), (0.58, _BY[0], 0.78, _BY[1])), lz=4.6, hatch=False),
+                            [(-7.2, -3.6, 0, 0.1), (-2.2, 2.2, 1), (3.4, 7.0, 3, 0.1)], (1,)),
+                     vy=-0.04, ly=0.86, arrow_z=(5.0, 6.6), skip=((0.34, 0.02, 0.79, 0.245),), side_hatch=((-3.6, 0, -2.2, 1, 8.2), (2.2, 1, 3.4, 3, 7.5))),
 }
 SHAPES.update(SPOTS)
 GO_N = {k: sum(1 for ln in v['lanes'] if ln[2] in v['go'] and len(ln) < 4) for k, v in SHAPES.items()}
@@ -294,13 +359,16 @@ def lane_za(ln):
     return ln[3] if len(ln) > 3 else None
 
 
+XOFF = 0.0   # v318 ys1: 소실점을 그림 가운데에서 옆으로 (네이버처럼 길 방향이 오른쪽으로 기운 구도, sh['vx'])
+
+
 def proj(X, Z):
-    return (W / 2 + F * X / Z, HZ + F * CAM_H / Z)
+    return (W / 2 + XOFF + F * X / Z, HZ + F * CAM_H / Z)
 
 
 def proj_h(X, Z, h):
     """땅에서 h m 높이의 점 (방음벽 윗선)"""
-    return (W / 2 + F * X / Z, HZ + F * (CAM_H - h) / Z)
+    return (W / 2 + XOFF + F * X / Z, HZ + F * (CAM_H - h) / Z)
 
 
 def shift(Z, side, sh):
@@ -423,7 +491,7 @@ def arrow_bend45(cx, z, side=1, sh=None):
         n1 = math.hypot(sx, sy) or 1.0
         sx, sy = sx / n1, sy / n1
     rx, ry = -sy, sx
-    k = F / z / 30.0
+    k = F / z / 30.0 * (sh.get('arrow_k', 1.0) if sh else 1.0)   # v318 ys1: 네이버처럼 작은 ↱
     Hh, wd, hl, hw = 92 * k, 10 * k, 27 * k, 22 * k
     ys, L = 0.12 * Hh, 0.30 * Hh
     ca, sa = (math.cos(math.radians(70)), math.sin(math.radians(70))) if up is not None else (math.sqrt(0.5), math.sqrt(0.5))
@@ -471,11 +539,25 @@ def draw_base(name):
     groups = lane_groups(sh)
     asphalt, green, white = (74, 79, 87), (0, 178, 80), (250, 250, 250)
     zs0 = sh.get('zs', ZS)
+    for ex in sh.get('extra', ()):
+        if ex['kind'] in ('road', 'grass'):   # v318: 땅 다각형은 차로 밑에
+            d.polygon([proj(X + shift(Z, ex.get('side', 0), sh), Z) for X, Z in ex['pts']], fill=asphalt if ex['kind'] == 'road' else (128, 170, 96))
     # 갈래마다 길 바닥 (어깨 0.8m) — 갈래가 시작하는 곳(ZS2 에서 생기는 갈래)부터
     for s, (x0, x1, za) in groups.items():
         d.polygon(strip(x0 - 0.8, x1 + 0.8, s, sh, za), fill=asphalt)
     fg = [g for g in groups.values() if g[2] <= Z0 + 0.01]
     allx0 = min(g[0] for g in fg); allx1 = max(g[1] for g in fg)
+    if sh.get('apart'):
+        allx1 = groups[1][1]   # v318 1060: 원주(2)는 맨 앞부터 따로 휜다 — 고어 앞 한 판은 인천 오른쪽 가장자리까지
+    yel = sh.get('yellow')
+    if yel or sh.get('opp'):
+        # v318 (네이버 신갈분기점 355m): 1차로 왼쪽에 노란 중앙선, 그 너머 밝은 회색 분리대와 맞은편 길 (opp = 분리대 폭 m, 서하남IC 는 넓게)
+        x0g = groups[0][0]
+        bw = sh.get('opp') or 0.8
+        d.polygon(strip(x0g - 14.0 - bw, x0g - 0.8 - bw, 0, sh), fill=(84, 88, 96))
+        d.polygon(strip(x0g - 0.8 - bw, x0g - 0.8, 0, sh), fill=(168, 172, 176))
+        for k in range(1, 4):
+            lane_line(x0g - 0.8 - bw - 0.6 - k * LW, 0, sh, True, d, white, 0.12)
     d.polygon(strip(allx0 - 0.8, allx1 + 0.8, 0, sh, Z0, zs0), fill=asphalt)   # 고어 앞은 한 판 (모든 차로가 곧게 나란히)
     r2 = sh.get('ramp2')
     if r2:
@@ -525,6 +607,8 @@ def draw_base(name):
     shared = set()
     for s1, (a0, a1, _za) in groups.items():
         for s2, (b0, b1, _zb) in groups.items():
+            if sh.get('apart') and {s1, s2} == {1, 2}:
+                continue   # v318: 인천 | 원주 는 맨 앞부터 실선 (각자 가장자리)
             if s1 != s2 and abs(a1 - b0) < 0.01:
                 shared.add((s1, 'r')); shared.add((s2, 'l'))
     zs2 = sh.get('zs2')
@@ -550,25 +634,27 @@ def draw_base(name):
             continue
         if ps == s:
             # v316 (운전자 12/3 '파란 버스전용차로도 그려 주기' — 네이버는 1·2차로 사이 선이 파란 점선): bus = 그 경계 차례(1 = 1·2차로 사이)
-            lane_line(x0, s, sh, True, d, (40, 110, 235) if sh.get('bus') == i else white, 0.16 if sh.get('bus') == i else 0.13)
+            bus = sh.get('bus') == i
+            lane_line(x0, s, sh, not (bus and sh.get('bus_solid')), d, (40, 110, 235) if bus else white, 0.16 if bus else 0.13)
         elif ps == 0 or s == 0:
             # v293 x41c (운전자가 네이버 신갈JC 원주 그림의 본선 | 출구 경계에 빨간 줄을 그어 보냄): 출구 차로는 맨 앞부터 실선으로 갈라져 그대로 휜다
             lane_line(x0, 0, sh, not sh.get('solid_split'), d, white, 0.2, Z0, zs0)
-        else:
+        elif not sh.get('apart'):
             lane_line(x0, 1, sh, True, d, white, 0.13, Z0, sh.get('zs2', ZS2))   # 출구 안 두 무리: 다시 갈리기 전까지는 같은 연결로
     # 노면 화살표: 앞쪽은 모두 곧게 (네이버 330m — 출구 차로도 아직 감속 차로). v293 x41c: 출구 차로는 오른쪽으로 꺾이는 ↱
     for li, ln in enumerate(sh['lanes']):
-        if lane_za(ln):
+        if lane_za(ln) or (sh.get('arrows_go_only') and ln[2] not in sh['go']):
             continue
         x0, x1, s = ln[:3]
         tn = sh.get('turn', {}).get(s, 0) or (li in sh.get('turn_lanes', ()))
         glyph = (lambda c, z: arrow_bend45(c, z, s, sh)) if sh.get('arrow45') else arrow_glyph
-        d.polygon(glyph((x0 + x1) / 2, 12.0) if tn else arrow_poly((x0 + x1) / 2, s, sh, 10.2, 14.5, 0), fill=white)
+        az = sh.get('arrow_z', (10.2, 14.5))   # v318 s564: 아주 가까운 글자 줄이면 화살표도 가깝게
+        d.polygon(glyph((x0 + x1) / 2, (az[0] + az[1]) / 2) if tn else arrow_poly((x0 + x1) / 2, s, sh, az[0], az[1], 0), fill=white)
     if sh.get('gore_hatch'):
         # v298 곳마다 그림: 본선 | 출구 고어 — 두 갈래 사이 벌어진 자리를 길 바닥으로 채우고 흰 빗금 (벌어짐 6m 까지, 네이버 판교JC·서하남IC)
         xb = [ln for ln in sh['lanes'] if ln[2] != 0][0][0]
         zg = zs0
-        while zg < zs0 + 120 and shift(zg, 1, sh) - shift(zg, 0, sh) < 6.0:
+        while zg < zs0 + 120 and shift(zg, 1, sh) - shift(zg, 0, sh) < sh.get('hatch_w', 6.0):
             zg += 0.5
         Zs = [z for z in zs() if zs0 < z < zg] + [zg]
         d.polygon([proj(xb + shift(z, 0, sh), z) for z in [zs0] + Zs] + [proj(xb + shift(z, 1, sh), z) for z in Zs[::-1]], fill=asphalt)
@@ -581,6 +667,66 @@ def draw_base(name):
                 a0, a1 = xb + shift(z, 0, sh) + 0.25, xb + shift(z, 1, sh) - 0.25
                 d.polygon([proj(a0, z), proj(a1, z + 1.6), proj(a1, z + 2.3), proj(a0, z + 0.7)], fill=white)
             z += 2.2
+    if yel:
+        lane_line(groups[0][0], 0, sh, False, d, (238, 190, 40), 0.17)
+    if sh.get('cushion'):
+        # v318 (네이버 신갈분기점): 고어 앞 끝 충격흡수대 — 노랑·검정 줄무늬 상자, 뒤로 주황 통
+        xb = [ln for ln in sh['lanes'] if ln[2] == 1][0][0] + shift(zs0, 0, sh)
+        for j, zc in enumerate((zs0 + 0.3, zs0 + 1.8, zs0 + 3.3)):
+            a, b = proj(xb - 0.45, zc), proj(xb + 0.45, zc)
+            t = proj_h(xb, zc, 1.1 if j == 0 else 0.9)[1]
+            d.rectangle([a[0], t, b[0], a[1]], fill=(240, 200, 20) if j == 0 else (235, 110, 30))
+            if j == 0:
+                hgt = a[1] - t
+                for q in range(4):
+                    y = t + hgt * (q + 0.5) / 4
+                    d.line([(a[0], y + hgt * 0.1), (b[0], y - hgt * 0.1)], fill=(20, 20, 20), width=max(2, int(hgt / 10)))
+    for ex in sh.get('extra', ()):
+        # v318 (13·15·16번 네이버 위에서 본 구도): 땅 위 다각형 — 'road' 길 바닥 · 'yhatch' 노란 빗금 섬 · 'whatch' 흰 빗금 · 'grass' 풀밭.
+        #   pts = [(X, Z), …] (갈래 side 의 휨을 따른다)
+        sd = ex.get('side', 0)
+        poly = [proj(X + shift(Z, sd, sh), Z) for X, Z in ex['pts']]
+        kind = ex['kind']
+        if kind in ('road', 'grass'):
+            continue
+        d.polygon(poly, fill=asphalt)
+        if kind in ('yhatch', 'whatch'):
+            col = (240, 196, 40) if kind == 'yhatch' else white
+            m = Image.new('L', (W, H)); ImageDraw.Draw(m).polygon(poly, fill=255)
+            lay = Image.new('RGB', (W, H), asphalt); dl = ImageDraw.Draw(lay)
+            for k in range(-W, 2 * W, 26):
+                dl.line([(k, 0), (k + H, H)], fill=col, width=9)
+            im.paste(lay, (0, 0), m)
+            d.line(poly + [poly[0]], fill=col, width=5)
+        for X0, Z0_, X1, Z1_, dash in ex.get('lines', ()):
+            pa, pb = proj(X0, Z0_), proj(X1, Z1_)
+            d.line([pa, pb], fill=white, width=4)
+    for xa, sa, xb, sb, zb in sh.get('side_hatch', ()):
+        # v318 s564 (네이버 수원신갈IC): 분홍 차로 양옆 빗금 띠 (갈래 사이 칠한 섬) — 두 갈래가 벌어지면 고어처럼 넓어진다 (zb 까지)
+        z = Z0
+        while z < zb:
+            a0, a1 = xa + shift(z, sa, sh) + 0.15, xb + shift(z, sb, sh) - 0.15
+            d.polygon([proj(a0, z), proj(a1, z + 0.9), proj(a1, z + 1.3), proj(a0, z + 0.4)], fill=white)
+            z += 0.9 if z < 8 else 1.4
+    if sh.get('wall_l'):
+        # v318 s538 (네이버 수원신갈IC 199m): 1차로 왼쪽 흰 실선 바로 너머 높은 콘크리트 벽 (길을 따라 휜다)
+        hw = sh['wall_l']
+        xl = groups[0][0] - 0.9
+        Zs = [z for z in zs() if z < 300]
+        top = [proj_h(xl + shift(z, 0, sh), z, hw) for z in Zs]
+        bot = [proj(xl + shift(z, 0, sh), z) for z in Zs]
+        d.polygon(bot + top[::-1], fill=(176, 178, 180))
+        d.line(top, fill=(140, 142, 146), width=4)
+    if sh.get('overpass'):
+        # v318 s538: 멀리 길 위로 가로지르는 고가 (콘크리트 띠 + 왼쪽 기둥)
+        zo = sh['overpass']
+        piers = sh.get('piers', (groups[0][0] - 3.0 + shift(zo, 0, sh),))   # v318 tc1: 기둥 자리 (X, m)
+        y0 = proj_h(0, zo, 9.0)[1]; y1 = proj_h(0, zo, 6.5)[1]
+        d.rectangle([0, y0, W, y1], fill=(150, 154, 160))
+        d.rectangle([0, y0 - 6, W, y0], fill=(120, 124, 130))
+        for X in piers:
+            px = proj(X, zo)[0]; pw = max(10, F * 1.0 / zo)
+            d.rectangle([px - pw, y1, px + pw, proj(0, zo)[1]], fill=(160, 162, 166))
     if sh.get('wall'):
         # v298 곳마다 그림 (네이버 수원신갈IC): 출구 오른쪽 가장자리를 따라 높은 투명 방음벽 (기둥 4m 마다)
         hw = sh['wall']
@@ -618,9 +764,18 @@ def draw_base(name):
         lane_line(xb, 9, fsh, False, d, white, 0.16, far['z0'] - 6.0)
         lane_line((xa + xb) / 2, 9, fsh, True, d, white, 0.12, far['z0'])
     gray = (120, 128, 138)
-    d.rectangle([BEAM[0] * W, BEAM[1] * H, BEAM[2] * W, BEAM[3] * H], fill=gray)
-    d.rectangle([0.035 * W, BEAM[1] * H, 0.055 * W, HZ + 40], fill=gray)
-    d.rectangle([0.945 * W, BEAM[1] * H, 0.965 * W, HZ + 40], fill=gray)
+    if sh.get('gantry') is False:
+        pass   # v318 tc1: 표지는 고가에 붙어 있다 (문형 틀 없음)
+    elif sh.get('pole'):
+        # v318 ys1 (네이버 여수사거리): 문형 틀 대신 두 표지 사이 기둥 하나 (팔 둘에 표지가 매달림)
+        px, pz = sh['pole']
+        bx = proj(px, pz)[0]
+        d.rectangle([bx - 9, BEAM[1] * H, bx + 9, proj(px, pz)[1]], fill=gray)
+    else:
+        d.rectangle([BEAM[0] * W, BEAM[1] * H, BEAM[2] * W, BEAM[3] * H], fill=gray)
+        leg = max(HZ + 40, 0.56 * H)   # v318: 지평선이 그림 위로 올라간 구도(s538)에서도 기둥은 땅까지
+        d.rectangle([0.035 * W, BEAM[1] * H, 0.055 * W, leg], fill=gray)
+        d.rectangle([0.945 * W, BEAM[1] * H, 0.965 * W, leg], fill=gray)
     for bx in sh.get('boards', (BOARD_L, BOARD_R)):
         x0, y0, x1, y1 = bx[0] * W, bx[1] * H, bx[2] * W, bx[3] * H
         d.rounded_rectangle([x0, y0, x1, y1], radius=10, fill=(11, 122, 67))
@@ -687,6 +842,21 @@ def _outer(sh, x0, x1):
     return (0.35 if left else OUTER), (0.35 if right else OUTER)
 
 
+def _dx(m, sh):
+    """v318 1060: AI 가 차로를 밑그림보다 오른쪽으로 그린 그림 — 색 바꿀 차로 자리를 그만큼 옆으로 (recolor_dx = 그림 폭 비율)"""
+    dx = sh.get('recolor_dx', 0.0) * W
+    if not dx:
+        return m
+    a = np.array(m)
+    out = np.zeros_like(a)
+    for y in range(a.shape[0]):
+        k = int(round(dx * max(0.0, (y - HZ) / (H - HZ))))   # 그림 아래쪽만 옮기고 지평선 쪽은 그대로 (AI 차로는 앞쪽에서만 비켜 있다)
+        out[y] = np.roll(a[y], k) if k else a[y]
+        if k > 0:
+            out[y, :k] = 0
+    return Image.fromarray(out)
+
+
 def route_region(name, size=(W, H)):
     use(name)
     sh = SHAPES[name]
@@ -697,6 +867,7 @@ def route_region(name, size=(W, H)):
         if s in sh['go'] and not lane_za(ln):
             el, er = _outer(sh, x0, x1)
             d.polygon(strip(x0 - el, x1 + er, s, sh, Z0, sh['paint_to']), fill=255)
+    m = _dx(m, sh)
     if size != (W, H):
         m = m.resize(size, Image.NEAREST)
     return np.array(m) > 0
@@ -707,11 +878,22 @@ LANE_SV = {'b': (0.85, 1.32), 'p': (0.62, 1.3)}
 TOP = (HZ - 10) / H    # 이 위(하늘·표지판)는 색을 바꾸지 않는다
 
 
+SKIP = ()   # v318: 색을 바꾸지 않는 칸 (보이는 띠 비율 x0, y0, x1, y1) — 지평선이 그림 위로 올라간 구도에서 표지판이 TOP 아래로 내려온다 (s564 밤 표지가 분홍)
+
+
+def _skip(p):
+    h, w = p.shape[:2]
+    for x0, y0, x1, y1 in SKIP:
+        ya, yb = int((CROP + y0 * (1 - CROP)) * h), int((CROP + y1 * (1 - CROP)) * h)
+        p[max(0, ya):yb, max(0, int(x0 * w)):int(x1 * w)] = False
+    return p
+
+
 def _paint(a):
     r, g, b = a[..., 0].astype(int), a[..., 1].astype(int), a[..., 2].astype(int)
     p = (g > 110) & (g - r > 70) & (g - b > 35)
     p[: int(TOP * a.shape[0])] = False
-    return p
+    return _skip(p)
 
 
 def _apply(hsv, mask, c, rgb):
@@ -759,6 +941,7 @@ def lane_region(name, k, size=(W, H)):
     d = ImageDraw.Draw(m)
     el, er = _outer(sh, x0, x1)
     d.polygon(strip(x0 - (el if k == 0 else 0.0), x1 + (er if k == len(go) - 1 else 0.0), s, sh, Z0, sh['paint_to']), fill=255)
+    m = _dx(m, sh)
     if size != (W, H):
         m = m.resize(size, Image.NEAREST)
     return m
@@ -773,7 +956,7 @@ def recolor_lanes(im, name, cols, ref=None):
     paint = _paint(a)
     hsv = np.array(out.convert('HSV'))
     hsvm = np.array(Image.fromarray(a).convert('HSV')) if ref is not None else hsv
-    kk = max(3, int(im.size[0] * 0.05) | 1)
+    kk = max(3, int(im.size[0] * SHAPES[name].get('recolor_grow', 0.05)) | 1)   # v318 1060: AI 가 인천 S 를 밑그림과 조금 다르게 — 더 넓게
     rimg = Image.fromarray((route_region(name, im.size) * 255).astype(np.uint8), 'L')
     full = np.array(rimg.filter(ImageFilter.MaxFilter(kk))) > 0
     far = np.array(rimg.filter(ImageFilter.MaxFilter(max(3, int(im.size[0] * 0.15) | 1)))) > 0   # v263: 지평선 둘레는 더 넓게 (recolor 와 같게)
@@ -791,6 +974,7 @@ def recolor_lanes(im, name, cols, ref=None):
     #   차로 영역 안에서만 (바깥 풀밭은 그대로)
     paint = paint | (np.any(regs, axis=0) & (hh >= 60) & (hh <= 116) & (ss_ >= 40) & (gg - rr > 14) & (gg - bb > 14))
     paint[: int(TOP * a.shape[0])] = False
+    paint = _skip(paint)
     xs = np.arange(im.size[0])[None, :].repeat(im.size[1], 0)
     # 차로 영역 밖 칠은 같은 줄에서 가운데가 가장 가까운 차로로 (예전엔 그림 전체 평균 가운데 — 원근으로 기운 차로에서 틀렸다)
     rowc = []
