@@ -6498,7 +6498,8 @@
     if (!g || !nav.guides || !nav.cum) return out;
     const last = nav.cum.length - 1;
     let k = nav.guides.indexOf(g), prev = g;
-    while (k >= 0 && out.length < 2) {
+    // 운전자 (2026-12-03) '3턴 다 안내 하지말고 지금 현재턴과 다음턴까지만': 이어지는 회전은 하나만 (예전 둘)
+    while (k >= 0 && out.length < 1) {
       const n = nav.guides[k + 1];
       if (!n) break;
       const act = SOON_ACT[turnKind(n)];
