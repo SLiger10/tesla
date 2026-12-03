@@ -24,7 +24,13 @@
   // 시험 페이지는 예전 시험이 보통 이름으로 남긴 보낼 함을 지운다 (이 주소에서 실제로 달린 기록은 없다 — 차는 Pages 주소)
   if (IS_TEST_PAGE) { try { SEND_KEYS.forEach((k) => localStorage.removeItem(NS + k)); } catch (e) { /* 저장소 막힘 */ } }
 
-  const PROXY_DEFAULT = 'https://tesla-nav.cy6789.workers.dev';
+  // 길안내 서버(Cloudflare Worker). 내 Worker 를 만들면 여기에 주소를 넣는다. 비어 있으면 서버 없이 동작
+  // (원작자 서버로는 아무 요청도 보내지 않는다)
+  const PROXY_DEFAULT = '';
+  // 서버가 없을 때 쓰는 네이버 지도 Client ID (지도 표시용 공개 값, 네이버 콘솔에 등록한 도메인에서만 동작)
+  const MAP_KEY_DEFAULT = 'distirmpjn';
+  // 서버가 없으면 요청이 바로 실패하도록 쓰는 주소 (.invalid 는 어디로도 연결되지 않는 예약 도메인)
+  const NO_SERVER = 'https://no-server.invalid';
   const DEFAULT_CENTER = { lat: 37.5658, lng: 126.9772 }; // 서울시청
   const LEAFLET_JS = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
   const LEAFLET_CSS = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';
@@ -70,7 +76,8 @@
     autoGo: store.get('autoGo') !== '0',
     tesla: true,   // 2026-11-14: 테슬라 모드가 유일한 화면 (예전 계기판 화면과 설정의 전환 스위치는 없앴다)
   };
-  const proxyUrl = () => (store.get('proxy') || PROXY_DEFAULT).replace(/\/+$/, '');
+  const hasServer = () => !!(store.get('proxy') || PROXY_DEFAULT);
+  const proxyUrl = () => (store.get('proxy') || PROXY_DEFAULT || NO_SERVER).replace(/\/+$/, '');
   // v172: 운영자 토큰 — 운전자 차에만 개발자 메뉴에서 한 번 넣는다(이 기기 localStorage). 있으면 진단 기록 올리기, 놓침 궤적,
   // 자동 카메라 점검 기록, 모든 사용자에게 바로 가는 고침을 보낸다. 없으면(공개 사용자) 궤적·자동 기록 없이 누른 신고만 보낸다
   const adminToken = () => store.get('adminToken') || '';
@@ -2010,6 +2017,7 @@
   // 길안내 서버에서 지도 키를 받는다. 통신이 잠깐 끊겨도 네이버 지도가 테스트 지도로 떨어지지 않게
   // 몇 번 다시 시도하고, 그래도 안 되면 마지막으로 받았던 키를 쓴다.
   async function fetchMapKey() {
+    if (!hasServer()) return MAP_KEY_DEFAULT;
     for (let i = 0; i < 3; i++) {
       try {
         const ctrl = new AbortController();
@@ -12819,7 +12827,7 @@
     $('#optRoute').value = prefs.routeOpt;
     $('#optAutoGo').checked = prefs.autoGo;
     camKmhShow();
-    $('#proxyInput').value = proxyUrl();
+    $('#proxyInput').value = hasServer() ? proxyUrl() : '';
     $('#camCount').textContent = cams.loaded ? cams.rows.length.toLocaleString('ko-KR') : '-';
     $('#camDate').textContent = cams.date || '-';
     renderCamFlags();
