@@ -37,7 +37,7 @@ def reading(text):
     """소리 만들 때 읽을 글: 숫자를 한글로 (g2pkk 는 '미터'·'시' 같은 단위 앞 숫자만 바꾸고 '제한속도 110입니다'의 110 은
     '일일영'으로 읽었다). 시계 방향은 고유어 ('12시 방향' → '열두 시 방향'), 나머지는 한자어 ('110' → '백십')"""
     t = re.sub(r'(\d+)시 방향', lambda m: NATIVE_HOUR[int(m.group(1))] + ' 시 방향', text)
-    t = re.sub(r'(\d+)\.(\d)', lambda m: ko_num(int(m.group(1))) + ' 점 ' + ko_num(int(m.group(2))), t)   # 5.1 → 오 점 일
+    t = re.sub(r'(\d+)\.(\d)', lambda m: ko_num(int(m.group(1))) + '쩜' + ko_num(int(m.group(2))), t)   # 5.1 → 오쩜일 (운전자 12/3 '오쩜으로')
     return re.sub(r'\d+', lambda m: ko_num(int(m.group(0))), t)
 
 
