@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s1'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -804,6 +804,7 @@
     if (n) out.push('n_' + n);
     return out;
   }
+  const VC_TIGHT = -40;   // ms, 음수면 앞 조각 끝과 겹친다
   function vcPlan(text) {
     if (!vc.keys) return null;
     // 이름 빼기: 표시한 이름과 바로 뒤 '까지'·'에서'
@@ -832,8 +833,9 @@
         const [a, b] = m[0].replace(/,/g, '').split('.');
         const ids = vcNum(Number(a));
         if (!ids) return null;
-        ids.forEach((id) => plan.push({ id, gap: 0 }));
-        if (b) { plan.push({ id: 'n_dot', gap: 0 }); for (const d of b) { if (d === '0') return null; plan.push({ id: 'n_' + d, gap: 0 }); } }
+        // 숫자 조각끼리·숫자와 바로 뒤 단위는 겹쳐 붙인다 ('오 점 일 킬로미터' → '오점일킬로미터', 운전자 2026-12-03 '좀 더 자연스럽게 붙여줘')
+        ids.forEach((id) => plan.push({ id, gap: VC_TIGHT }));
+        if (b) { plan.push({ id: 'n_dot', gap: VC_TIGHT }); for (const d of b) { if (d === '0') return null; plan.push({ id: 'n_' + d, gap: VC_TIGHT }); } }
         i += m[0].length;
         continue;
       }
@@ -920,7 +922,7 @@
         s.start(t);
         vc.sources.push(s);
         s.onended = () => { const at = vc.sources.indexOf(s); if (at >= 0) vc.sources.splice(at, 1); };
-        t += bufs[k].duration + (plan[k].gap || 40) / 1000;
+        t += bufs[k].duration + (plan[k].gap == null || plan[k].gap === 0 ? 40 : plan[k].gap) / 1000;
       }
       vc.busyUntil = t;
       vc.played++;
