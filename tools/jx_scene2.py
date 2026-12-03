@@ -1033,6 +1033,87 @@ def check(path, name):
     return (not why, ', '.join(why), round(float(go), 2), round(float(ot), 2))
 
 
+# v320 (운전자 12/3 3차 '길 휘어진 거랑 가는 방향 너무 달라'): 곳마다 그림 여덟 곳은 네이버 화면을 그대로 따라 그린 밑그림 (tools/jx_trace.py).
+#   그 이름은 아래 함수들이 jx_trace 로 넘긴다 (원근 차로 모형 대신 네이버 칠에서 찾은 경로 차로 자리)
+import jx_trace as _T  # noqa: E402
+
+
+def _wrap(fn, alt):
+    def f(name, *a, **k):
+        if name in _T.TRACE:
+            return alt(name, *a, **k)
+        return fn(name, *a, **k)
+    f.__doc__ = fn.__doc__
+    return f
+
+
+def _t_use(name=None):
+    global HZ, CAM_H, Z0, TOP, XOFF, SKIP
+    _use0(None)
+    HZ = _T.hz_px(name)
+    TOP = (HZ - 10) / H
+    SKIP = tuple(tuple(b) for b in _T.boards_vis(name))
+
+
+def _t_masks(name):
+    _t_use(name)
+    go = np.any(_T.go_masks(name), axis=0)
+    ot = _T.other_mask(name)
+    cut = int(HZ + 0.12 * (H - HZ))
+    go = go.copy(); go[:cut] = False
+    ot = ot & ~go
+    return go, ot
+
+
+def _t_route(name, size=(W, H)):
+    _t_use(name)
+    r = _T.route_full(name)
+    if any(g.get('vpoly') for g in _T.TRACE[name].get('go', ())):
+        r = np.any(_T.go_masks(name), axis=0)   # 그림에서 읽은 차로 칸이 있으면 그 칸 안만 (1060 원주 옆 덤불이 분홍)
+    m = Image.fromarray((r * 255).astype(np.uint8), 'L')
+    if size != (W, H):
+        m = m.resize(size, Image.NEAREST)
+    return np.array(m) > 0
+
+
+def _t_lane(name, k, size=(W, H)):
+    _t_use(name)
+    m = Image.fromarray((_T.go_masks(name)[k] * 255).astype(np.uint8), 'L')
+    if size != (W, H):
+        m = m.resize(size, Image.NEAREST)
+    return m
+
+
+def _t_check(path, name):
+    _t_use(name)
+    im = Image.open(path).convert('RGB').resize((W, H), Image.BILINEAR)
+    gr = is_green(np.asarray(im))
+    mg, mo = _t_masks(name)
+    go = gr[mg].mean() if mg.any() else 0
+    ot = gr[mo].mean() if mo.any() else 0
+    why = []
+    if go < 0.45:
+        why.append('경로 차로 초록 %.0f%%' % (go * 100))
+    if ot > 0.12:
+        why.append('다른 차로에 초록 %.0f%%' % (ot * 100))
+    return (not why, ', '.join(why), round(float(go), 2), round(float(ot), 2))
+
+
+_use0 = use
+use = _wrap(use, _t_use)
+draw_base = _wrap(draw_base, lambda n: (_t_use(n), _T.render(n))[1])
+lane_anchors = _wrap(lane_anchors, lambda n: _T.lane_anchors(n))
+boards_vis = _wrap(boards_vis, lambda n: _T.boards_vis(n))
+masks = _wrap(masks, _t_masks)
+route_region = _wrap(route_region, _t_route)
+lane_region = _wrap(lane_region, _t_lane)
+_check0 = check
+check = lambda path, name: (_t_check if name in _T.TRACE else _check0)(path, name)   # noqa: E731
+for _n, _t in _T.TRACE.items():
+    GO_N[_n] = len(_t.get('go') or [0])
+    SHAPES[_n].update(recolor_grow=0.02, recolor_dx=0.0)   # 예전 밑그림에 맞춘 넓은 칠 찾기는 쓰지 않는다 (차로 자리가 네이버 칠 그대로)
+
+
 def main():
     os.makedirs(REF, exist_ok=True)
     for name in SHAPES:
