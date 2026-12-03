@@ -4,6 +4,8 @@
 //   NCP_KEY             네이버 클라우드 Maps Client Secret
 //   NAVER_SEARCH_ID     (선택) 네이버 개발자센터 검색 API Client ID
 //   NAVER_SEARCH_SECRET (선택) 네이버 개발자센터 검색 API Client Secret
+//   NAVER_APIHUB_KEY_ID (선택) 네이버 클라우드 NAVER API HUB Client ID — 개발자센터 검색 API 신규 발급이 끝나서(2026-07-31) 새로 받는 키
+//   NAVER_APIHUB_KEY    (선택) 네이버 클라우드 NAVER API HUB Client Secret. 둘 다 있으면 장소 검색에 이것을 먼저 쓴다
 //   EX_KEY              (선택) 한국도로공사 고속도로 공공데이터 포털(data.ex.co.kr) 인증키 — 하이패스 차로 번호
 // 를 Secret 으로 넣는다.
 // 진단 기록 저장(선택): Bindings 에 KV namespace 를 변수명 LOGS 로 연결한다. 기록은 30일 뒤 자동 삭제.
@@ -598,7 +600,7 @@ export default {
       return json({
         ok: true,
         ncp: !!(env.NCP_KEY_ID && env.NCP_KEY),
-        search: !!(env.NAVER_SEARCH_ID && env.NAVER_SEARCH_SECRET),
+        search: !!((env.NAVER_APIHUB_KEY_ID && env.NAVER_APIHUB_KEY) || (env.NAVER_SEARCH_ID && env.NAVER_SEARCH_SECRET)),
         logs: !!env.LOGS,
         hipass: !!env.EX_KEY,
         autoFix: !!ipSalt(env),
@@ -1372,11 +1374,20 @@ export default {
       if (url.pathname === '/search') {
         const query = (p.get('query') || '').slice(0, 100);
         if (!query) return json({ error: 'query' }, 400, cors);
-        if (!env.NAVER_SEARCH_ID || !env.NAVER_SEARCH_SECRET) return json({ items: [], note: 'search api not configured' }, 200, cors);
+        const hub = !!(env.NAVER_APIHUB_KEY_ID && env.NAVER_APIHUB_KEY);
+        if (!hub && (!env.NAVER_SEARCH_ID || !env.NAVER_SEARCH_SECRET)) return json({ items: [], note: 'search api not configured' }, 200, cors);
         const qs = new URLSearchParams({ query, display: '5', sort: 'random' });
-        const r = await upstream('https://openapi.naver.com/v1/search/local.json?' + qs, {
-          'X-Naver-Client-Id': env.NAVER_SEARCH_ID, 'X-Naver-Client-Secret': env.NAVER_SEARCH_SECRET,
-        });
+        let r;
+        if (hub) {
+          // NAVER API HUB 지역 검색: 파라미터·응답은 예전 개발자센터 API 와 같고 주소와 인증 헤더만 다르다
+          const hubHeaders = { 'X-NCP-APIGW-API-KEY-ID': env.NAVER_APIHUB_KEY_ID, 'X-NCP-APIGW-API-KEY': env.NAVER_APIHUB_KEY };
+          r = await upstream('https://naverapihub.apigw.ntruss.com/search/v1/local?' + qs, hubHeaders);
+          if (r.status === 404) r = await upstream('https://naverapihub.apigw.ntruss.com/search/v1/local.json?' + qs, hubHeaders);
+        } else {
+          r = await upstream('https://openapi.naver.com/v1/search/local.json?' + qs, {
+            'X-Naver-Client-Id': env.NAVER_SEARCH_ID, 'X-Naver-Client-Secret': env.NAVER_SEARCH_SECRET,
+          });
+        }
         if (!r.ok) return json({ error: 'upstream', status: r.status, message: brief(r.data) }, 502, cors);
         const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
         const strip = (s) => (s || '').replace(/<[^>]+>/g, '')
