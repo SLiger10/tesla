@@ -73,6 +73,7 @@ FIXED = [
     ('f_test', '음성 안내 테스트입니다.'),
     ('f_about', '약'),
     ('f_takes', '걸립니다.'),
+    ('f_takes2', '소요됩니다.'),   # 운전자 12/3 '걸립니다 말고 소요됩니다'
     ('f_hipass', '하이패스 차로를 이용하세요'),
     ('f_tollgate', '톨게이트'),
     ('f_toll', '통행료'),
@@ -151,11 +152,11 @@ for n in range(10, 1000):
 
 # 8. 걸리는 시간 통째 (운전자 2026-12-03 '약 10분 이것도 이상해'): app.js routeStartSpeech '약 N분 걸립니다.' · '약 H시간 M분 걸립니다.'
 for m in range(1, 60):
-    add('tm_%d' % m, '약 %d분 걸립니다.' % m, 'time')
-    add('tmr_%d' % m, '%d분 걸립니다.' % m, 'time')
+    add('tm_%d' % m, '약 %d분 소요됩니다.' % m, 'time')
+    add('tmr_%d' % m, '%d분 소요됩니다.' % m, 'time')
 for h in range(1, 13):
     add('th_%d' % h, '약 %d시간' % h, 'time')
-    add('thx_%d' % h, '약 %d시간 걸립니다.' % h, 'time')
+    add('thx_%d' % h, '약 %d시간 소요됩니다.' % h, 'time')
 
 # 소리 묶음 판·만든 날·메모는 지금 파일 것을 이어 쓴다 (소리를 만드는 tools/gen_voice_google.py 가 바꾼다)
 try:
