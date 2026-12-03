@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s1'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s2'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -6953,7 +6953,7 @@
     return { name: name || '톨게이트', fare: m ? m[2].trim() : '' };
   }
   // v278: 음성 문장의 이름(목적지·장소·방면·톨게이트 이름)은 NM() 으로 표시 — speechSynthesis 는 그대로 읽고, 녹음 조각 말은 뺀다
-  const routeStartSpeech = (name, total, ms) => '경로 안내를 시작합니다. ' + NM(name) + '까지 ' + spokenDist(total) + ', 약 ' + fmtMin(ms) + ' 걸립니다.';
+  const routeStartSpeech = (name, total, ms) => '경로 안내를 시작합니다. ' + NM(name) + '까지 ' + (total >= 1000 ? Math.round(total / 1000) + '킬로미터' : spokenDist(total)) + ', 약 ' + fmtMin(ms) + ' 걸립니다.';
   function markGuide(s) {
     let t = String(s || '').replace(/'[^']*'\s*방면으로\s*/g, (m) => NM(m.trim()) + ' ');
     const m = /^(.+?)에서\s+/.exec(t);
