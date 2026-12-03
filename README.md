@@ -533,6 +533,23 @@
   - '우리만 있음'은 지우지 않았습니다. 그중 여럿은 네이버가 그 자리에서 배지를 보였는데 멈춘 거리 때문에 못 맞춘 것입니다.
 - **시험:** S179 — 19곳이 제 방향에서 네이버와 같은 제한·종류 띠로 뜨고 반대 방향에서는 안 뜨는지, #3183·#3102 가 60 인지 봅니다. S139 는 운전자 지점 46줄(모두 네이버 확인, 어린이 5)로 바꿨습니다.
 
+## 안내 음성을 Google 음성으로 바꾸기 (준비, 2026-12-03)
+
+테슬라에서 들리는 안내 음성(`audio/voice/` 조각 361개)을 MeloTTS 대신 Google Cloud Text-to-Speech 로 다시 만든다.
+
+- 스크립트: `tools/gen_voice_google.py` (파이썬 표준 라이브러리 + ffmpeg).
+- 키: Google Cloud 프로젝트 `tesla-nav` 의 API 키 (Cloud Text-to-Speech API 로만 제한).
+  - 클라우드 세션: 작업 환경 `tesla-nav` 의 네트워크 비밀값으로 넣는다. 호스트 `texttospeech.googleapis.com`, 헤더 `X-Goog-Api-Key`. 키를 넣은 뒤 새 세션부터 쓰인다.
+  - 내 PC: 환경 변수 `GOOGLE_TTS_KEY`.
+  - 키 값은 저장소·채팅·기록에 남기지 않는다.
+- 순서:
+  1. `python3 -I tools/gen_voice_google.py --list` — 쓸 수 있는 한국어 목소리
+  2. `python3 -I tools/gen_voice_google.py --sample` — 목소리 몇 개로 같은 안내 문장 샘플 → `samples/voice/` (저장소에 올리지 않음)
+  3. 운전자가 목소리를 고르면 `python3 -I tools/gen_voice_google.py --voice <이름> --rate 1.1` — 361개를 다시 만들고 `data/voice_clips.json` 의 `audio` 판을 바꾼다(앱이 새 소리를 받는다)
+  4. 설정 '정보'의 'MeloTTS (MIT License)' 표시도 고른 목소리로 바꾼다.
+- 앞뒤 무음을 자르고, 한 목소리의 모든 조각에 같은 크기 보정을 줘 평균 -16 LUFS · 최고 -1 dBFS, 24 kHz 모노 MP3 (예전 판과 같은 틀).
+- PC·휴대폰처럼 브라우저 음성이 있는 곳은 여전히 기기 목소리로 읽는다. 조각 목소리를 PC 에서 들으려면 `?vc=2`.
+
 ## 녹음 조각 오프라인 저장 고침 · MeloTTS 표시 (v279, 2026-11-28)
 
 - **오프라인 저장:** v278 은 조각을 Cache Storage 에 넣지 못했습니다. 응답 본문을 읽기 시작한 뒤 복사해서 저장이 말없이 빠졌습니다. 그래서 브라우저 HTTP 캐시(10분)가 지나면 터널에서 말하지 못할 수 있었습니다.

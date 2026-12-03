@@ -5,3 +5,6 @@ __pycache__/
 
 # v278 음성 조각: 만들다 만 파일만 뺀다 (운전자가 견본을 듣고 '오케이')
 audio/voice/*.part
+
+# Google 음성 샘플 (tools/gen_voice_google.py --sample)
+samples/
