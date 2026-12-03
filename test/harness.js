@@ -9410,7 +9410,7 @@
     const ok3 = h.shown && h.shape === 'jxs_1021' && /^jxs_1021_day__.*_p\.webp$/.test(h.src) && h.lanes === '분당,판교,수지,*부산대전,*부산수원' &&
       /대전/.test(h.b1) && /신갈분기점/.test(h.b1) && /분당/.test(h.b2) && /수지/.test(h.b2) && ii.shape !== 'jxs_1021';
     const jj = (r.j || {}).real || {}, kk = (r.k || {}).real || {};
-    const ok4 = jj.shown && jj.shape === 'jxs_tc1' && /^jxs_tc1_day__.*_p\.webp$/.test(jj.src) && jj.lanes === '용인,용인,*분당,수서' && /분당/.test(jj.b1 + jj.b2) && /수서/.test(jj.b1 + jj.b2) && !jj.hwy &&
+    const ok4 = jj.shown && jj.shape === 'jxs_tc1' && /^jxs_tc1_day(fix)?__.*_p.webp$/.test(jj.src) && jj.lanes === '용인,용인,*분당,수서' && /분당/.test(jj.b1 + jj.b2) && /수서/.test(jj.b1 + jj.b2) && !jj.hwy &&
       kk.shown && kk.shape === 'jxs_tc2' && /^jxs_tc2_day__.*_b\.webp$/.test(kk.src) && kk.lanes === '판교,판교,*용인' && /용인/.test(kk.b1) && /판교/.test(kk.b2) && !kk.hwy;
     const ll = (r.l || {}).real || {}, mm = (r.m || {}).real || {}, nn = (r.n || {}).real || {};
     const ok5 = ll.shown && ll.shape === 'jxs_s339' && /^jxs_s339_day__.*_p\.webp$/.test(ll.src) && /^(일산안양,){4,5}\*대전판교(,\*대전판교)?$/.test(ll.lanes) && /대전/.test(ll.b1) &&

@@ -1046,15 +1046,93 @@ for _id, (_t, _g, _b) in JXS_SPOT.items():
         _e = _e.replace("seen from the driver's eye just above the road, looking straight down the lanes", 'seen from high above the road like a navigation junction view, looking down the lanes')
     JXS['jxs_%s_day' % _id] = (('ref/jxs_%s.png' % _id,), _e % _t, JX_DAY)
     JXS['jxs_%s_night' % _id] = (('ref/jxs_%s.png' % _id,), _NIGHT_HEAD + _e % _t, JX_NIGHT)
+# v320 (운전자 12/3 3차 '길 휘어진 거랑 가는 방향 너무 달라 제대로 좀 봐줘'): 여덟 곳은 네이버 화면을 그대로 따라 칠한 밑그림(tools/jx_trace.py)을
+#   '그대로 베껴' 그리게 한다 — 길 가장자리·휘는 자리·갈라지는 높이를 옮기지 말 것
+JXT_EDIT = ('Redraw image 1 as a finished junction view for the guidance panel of a premium Korean car navigation app, in the polished 3D '
+            'computer-graphics style of a Korean navigation junction view: a clean, realistic CG render seen from high above the road, not a photo '
+            'and not flat vector art. Image 1 is an exact flat-colour TRACING of the real junction view. TRACE IT EXACTLY: keep the same square '
+            'framing and the same high camera; every road edge, lane line, curve, island, kerb and the exact place where each road bends or splits must '
+            'stay exactly where image 1 has it. Do not straighten, bend, widen, narrow, move or add any road, lane, island, gore or hatching, and do not '
+            'remove any. %s'
+            'Colours in image 1: dark grey = asphalt; white = lane lines, road arrows and hatching; yellow = yellow lines and yellow hatching; blue line = '
+            'bus lane line; light grey = concrete barrier, kerb, sidewalk, wall or overpass; light green = grass; dark green = trees; bright green = the '
+            'route lanes. Route highlight: keep exactly the bright green lanes filled with solid bright green (#00C853), with the same white arrows on '
+            'them; no other road surface may be green. Keep every white road arrow exactly as drawn (same kind, same direction). Sign boards: keep them '
+            'exactly where and as big as image 1 has them, as plain %s boards with a thin white inner border, completely BLANK: no text, letters, '
+            'numbers, arrows or symbols on them (the app writes the text). The top quarter of the image is cropped away by the app: keep it plain sky. '
+            'Keep the bottom part of every lane (where the app writes the lane names) plain lane surface with no painted words. Add realism only in '
+            'textures and scenery: fine asphalt texture, metal guard rails, kerbs, grass and trees, distant apartment blocks and low hills. No cars, '
+            'no people, no text anywhere, no logos, no route shields, no watermark. ')
+_GREEN_B, _BLUE_B = 'dark-green Korean expressway direction (#0B7A43)', 'blue Korean city road direction (#1654BE)'
+JXT_SPOT = {
+    'ys1': ('A wide city arterial road at an intersection. The grey through lanes run STRAIGHT (no curve) from the bottom left towards the vanishing '
+            'point a little right of the centre, with a yellow centre line on the far left and a blue dashed bus lane line. The rightmost lane, the '
+            'green route, runs straight up right beside them, separated only by a thick white dashed line (no hatched gore, no island between them), '
+            'and at about two thirds of the way down it turns RIGHT around a rounded kerb corner just below the sign pole and leaves at the right '
+            'edge. Right of the green lane a wide grey sidewalk kerb with a yellow edge line. One sign pole between the two boards. ', _GREEN_B),
+    '1060': ('An expressway junction seen from high above. Four grey lanes on the left run straight up to the far end under the sign boards. Right '
+             'of them, behind a solid white line, two green lanes make a smooth S: up and slightly left past a small hatched gore with a yellow-black '
+             'crash cushion and a grass island, then sweeping to the right towards the right edge. The third green lane on the far right starts at '
+             'the bottom right corner and runs right next to the second green lane, separated only by a double dashed line, and leaves at the right '
+             'edge at mid height; its arrow is a straight arrow along its lane. ', _GREEN_B),
+    '839': ('An expressway seen from slightly above. Four grey lanes curve gently to the right towards the sign boards. The two green lanes on the '
+            'right split off at a white-hatched gore and sweep strongly to the right, leaving the picture at the right edge at mid height. Outside '
+            'the green lanes there is only a narrow shoulder and a guard rail: no other lane. ', _GREEN_B),
+    's538': ('An expressway behind a toll gate, seen from high above. The three grey lanes go up and then curve to the LEFT under a distant '
+             'overpass. The green lane on the right goes up beside a tall sound wall and, at the middle of the picture, turns RIGHT behind the '
+             'wall; a short white-hatched gore lies between the grey lanes and the green lane where they part. A tall concrete wall on the far left. ',
+             _GREEN_B),
+    's564': ('ONE wide ramp seen from high above: in the lower two thirds the wide green lane is in the middle with white ladder hatching strips '
+             'and dark grey shoulders on both sides, all side by side as one road. Just below the sign boards this road splits in two: the green '
+             'lane curves away to the RIGHT and the grey part on the left curves away to the LEFT. Guard rails and grass on both sides. ', _GREEN_B),
+    's151': ('A city arterial road seen from high above. Three grey lanes go straight towards a distant overpass, with a yellow centre line and a '
+             'yellow-hatched island on the left. The two green lanes on the right run up right beside the third grey lane (only a short thick '
+             'dashed line between them) and then turn RIGHT in a wide curve, leaving at the right edge; a yellow-hatched triangle island lies above '
+             'them and a rounded kerb with a yellow line at the bottom right. ', _GREEN_B),
+    'tc1': ('A city road seen from high above, with a wide overpass crossing the whole picture far ahead and the blue sign board fixed to the front '
+            'of the overpass. Two grey lanes on the left with a yellow centre line; then a white-bordered teardrop-shaped hatched island in the '
+            'middle that starts as a point in the lower part and widens up to a crash cushion at the overpass pier; the green lane right of the '
+            'island goes straight up under the overpass; one more grey lane on the right; right of it open asphalt with yellow road markings, '
+            'not grass. ', _BLUE_B),
+    'tc2': ('A city road at a wide intersection seen from high above. Two grey lanes go straight up between solid white lines to a stop line. The '
+            'green lane on their right runs straight up along that solid white line and then turns RIGHT around the intersection corner, leaving '
+            'at the right edge. Right of the green lane yellow ladder hatching on the asphalt, then a kerb, grass and trees. One sign pole on the '
+            'right with a long arm holding both blue boards. ', _BLUE_B),
+}
+for _id, (_g, _bc) in JXT_SPOT.items():
+    JXS['jxs_%s_day' % _id] = (('ref/jxs_%s.png' % _id,), JXT_EDIT % (_g, _bc), JX_DAY)
+# v320 부모 세션 대조 (운전자 3차 표시와 하나씩): 고른 낮 그림에서 한 곳만 고친다
+_KEEP = (' Keep EVERYTHING else exactly identical, pixel for pixel: the camera, every lane, lane line, curve, island, kerb, the green lane '
+         'paint, every other arrow, the sign boards (blank) and the scenery. ')
+JXS['jxs_tc1_dayfix'] = (('ai/jxs_tc1_day__sunburst26t__1.png',),
+                         'Edit this junction view. Change ONLY ONE thing: the white road arrow in the rightmost grey lane (the lane right of the '
+                         'green lane, near the bottom right) is now a straight-ahead arrow; redraw it as a right-turn arrow: its shaft points straight '
+                         'up along that lane and its head bends to the RIGHT (the Korean road marking for turning right, like the symbol ↱), '
+                         'white, the same size and in the same place.' + _KEEP, JX_DAY)
+# v321 (운전자 12/3 17번에 빨간 X — 표지 기둥 왼쪽 빗금 표시 위쪽 끝): AI 가 그 위에 네이버에 없는 분리대와 갈라지는 차로를 세웠다
+JXS['jxs_ys1_dayfix'] = (('ai/jxs_ys1_day__s55t__1.png',),
+                         'Edit this junction view. Change ONLY these things. (1) Just left of the sign pole, at the far end of the flat white-bordered '
+                         'parallelogram with diagonal hatching painted on the road, there is a raised brown concrete median / barrier that rises and runs '
+                         'far into the distance, with a separate lane splitting off to its right. REMOVE that barrier and that extra lane completely: the '
+                         'marking is only flat white paint on the asphalt (white border and diagonal hatching), nothing stands on it, and right of it the '
+                         'right edge of the main road (a thick white dashed line) simply follows the main road as it curves gently to the left in the '
+                         'distance. (2) At the foot of the sign pole, on the kerb corner just above the green lane, add one orange traffic drum, a small '
+                         'black-and-yellow striped crash cushion and two thin orange delineator posts. (3) The chevron markings inside the green lane are '
+                         'clean, smooth, slightly lighter green chevrons with crisp straight edges (no jagged edges, no specks).' + _KEEP, JX_DAY)
+JXS['jxs_839_dayfix'] = (('ai/jxs_839_day__flare26t__2.png',),
+                         'Edit this junction view. Change ONLY ONE thing: at the bottom right, outside the solid white edge line of the rightmost green '
+                         'lane, there are short white dash pieces on the shoulder and kerb that look like another lane. Remove them: the strip right of '
+                         'that solid white edge line is one plain dark asphalt shoulder and then a plain grey concrete kerb under the guard rail, with no '
+                         'white dashes and no other lane.' + _KEEP, JX_DAY)
 # v316 (운전자 12/3 '낮 밤 그림이 많이 달라져버리는데 말 그대로 같은 그림에서 낮과 밤만 바뀌게'): 고른 낮 그림을 그대로 밤으로 — 곳마다
 #   NIGHT_FROM_DAY 에 고른 낮 그림(tools/icon-src/ai 의 png)을 적으면 'jxs_<id>_nightd' 칸이 생긴다
 NIGHT_FROM_DAY = {
-    's564': 'jxs_s564_day__flare26m__1.png', '839': 'jxs_839_day__flare26m__2.png', 's151': 'jxs_s151_day__flare26m__2.png',
-    's159': 'jxs_s159_day__flare26y__1.png', '1021': 'jxs_1021_day__sunburst26e__1.png', 's538': 'jxs_s538_day__flare26m__1.png',
-    'tc2': 'jxs_tc2_day__s55m__1.png', 'tc1': 'jxs_tc1_day__sunburst26m__1.png',
+    's564': 'jxs_s564_day__flare26t__1.png', '839': 'jxs_839_dayfix__flare26t__1.png', 's151': 'jxs_s151_day__sunburst26t__1.png',
+    's159': 'jxs_s159_day__flare26y__1.png', '1021': 'jxs_1021_day__sunburst26e__1.png', 's538': 'jxs_s538_day__sunburst26t__1.png',
+    'tc2': 'jxs_tc2_day__sunburst26t__1.png', 'tc1': 'jxs_tc1_dayfix__flare26t__2.png',
     '1020': 'jxs_1020_day__s55y__1.png', '1020k': 'jxs_1020k_day__flare26y__1.png', '303': 'jxs_303_day__flare26y__1.png',
-    'ys1': 'jxs_ys1_day__flare26m__2.png',
-    '1060': 'jxs_1060_day__flare26m__1.png', 'n222': 'jxs_n222_day__flare26y__1.png', 's339': 'jxs_s339_day__flare26y__1.png',
+    'ys1': 'jxs_ys1_dayfix__sunburst26t__2.png',
+    '1060': 'jxs_1060_day__sunburst26t__1.png', 'n222': 'jxs_n222_day__flare26y__1.png', 's339': 'jxs_s339_day__flare26y__1.png',
 }
 _NIGHTD = (_NIGHT_HEAD + 'Redraw THIS EXACT picture as the same scene at night. Keep everything else identical: the camera, every lane and lane '
            'line, the coloured lane paint, every white road arrow exactly as drawn, the gore hatching, kerbs, grass, guardrails, walls, the gantry and '
@@ -1127,6 +1205,8 @@ MODELS['flare26q'], MODELS['sunburst26q'] = MODELS['flare26e'], MODELS['sunburst
 MODELS['flare26y'], MODELS['sunburst26y'], MODELS['s55y'] = MODELS['flare26e'], MODELS['sunburst26e'], MODELS['s55']   # v316 운전자 16곳 검토 다시 그림 (12/3 밤)
 MODELS['s55z'] = MODELS['s55']   # v315 1060 카메라 오른쪽으로 3m 밑그림 — 앞 s55s 그림을 덮어쓰지 않게
 MODELS['flare26m'], MODELS['sunburst26m'], MODELS['s55m'] = MODELS['flare26e'], MODELS['sunburst26e'], MODELS['s55']   # v318 1060 원주 따로 · 위에서 본 구도 (운전자 12/3 7·8번 다시)
+MODELS['flare26t'], MODELS['sunburst26t'], MODELS['s55t'] = MODELS['flare26e'], MODELS['sunburst26e'], MODELS['s55']   # v320 네이버 따라 칠한 밑그림 (운전자 12/3 3차)
+MODELS['flare26w'] = MODELS['flare26e']   # v320 고친 낮 그림(12번 갓길 · 15번 ↱)을 밤으로 — 앞 밤 그림을 덮어쓰지 않게
 MODELS['s55s'] = MODELS['s55']   # v298c 1060 인천 길 S자(오른쪽 → 왼쪽) 밑그림 — 앞 s55 그림을 덮어쓰지 않게
 MODELS['flare26v'], MODELS['sunburst26v'] = MODELS['flare26e'], MODELS['sunburst26e']      # 초록 길·입체감 (2026-11-15)
 MODELS['flare26s'], MODELS['sunburst26s'] = MODELS['flare26e'], MODELS['sunburst26e']      # 분기점 그림 파란 빛 은은하게

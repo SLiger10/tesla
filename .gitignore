@@ -8,3 +8,6 @@ audio/voice/*.part
 
 # Google 음성 샘플 (tools/gen_voice_google.py --sample)
 samples/
+
+# v320 네이버 화면 (밑그림 따라 그리기 원본, 올리지 않는다)
+tools/icon-src/naver/

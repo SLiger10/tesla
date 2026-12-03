@@ -878,6 +878,7 @@ LANE_SV = {'b': (0.85, 1.32), 'p': (0.62, 1.3)}
 TOP = (HZ - 10) / H    # 이 위(하늘·표지판)는 색을 바꾸지 않는다
 
 
+_TRACED = ('jxs_ys1', 'jxs_1060', 'jxs_839', 'jxs_s538', 'jxs_s564', 'jxs_s151', 'jxs_tc1', 'jxs_tc2')   # v320 네이버를 따라 칠한 밑그림 (아래 jx_trace)
 SKIP = ()   # v318: 색을 바꾸지 않는 칸 (보이는 띠 비율 x0, y0, x1, y1) — 지평선이 그림 위로 올라간 구도에서 표지판이 TOP 아래로 내려온다 (s564 밤 표지가 분홍)
 
 
@@ -995,14 +996,25 @@ def recolor_lanes(im, name, cols, ref=None):
             continue
         own = regs[k] | (full & ~np.any(regs, axis=0) & (dist[k] <= dmin))
         mask = own & paint
+        if name in _TRACED and c != 'n' and ((_T.TRACE[name].get('go') or [{}] * (k + 1))[k]).get('fill'):
+            # v320 (부모 세션: 7번 '원주' 높이에서 분홍 가장자리가 울퉁불퉁): AI 가 그 차로 일부를 회색으로 그렸다 — 차로 칸 안 아스팔트도 칠해 흰 실선까지 매끈하게
+            asp = (ss_ < 70) & (vv > 35) & (vv < 175) & (rr < 175)
+            mask = mask | (regs[k] & asp)
         if c == 'n':
             grey.append(mask)
             continue
         _apply(hsv, mask, c, None)
     res = np.array(Image.fromarray(hsv, 'HSV').convert('RGB'))
+    base = np.array([78, 83, 91])
+    if name in _TRACED and grey:
+        # v320 (부모 세션: 밤 그림의 회색으로 바꾼 차로가 본선보다 푸르스름): 그 그림 본선 아스팔트의 색으로 (밝기는 칠의 밝기를 따른다)
+        ot = np.array(Image.fromarray((masks(name)[1] * 255).astype(np.uint8)).resize(im.size, Image.NEAREST)) > 0
+        rgb0 = np.asarray(out)
+        if ot.sum() > 200:
+            base = np.median(rgb0[ot], axis=0) / 0.85
     for mask in grey:
         v = np.asarray(out.convert('HSV'))[..., 2][mask].astype(float)
-        res[mask] = (np.array([78, 83, 91])[None, :] * (0.7 + 0.3 * v[:, None] / 255.0)).astype(np.uint8)
+        res[mask] = np.clip(base[None, :] * (0.7 + 0.3 * v[:, None] / 255.0), 0, 255).astype(np.uint8)
     return Image.fromarray(res)
 
 
@@ -1031,6 +1043,87 @@ def check(path, name):
         if inner.mean() < 0.35:
             why.append('%s 표지판 자리 초록 %.0f%%' % (nm, inner.mean() * 100))
     return (not why, ', '.join(why), round(float(go), 2), round(float(ot), 2))
+
+
+# v320 (운전자 12/3 3차 '길 휘어진 거랑 가는 방향 너무 달라'): 곳마다 그림 여덟 곳은 네이버 화면을 그대로 따라 그린 밑그림 (tools/jx_trace.py).
+#   그 이름은 아래 함수들이 jx_trace 로 넘긴다 (원근 차로 모형 대신 네이버 칠에서 찾은 경로 차로 자리)
+import jx_trace as _T  # noqa: E402
+
+
+def _wrap(fn, alt):
+    def f(name, *a, **k):
+        if name in _T.TRACE:
+            return alt(name, *a, **k)
+        return fn(name, *a, **k)
+    f.__doc__ = fn.__doc__
+    return f
+
+
+def _t_use(name=None):
+    global HZ, CAM_H, Z0, TOP, XOFF, SKIP
+    _use0(None)
+    HZ = _T.hz_px(name)
+    TOP = (HZ - 10) / H
+    SKIP = tuple(tuple(b) for b in _T.boards_vis(name))
+
+
+def _t_masks(name):
+    _t_use(name)
+    go = np.any(_T.go_masks(name), axis=0)
+    ot = _T.other_mask(name)
+    cut = int(HZ + 0.12 * (H - HZ))
+    go = go.copy(); go[:cut] = False
+    ot = ot & ~go
+    return go, ot
+
+
+def _t_route(name, size=(W, H)):
+    _t_use(name)
+    r = _T.route_full(name)
+    if any(g.get('vpoly') for g in _T.TRACE[name].get('go', ())):
+        r = np.any(_T.go_masks(name), axis=0)   # 그림에서 읽은 차로 칸이 있으면 그 칸 안만 (1060 원주 옆 덤불이 분홍)
+    m = Image.fromarray((r * 255).astype(np.uint8), 'L')
+    if size != (W, H):
+        m = m.resize(size, Image.NEAREST)
+    return np.array(m) > 0
+
+
+def _t_lane(name, k, size=(W, H)):
+    _t_use(name)
+    m = Image.fromarray((_T.go_masks(name)[k] * 255).astype(np.uint8), 'L')
+    if size != (W, H):
+        m = m.resize(size, Image.NEAREST)
+    return m
+
+
+def _t_check(path, name):
+    _t_use(name)
+    im = Image.open(path).convert('RGB').resize((W, H), Image.BILINEAR)
+    gr = is_green(np.asarray(im))
+    mg, mo = _t_masks(name)
+    go = gr[mg].mean() if mg.any() else 0
+    ot = gr[mo].mean() if mo.any() else 0
+    why = []
+    if go < 0.45:
+        why.append('경로 차로 초록 %.0f%%' % (go * 100))
+    if ot > 0.12:
+        why.append('다른 차로에 초록 %.0f%%' % (ot * 100))
+    return (not why, ', '.join(why), round(float(go), 2), round(float(ot), 2))
+
+
+_use0 = use
+use = _wrap(use, _t_use)
+draw_base = _wrap(draw_base, lambda n: (_t_use(n), _T.render(n))[1])
+lane_anchors = _wrap(lane_anchors, lambda n: _T.lane_anchors(n))
+boards_vis = _wrap(boards_vis, lambda n: _T.boards_vis(n))
+masks = _wrap(masks, _t_masks)
+route_region = _wrap(route_region, _t_route)
+lane_region = _wrap(lane_region, _t_lane)
+_check0 = check
+check = lambda path, name: (_t_check if name in _T.TRACE else _check0)(path, name)   # noqa: E731
+for _n, _t in _T.TRACE.items():
+    GO_N[_n] = len(_t.get('go') or [0])
+    SHAPES[_n].update(recolor_grow=0.02, recolor_dx=0.0)   # 예전 밑그림에 맞춘 넓은 칠 찾기는 쓰지 않는다 (차로 자리가 네이버 칠 그대로)
 
 
 def main():
