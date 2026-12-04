@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s16'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s17'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -523,7 +523,10 @@
   // 예전에 이 사이트에서 소리를 낸 적이 있으면 브라우저가 터치 없이도 경고음을 허락하기도 한다
   // 운전자 2026-12-04 '휴대폰이 진동일 때는 소리가 안 나네': 아이폰 사파리(16.4+)는 웹 오디오를 무음 스위치를 따르는 효과음으로 튼다.
   // 음악처럼(playback) 틀게 하면 진동 모드에서도 안내가 나온다. 이 기능이 없는 브라우저(테슬라 등)는 그대로
-  try { if (navigator.audioSession && 'type' in navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* 없음 */ }
+  // 운전자 2026-12-04 '무음일 때도 되더니 갑자기 안 되네': 아이폰은 다른 앱·전화·화면 잠금 뒤 이 값을 되돌릴 때가 있어 소리를 낼 때마다 다시 정한다
+  const asPlayback = () => { try { if (navigator.audioSession && 'type' in navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) { /* 없음 */ } };
+  asPlayback();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) asPlayback(); });
   try { const C = window.AudioContext || window.webkitAudioContext; if (C) actx = new C(); } catch (e) { actx = null; }
   // v299 음량: 경고음·녹음 음성은 모두 이 마디(음량 → 소리 커져도 찢어지지 않게 누르는 압축기 → 스피커)를 지난다
   // v303 (운전자 '나레이션 볼륨도 안먹어서 이것도 줄이고 키울 수 있게'): 막대 값을 그대로 곱하면(50% = −6 dB, 200% = +6 dB 이 압축기에 눌려 +5 dB)
@@ -540,6 +543,7 @@
   }
   function outNode() {
     if (!actx) return null;
+    asPlayback();
     if (master.ctx !== actx) {
       try {
         const g = actx.createGain();
