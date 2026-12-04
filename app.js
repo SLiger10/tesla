@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s12'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s13'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -6211,6 +6211,7 @@
     nav.preview = false; nav.active = true;
     updateSoundPill();
     nav.odo0 = state.odo; // 경로 막대의 출발점 (재탐색해도 유지)
+    nav.moved = false;   // 운전자 2026-12-04 '차가 움직이면 길안내를 시작했으면': 출발할 때까지 회전 안내를 말하지 않는다
     nav.startD = state.fix ? nearDist(state.fix) : 0;   // v288: 목적지 부근 도착 규칙은 300m 넘게 떨어진 곳에서 왔을 때만
     nav.slowAt = 0; nav.nearD = Infinity; nav.nearLoop = false;
     loadParkEntr();
@@ -6944,7 +6945,8 @@
     nav.next = nav.guides[nav.gi] || null;
     nav.dg = nav.next ? Math.max(0, nav.cum[nav.next.i] - nav.along) : nav.remain;
     // 운전자 2026-12-04: 주차장처럼 경로 밖이거나 위치가 크게 틀릴 때(±150m 넘음)는 회전 안내를 하지 않는다 — 경로에 올라타면 그때부터
-    if (nav.next && nav.onRoute && !(f.acc > 150)) announceTurn(nav.next, nav.dg);
+    if (!nav.moved && (state.odo - (nav.odo0 || 0) > 15 || state.speedKmh >= 8)) nav.moved = true;
+    if (nav.next && nav.onRoute && nav.moved && !(f.acc > 150)) announceTurn(nav.next, nav.dg);
     nearEndCheck();   // v288
     renderNav();
   }
