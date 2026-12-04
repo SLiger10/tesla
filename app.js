@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s17'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s18'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -504,7 +504,23 @@
     const ua = navigator.userActivation;
     if (ev && ev.type === 'pointerdown' && ua && !ua.hasBeenActive) return;
     audioUnlocked = true; audioAuto = false;
+    iosKeepAlive();
     updateSoundPill();
+  }
+  // 운전자 2026-12-04 (아이폰 진동 모드에서 소리가 안 남): audioSession 만으로는 아이폰이 되돌리기도 한다. 아이폰은 <audio> 로 트는 소리(미디어)는
+  // 무음 스위치와 상관없이 내고, 그게 틀어져 있는 동안은 웹 오디오도 함께 나온다. 그래서 아이폰에서만 소리 없는 1초 파일을 계속 돌려 둔다
+  let iosSilent = null;
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function iosKeepAlive() {
+    if (!isIOS) return;
+    asPlayback();
+    try {
+      if (!iosSilent) {
+        iosSilent = new Audio(APP_BASE + 'audio/silence.mp3');
+        iosSilent.loop = true; iosSilent.preload = 'auto'; iosSilent.setAttribute('playsinline', ''); iosSilent.volume = 0.01;
+      }
+      if (iosSilent.paused) { const p = iosSilent.play(); if (p && p.catch) p.catch(() => {}); }
+    } catch (e) { /* 다음 누름에 */ }
   }
   // v200 (후진 뒤 새로 열린 페이지): 화면을 누르기 전까지 소리가 막힌다(v160). 브라우저가 이 사이트의 자동 재생을 이미 허락하면
   // (자주 소리를 낸 사이트는 크롬이 허락하기도 한다) 누르지 않아도 바로 켠다. 막혀 있으면 지금처럼 '소리 꺼짐 · 화면을 한 번 누르세요'.
@@ -13324,6 +13340,7 @@
   // 테슬라 지도로 돌아간다(차 소프트웨어 동작이라 웹페이지가 바꿀 수 없음). 브라우저를 다시 눌렀을 때 바로 이어지게:
   // 멈춘 소리(오디오·음성 줄)를 풀고, 위치가 3초 넘게 안 왔으면 위치 받기를 다시 걸고, 지도 크기·배치를 다시 맞춘다. 길안내는 그대로
   function resumeVisible() {
+    if (audioUnlocked) iosKeepAlive();
     try { if (actx && actx.state === 'suspended') actx.resume(); } catch (e) { /* 다음 누름에 */ }
     try { if (hasTTS && speechSynthesis.paused) speechSynthesis.resume(); } catch (e) { /* 없음 */ }
     if (!state.demoTimer && !testPage && Date.now() - lastFixWall > 3000) { try { startGps(); } catch (e) { /* 다음 시계에 */ } }
