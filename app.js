@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s8'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s9'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -6218,8 +6218,10 @@
     $('#map').classList.add('navigating');
     setFollowing(true);
     if (mapA) { mapA.setZoom(speedZoom(state.speedKmh)); zoomCtl.manualUntil = 0; }
+    // 운전자 2026-12-04 '안내시작멘트가 안 나오고 좌회전 우회전이 먼저 나와': 시작 멘트를 먼저 줄에 세우고(조각 음성은 부른 차례대로 나온다),
+    // 그다음 위치로 회전 안내를 본다. 회전 안내는 차가 경로에 올라탄 뒤에만 (announceTurn 앞 조건)
+    if (!quiet) { say(routeStartSpeech(nav.dest.name, nav.total, nav.route.duration), 1); nav.startSaidAt = Date.now(); }
     if (state.fix) navUpdate(state.fix);
-    if (!quiet) say(routeStartSpeech(nav.dest.name, nav.total, nav.route.duration), 1);
     liveRouteSave(); liveSave(true);   // v200: 새로 열려도 이어 가게
     renderNav();
     demoFollowRoute();
@@ -6926,7 +6928,8 @@
     while (nav.gi < nav.guides.length && nav.cum[nav.guides[nav.gi].i] <= nav.along + 3 && !passHold(nav.guides[nav.gi])) nav.gi++;
     nav.next = nav.guides[nav.gi] || null;
     nav.dg = nav.next ? Math.max(0, nav.cum[nav.next.i] - nav.along) : nav.remain;
-    if (nav.next) announceTurn(nav.next, nav.dg);
+    // 운전자 2026-12-04: 주차장처럼 경로 밖이거나 위치가 크게 틀릴 때(±150m 넘음)는 회전 안내를 하지 않는다 — 경로에 올라타면 그때부터
+    if (nav.next && nav.onRoute && !(f.acc > 150)) announceTurn(nav.next, nav.dg);
     nearEndCheck();   // v288
     renderNav();
   }
@@ -7002,7 +7005,7 @@
       say(spokenDist(Math.round(dg / 100) * 100 || 100) + ' 앞, ' + text + soonSpeech(g), 1);
     } else if (dg <= (fast ? 160 : 90) && !said.now) {
       said.now = true; said.m300 = true;
-      if (!toll) say(text + soonSpeech(g), 1, true); // 톨게이트는 바로 앞에서 다시 말하지 않는다
+      if (!toll) say(text + soonSpeech(g), 1, Date.now() - (nav.startSaidAt || 0) > 9000); // 시작 멘트를 끊지 않게. 톨게이트는 바로 앞에서 다시 말하지 않는다
     }
   }
   // v246: 이번 안내 뒤 300m 안에 이어지는 회전을 음성에 붙인다 — ', 이어서 30미터 앞 왼쪽 방향' (10m 단위, 둘째까지)
@@ -10869,7 +10872,9 @@
         report('warn', { msg: 'odd geolocation timestamp', raw: p.timestamp, now });
       }
       // 가끔 섞여 오는 아주 부정확한 위치(예: ±10km)는 최근 30초 안에 정확한 위치가 있었다면 버린다
-      if (!(acc <= 150) && state.fix && now - lastGoodFix < 30000) return;
+      // 운전자 2026-12-04 (주차장, GPS ±10000m): 서 있다가 30초가 지나 들어온 ±10km 위치로 내 위치가 1km 떨어진 경로 가운데로 튀었다.
+      // 1km 보다 부정확한 위치는 한 번이라도 정확한 위치를 받았으면 언제든 버린다 (그 자리에 그대로 둔다)
+      if (!(acc <= 150) && state.fix && (now - lastGoodFix < 30000 || (acc > 1000 && lastGoodFix))) return;
       if (acc <= 150) lastGoodFix = now;
       onFix({
         lat: p.coords.latitude, lng: p.coords.longitude, acc,
