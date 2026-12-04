@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s9'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s10'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -5732,7 +5732,7 @@
     nav.total = nav.cum[nav.cum.length - 1];
     finalLeg(dest);   // v209: 경로 끝에서 건물까지 (거리·어느 쪽)
     nav.seg = 0; nav.along = 0; nav.off = 0; nav.gi = 0; nav.matchT = 0;
-    nav.onRoute = false; nav.onCount = 0;
+    nav.onRoute = false; nav.onCount = 0; nav.joined = false;
     // 달리는 중 다시 찾은 경로(재탐색·재추천·경유지·교통 갱신)는 출발 직후 유예(주차장 출발용 20초) 없이 바로 벗어남을 센다
     nav.rerouted = !!keepAlerts;
     nav.setAt = state.fix ? state.fix.t : Date.now(); nav.drawnSeg = 0; nav.drawnAlong = 0; nav.drawnAt = 0;
@@ -6800,7 +6800,9 @@
     //   서하남로에 붙고(경로 위 자리가 350m 건너뜀), 그 뒤로는 고리(뒤)를 다시 보지 않아 고리를 도는 동안 90m 까지 멀어져 '경로 이탈'이었다.
     //   그래서 차가 지난 자리에서 그동안 갈 수 있는 거리(60m + 속도×시간×1.5) 안의 구간을 먼저 보고, 그보다 앞 구간은 25m 넘게 더 가깝거나
     //   가까운 쪽이 45m 넘게 떨어졌을 때(GPS 가 끊겼다 이어짐 등)만 고른다
-    const lo = Math.max(0, nav.seg - 3), hi = Math.min(pts.length - 2, nav.seg + 150);
+    const lo = Math.max(0, nav.seg - 3);
+    let hi = Math.min(pts.length - 2, nav.seg + 150);
+    if (!nav.joined) { let k = lo; while (k < hi && nav.cum[k] < 400) k++; hi = k; }   // 아직 못 올라탔으면 출발점 400m 안만 (아래 전체 보기와 같은 까닭)
     const dtS = nav.matchT ? Math.min(30, Math.max(0.1, (f.t - nav.matchT) / 1000)) : 30;
     const reach = nav.along + 60 + Math.max(0, state.speedKmh) / 3.6 * dtS * 1.5;
     let mid = lo;
@@ -6813,7 +6815,13 @@
     }
     nav.matchT = f.t;
     // 멀리 벗어났을 때만 전체를 다시 보되, 지나온 쪽으로 되돌아가지는 않는다
-    if (best.dist > 80) scan(nav.seg, pts.length - 2);
+    // 운전자 2026-12-04 '경로 시작하면 내 시작 위치로 안 가고 경로 중간쯤으로 가 있어': 아파트 주차장(출발점 80m 넘게)에서 전체를 보니
+    // 단지를 돌아 나오는 경로 중간의 큰길이 더 가까워 그리로 붙었다. 아직 경로에 한 번도 올라타지 않았으면 출발점 400m 안만 본다
+    if (best.dist > 80) {
+      let to = pts.length - 2;
+      if (!nav.joined) { to = nav.seg; while (to < pts.length - 2 && nav.cum[to] < 400) to++; }
+      scan(nav.seg, to);
+    }
 
     // 경로에서 이만큼 떨어지면 벗어난 것으로 본다. 테슬라 GPS 는 ±2~5m 로 정확해서
     // 옆으로 나란히 가는 다른 도로(보통 30m 이상)로 잘못 들어선 것도 잡을 수 있게 30m 를 기본으로 한다
@@ -6832,6 +6840,7 @@
     // (재탐색 경로는 답을 기다리는 동안 갈 거리만큼 앞에서 시작한다 — 막혀서 늦게 가면 차가 출발점 뒤에 남아 '이탈'을 또 셌다)
     const behind = !(best.dist <= offLimit) && nav.along <= 1 && carBehindStart(f, pts[0], pts[1]);
     nav.onRoute = (best.dist <= offLimit && !wrongWay) || behind;
+    if (nav.onRoute) nav.joined = true;
     nav.behindStart = behind;
     // v174 (2026-11-20 카페 시험자 '제가 가고 있는 길이 아닌 다른 길에 자동차 아이콘이 표시된 적이 있습니다'):
     // 화면의 내 차를 경로선에 붙이는 기준이 이탈 판정(보통 30~50m, 회전 구간 60m, 톨게이트 100m)과 같아서, 30m 안쪽의 나란한 길·
