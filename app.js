@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s10'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s11'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -6218,6 +6218,9 @@
     $('#map').classList.add('navigating');
     setFollowing(true);
     if (mapA) { mapA.setZoom(speedZoom(state.speedKmh)); zoomCtl.manualUntil = 0; }
+    // 운전자 2026-12-04 '경로시작 딱 누르면 그 처음만 경로 중간쯤': 경로 미리보기(경로 전체가 보이게 맞춘 자리)에서 내 위치로 움직이던(panTo) 것을
+    // 바로 위 확대가 끊어 지도가 중간에 멈췄다. 서 있으면 다음 위치가 안 와서 출발할 때까지 그대로였다 → 확대 뒤 내 위치로 바로 옮긴다
+    if (mapA && state.fix) { const p = mePos(); mapA.center(p.lat, p.lng, true); }
     // 운전자 2026-12-04 '안내시작멘트가 안 나오고 좌회전 우회전이 먼저 나와': 시작 멘트를 먼저 줄에 세우고(조각 음성은 부른 차례대로 나온다),
     // 그다음 위치로 회전 안내를 본다. 회전 안내는 차가 경로에 올라탄 뒤에만 (announceTurn 앞 조건)
     if (!quiet) { say(routeStartSpeech(nav.dest.name, nav.total, nav.route.duration), 1); nav.startSaidAt = Date.now(); }
@@ -10162,7 +10165,7 @@
   }
   function motionFrame(now) {
     motion.raf = requestAnimationFrame(motionFrame);
-    if (now - motion.last < 30) return; // 약 30fps 면 충분히 부드럽고 차량 화면 부담도 적다
+    if (now - motion.last < 14) return; // 운전자 2026-12-04 '한 프레임씩 움직이는 것 같아, 부드럽게 주르륵': 30fps → 화면이 그리는 만큼(보통 60fps)
     const dt = Math.min((now - motion.last) / 1000, 0.2);
     motion.last = now;
     if (!motion.fix || !motion.cur || !mapA) return;
