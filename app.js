@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s15'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s16'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -4833,7 +4833,18 @@
     const tg = camState.target;
     const list = camsNear(f.lat, f.lng, 2000).filter((x) => camWanted(x.c) &&
       (state.heading === null || (tg && x.i === tg.i) || isAhead(f, x.c, x.d, false)));
-    mapA.setCameras(list.sort((a, b) => a.d - b.d).slice(0, 80));
+    mapA.setCameras(oneCamIcon(list.sort((a, b) => a.d - b.d)).slice(0, 80));
+  }
+  // 운전자 2026-12-04 '카메라 표시가 왜 두 개야? 실제론 하나밖에 없는데': 경찰청 자료는 한 교차로의 카메라를 찍는 방향마다 따로 적는다
+  // (김포한강1로 운양동: 51°·231° 60 두 대, 35m). 방향을 아직 모를 때(서 있을 때) 둘 다 그려져 겹쳐 보였다.
+  // 지도에는 같은 제한·같은 종류가 60m 안에 또 있으면 가까운 것 하나만 그린다 (경고는 그대로 — 내 방향 카메라만 알린다)
+  function oneCamIcon(list) {
+    const out = [];
+    for (const x of list) {
+      if (out.some((y) => y.c[2] === x.c[2] && y.c[3] === x.c[3] && haversine({ lat: y.c[0], lng: y.c[1] }, { lat: x.c[0], lng: x.c[1] }) < 60)) continue;
+      out.push(x);
+    }
+    return out;
   }
 
   // ---------- 길안내 ----------
