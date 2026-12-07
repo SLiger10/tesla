@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s34'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s35'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -1239,6 +1239,7 @@
         // 지도 출처 표시(© NAVER Corp. /국토교통부 /경찰청)는 지우지 않고(이용 약관), 왼쪽 아래 구석 로고 옆으로 (오른쪽 아래는 GPS·업데이트 버튼)
         mapDataControlOptions: { position: N.Position.BOTTOM_LEFT },
       });
+      this._zoomAnim = performance.now() + 3000;   // 처음 그릴 때의 배율 변화는 손 조작이 아니다
       // gl:true 로 만들어도 WebGL 이 소프트웨어 렌더러뿐인 PC(예: 'Microsoft Basic Render Driver')에서는 네이버가 조용히 그림(래스터) 지도로
       // 그린다(getOptions('gl') === false, naver.maps.glEnabled 는 그대로 true). 그때 setRotation·setTilt 는 값만 바뀌고 화면은 북쪽 위 그대로라
       // 진행 방향 위가 안 됐다(2026-11-15 모의 주행). 실제로 GL 로 그리는지 보고, 아니면 그림 지도 방식(지도 칸을 CSS 로 돌림)으로
@@ -1253,6 +1254,10 @@
       });
       N.Event.addListener(this.map, 'dragstart', onUserPan);
       // 배율이 바뀌면 회전 화살표의 화살촉 크기를 다시 맞춘다
+      // 앱이 바꾼 것(0.7초 안)이 아닌 배율 변화는 손으로 바꾼 것: 2분 동안 자동 줌이 덮지 않는다 (차 브라우저가 두 손가락 포인터를 다 안 줘도)
+      N.Event.addListener(this.map, 'zoom_changed', () => {
+        if (performance.now() > (this._zoomAnim || 0) && !nav.preview) zoomCtl.manualUntil = (state.fix ? state.fix.t : Date.now()) + MANUAL_ZOOM_MS;
+      });
       N.Event.addListener(this.map, 'zoom_changed', () => { clearTimeout(this._arrowT); this._arrowT = setTimeout(() => { this.routeZoom(); this.drawArrow(); this.drawLeg(); }, 120); });
       // v300 (운전자 '확대 축소에 따라서 생긴게 너무 달라져' — 화살촉이 몸통의 3~4배): 화살촉은 미터로, 몸통은 화면 픽셀로 그린다. 확대·축소
       //   애니메이션이 120ms 보다 길면 중간 배율로 그린 화살표가 그대로 남아 화살촉만 커지거나 작아졌다 — 지도가 멈출(idle) 때마다
@@ -1391,10 +1396,10 @@
     },
     // 운전자 2026-12-07 '주행 중 줌 아웃이 안 돼': 매 프레임 내 위치로 옮기는(setCenter) 것이 확대·축소 애니메이션을 끊어 배율이 그대로였다.
     // 애니메이션하는 동안(0.7초)은 프레임마다 옮기지 않는다 (motionFrame 이 zoomBusy 를 본다)
-    zoomBy(d) { this._zoomAnim = performance.now() + 700; this.map.setZoom(Math.round(this.map.getZoom()) + d, true); },
+    zoomBy(d) { this._zoomAnim = performance.now() + 1000; this.map.setZoom(Math.round(this.map.getZoom()) + d, true); },
     zoomBusy() { return performance.now() < (this._zoomAnim || 0); },
     getZoom() { return this.map.getZoom(); },
-    setZoom(z) { try { zoomCtl.setZ = z; zoomCtl.setAt = performance.now(); } catch (e) { /* 아직 준비 전 */ } this._zoomAnim = performance.now() + 700; this.map.setZoom(z, true); },
+    setZoom(z) { try { zoomCtl.setZ = z; zoomCtl.setAt = performance.now(); } catch (e) { /* 아직 준비 전 */ } this._zoomAnim = performance.now() + 1000; this.map.setZoom(z, true); },
     // 주행 화면(돌리고 기울인 캔버스)에서는 지도 라이브러리의 손 조작을 끄고 앱이 직접 옮긴다
     // (라이브러리는 화면 좌표를 돌리지 않고 써서 끄는 방향과 지도가 따로 논다)
     setInteract(on) {
@@ -1468,6 +1473,7 @@
       const N = naver.maps;
       let s = 90, w = 180, n = -90, e = -180;
       pts.forEach((p) => { s = Math.min(s, p.lat); n = Math.max(n, p.lat); w = Math.min(w, p.lng); e = Math.max(e, p.lng); });
+      this._zoomAnim = performance.now() + 1500;
       this.map.fitBounds(new N.LatLngBounds(new N.LatLng(s, w), new N.LatLng(n, e)), { top: 110, right: 110, bottom: 210, left: 60 });
     },
     setCameras(list) {
@@ -10222,7 +10228,7 @@
     }
     if (!$('#backMe').hidden) placeBackMe();   // 띠 폭이 바뀌면 그 왼쪽 '내 위치로'도 따라간다
   }
-  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s34)
+  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s35)
   function setGps(kind, text) {
     $('#gpsDot').className = 'dot ' + (kind || '');
     $('#gpsText').textContent = text;
@@ -10281,7 +10287,7 @@
     const k = 1 - Math.exp(-dt / 0.26);   // 2026-12-07: 0.18 → 0.26 (새 위치가 올 때의 보정을 더 길게 나눠서)
     cur.lat += dLat * k; cur.lng += dLng * k;
     mapA.setMe(cur.lat, cur.lng);
-    if (state.following && !(mapA.zoomBusy && mapA.zoomBusy())) mapA.center(cur.lat, cur.lng, true);
+    if (state.following && !(mapA.zoomBusy && mapA.zoomBusy()) && !(gesture.pointers.size >= 2)) mapA.center(cur.lat, cur.lng, true);   // 두 손가락 확대 중에는 끊지 않는다
   }
 
   // 최근 40~150m 주행 궤적의 방향 변화로 곡률을 잰다 (굽은 길에서 앞쪽 카메라를 찾을 때 씀).
@@ -11328,7 +11334,7 @@
   // 지도 라이브러리의 두 손가락 확대는 손가락 사이를 중심으로 확대하며 끌기(dragstart)도 내서 따라가기가 꺼졌다.
   // 멈춰서 북쪽 위가 된 지도에서 확대하면 출발해도 진행 방향으로 안 돌아오고 5~15초 그대로였다.
   // 그래서 내 위치를 따라가는 동안(과 주행 화면)은 두 손가락·휠·두 번 톡 확대를 앱이 한다: 내 차를 가운데 둔 채 한 단계씩, 따라가기 그대로
-  const ownZoom = () => !!mapA && (view.drive || state.following);
+  const ownZoom = () => !!mapA && !mapA.gl && (view.drive || state.following);
   function syncZoomGestures() {
     if (!mapA || !mapA.setLibZoom) return;
     try { mapA.setLibZoom(!ownZoom()); } catch (e) { /* 다음 배치 때 다시 */ }
@@ -11418,7 +11424,9 @@
       gesture.two = true;
       // 따라가던 중이었으면(첫 손가락이 조금 먼저 움직여 따라가기가 꺼졌어도) 앱이 내 차 가운데로 확대한다.
       // 라이브러리가 이 두 손가락을 보기 전에(캡처 단계) 라이브러리 확대·끌기를 끈다
-      gesture.own = ownZoom() || (gesture.wasFollowing && gesture.prePan < 60);
+      // 운전자 2026-12-07 '주행 중 줌이 거의 반응이 없어, 끌어서 옮긴 다음엔 될 때도 있어': 차 브라우저의 두 손가락 포인터 이벤트가 드문드문 와서
+      // 앱이 직접 하는 확대(1.22배 벌어지면 한 단계)는 거의 안 걸렸다. 라이브러리 확대는 잘 된다 → GL 지도는 늘 라이브러리에 맡긴다
+      gesture.own = !(mapA && mapA.gl) && (ownZoom() || (gesture.wasFollowing && gesture.prePan < 60));
       if (gesture.own && mapA) {
         try { if (mapA.setLibZoom) mapA.setLibZoom(false); if (mapA.setDrag) mapA.setDrag(false); } catch (err) { /* 무시 */ }
       }
