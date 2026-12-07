@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s36'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s37'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -1398,6 +1398,7 @@
     // 운전자 2026-12-07 '주행 중 줌 아웃이 안 돼': 매 프레임 내 위치로 옮기는(setCenter) 것이 확대·축소 애니메이션을 끊어 배율이 그대로였다.
     // 애니메이션하는 동안(0.7초)은 프레임마다 옮기지 않는다 (motionFrame 이 zoomBusy 를 본다)
     zoomBy(d) { this._zoomAnim = performance.now() + 1000; this.map.setZoom(Math.round(this.map.getZoom()) + d, true); },
+    setZoomNow(z) { try { zoomCtl.setZ = z; zoomCtl.setAt = performance.now(); } catch (e) { /* 준비 전 */ } this._zoomAnim = performance.now() + 300; this.map.setZoom(z, false); },
     zoomBusy() { return performance.now() < (this._zoomAnim || 0); },
     getZoom() { return this.map.getZoom(); },
     setZoom(z) { try { zoomCtl.setZ = z; zoomCtl.setAt = performance.now(); } catch (e) { /* 아직 준비 전 */ } this._zoomAnim = performance.now() + 1000; this.map.setZoom(z, true); },
@@ -10239,7 +10240,7 @@
     }
     if (!$('#backMe').hidden) placeBackMe();   // 띠 폭이 바뀌면 그 왼쪽 '내 위치로'도 따라간다
   }
-  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s36)
+  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s37)
   function setGps(kind, text) {
     $('#gpsDot').className = 'dot ' + (kind || '');
     $('#gpsText').textContent = text;
@@ -12036,10 +12037,14 @@
     if (!state.fix || !mapA) { toast('아직 내 위치를 몰라요. GPS 신호를 기다리는 중이에요.', '', 3000); return; }
     const p = mePos();
     try { if (mapA.stop) mapA.stop(); } catch (e) { /* 멈출 애니메이션 없음 */ }
-    mapA.center(p.lat, p.lng, true);
     const v = state.speedKmh;
     const z = nav.active && nav.remain != null && nav.remain < ZOOM_ARRIVE_M ? 18 : v >= 5 ? speedZoom(v) : 17;
-    if (Math.round(mapA.getZoom()) !== z) { zoomCtl.last = state.fix.t; mapA.setZoom(z); }
+    // 운전자 2026-12-07 '내 위치 버튼 누르면 안 와': 배율 애니메이션이 가운데 옮기기를 덮어 엉뚱한 자리에 남았다.
+    // 배율을 먼저 바로(애니메이션 없이) 맞추고 그다음 내 차 자리로, 잠깐 뒤 한 번 더
+    if (Math.round(mapA.getZoom()) !== z) { zoomCtl.last = state.fix.t; if (mapA.setZoomNow) mapA.setZoomNow(z); else mapA.setZoom(z); }
+    if (motion.cur) { motion.cur.lat = p.lat; motion.cur.lng = p.lng; }
+    mapA.center(p.lat, p.lng, true);
+    setTimeout(() => { if (state.following && mapA && state.fix) { const q = mePos(); mapA.center(q.lat, q.lng, true); } }, 350);
   }
   $('#locate').onclick = goMe;
   $('#backMe').onclick = goMe;
