@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s45'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s46'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -10264,7 +10264,7 @@
     }
     if (!$('#backMe').hidden) placeBackMe();   // 띠 폭이 바뀌면 그 왼쪽 '내 위치로'도 따라간다
   }
-  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s45)
+  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s46)
   function setGps(kind, text) {
     $('#gpsDot').className = 'dot ' + (kind || '');
     $('#gpsText').textContent = text;
@@ -10298,14 +10298,23 @@
     if (jump || !motion.cur || haversine(motion.cur, p) > 150) {
       motion.cur = { lat: p.lat, lng: p.lng };
       if (mapA) { mapA.setMe(p.lat, p.lng); if (state.following) mapA.center(p.lat, p.lng, true); }
-      motion.off = null;
+      motion.off = null; motion.curAlong = motion.snap ? nav.along : null;
     } else {
       // 운전자 2026-12-07 '규칙적으로 버벅이는 느낌': 새 위치가 올 때마다(1초쯤) 예측 자리가 툭 바뀌고 그쪽으로 빠르게 따라가 속도가 출렁였다.
       // 이제 보이는 자리와 새 예측 자리의 차이를 1초에 걸쳐 매끄럽게(속도도 끊기지 않게) 줄여 간다
-      const tg = motionTarget(motion.fix.t);
+      const tg = motionTarget(motion.fix.t), ta = motionTargetAlong(motion.fix.t);
       motion.off = { lat: motion.cur.lat - tg.lat, lng: motion.cur.lng - tg.lng, t: motion.fix.t };
+      // 운전자 2026-12-07 '길안내 중 차가 건물 위로 다녀': 굽은 곳에서 위·경도로 차이를 줄이면 모퉁이를 가로질렀다.
+      // 경로 위에 붙어 있으면(직전에도) 차이를 '경로 위 거리'로 줄여 늘 경로선 위로 움직인다
+      motion.offA = ta != null && motion.curAlong != null && Math.abs(motion.curAlong - ta) < 80 ? motion.curAlong - ta : null;
     }
     if (!motion.raf) { motion.last = performance.now(); motion.raf = requestAnimationFrame(motionFrame); }
+  }
+  // 경로 위에 붙어 갈 때 보이는 차의 '경로 위 거리' 목표 (null 이면 경로 밖)
+  function motionTargetAlong(now) {
+    if (!(motion.snap && nav.pts)) return null;
+    const dt = Math.min(Math.max(0, (now - motion.fix.t) / 1000) + MOTION_LEAD, 1.5);
+    return motion.along + (motion.v >= 0.5 ? motion.v * dt : 0);
   }
   function motionTarget(now) {
     const fx = motion.fix;
@@ -10331,11 +10340,17 @@
     const tg = motionTarget(now), cur = motion.cur;
     const dLat = tg.lat - cur.lat, dLng = tg.lng - cur.lng;
     if (Math.abs(dLat) < 1e-7 && Math.abs(dLng) < 1e-7) return; // 멈춰 있으면 지도를 건드리지 않는다
+    const ta = motionTargetAlong(now);
     if (motion.off) {
       const u = Math.min(1, (now - motion.off.t) / MOTION_BLEND_MS), w = 1 - u * u * (3 - 2 * u);   // 1 → 0 (처음과 끝 모두 부드럽게)
-      cur.lat = tg.lat + motion.off.lat * w; cur.lng = tg.lng + motion.off.lng * w;
+      const pa = ta != null && motion.offA != null ? routePointAt(ta + motion.offA * w) : null;
+      if (pa) { cur.lat = pa.lat; cur.lng = pa.lng; motion.curAlong = ta + motion.offA * w; }
+      else { cur.lat = tg.lat + motion.off.lat * w; cur.lng = tg.lng + motion.off.lng * w; motion.curAlong = ta; }
       if (u >= 1) motion.off = null;
+    } else if (ta != null) {
+      cur.lat = tg.lat; cur.lng = tg.lng; motion.curAlong = ta;
     } else {
+      motion.curAlong = null;
       const k = 1 - Math.exp(-dt / 0.26);
       cur.lat += dLat * k; cur.lng += dLng * k;
     }
