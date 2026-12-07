@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s41'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s42'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -10261,7 +10261,7 @@
     }
     if (!$('#backMe').hidden) placeBackMe();   // 띠 폭이 바뀌면 그 왼쪽 '내 위치로'도 따라간다
   }
-  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s41)
+  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s42)
   function setGps(kind, text) {
     $('#gpsDot').className = 'dot ' + (kind || '');
     $('#gpsText').textContent = text;
@@ -10283,6 +10283,7 @@
     const r = len > 0 ? (s - cum[i]) / len : 0;
     return { lat: pts[i].lat + (pts[i + 1].lat - pts[i].lat) * r, lng: pts[i].lng + (pts[i + 1].lng - pts[i].lng) * r };
   }
+  const MOTION_BLEND_MS = 1000;
   function motionFix(f, jump) {
     motion.fix = { lat: f.lat, lng: f.lng, t: performance.now() };
     // 운전자 2026-12-07 '조금 더 부드럽게': 속도가 위치마다 툭툭 바뀌면 예측 위치가 앞뒤로 출렁인다 — 이전 속도와 섞는다 (멈추면 바로 0)
@@ -10294,6 +10295,12 @@
     if (jump || !motion.cur || haversine(motion.cur, p) > 150) {
       motion.cur = { lat: p.lat, lng: p.lng };
       if (mapA) { mapA.setMe(p.lat, p.lng); if (state.following) mapA.center(p.lat, p.lng, true); }
+      motion.off = null;
+    } else {
+      // 운전자 2026-12-07 '규칙적으로 버벅이는 느낌': 새 위치가 올 때마다(1초쯤) 예측 자리가 툭 바뀌고 그쪽으로 빠르게 따라가 속도가 출렁였다.
+      // 이제 보이는 자리와 새 예측 자리의 차이를 1초에 걸쳐 매끄럽게(속도도 끊기지 않게) 줄여 간다
+      const tg = motionTarget(motion.fix.t);
+      motion.off = { lat: motion.cur.lat - tg.lat, lng: motion.cur.lng - tg.lng, t: motion.fix.t };
     }
     if (!motion.raf) { motion.last = performance.now(); motion.raf = requestAnimationFrame(motionFrame); }
   }
@@ -10318,8 +10325,14 @@
     const tg = motionTarget(now), cur = motion.cur;
     const dLat = tg.lat - cur.lat, dLng = tg.lng - cur.lng;
     if (Math.abs(dLat) < 1e-7 && Math.abs(dLng) < 1e-7) return; // 멈춰 있으면 지도를 건드리지 않는다
-    const k = 1 - Math.exp(-dt / 0.26);   // 2026-12-07: 0.18 → 0.26 (새 위치가 올 때의 보정을 더 길게 나눠서)
-    cur.lat += dLat * k; cur.lng += dLng * k;
+    if (motion.off) {
+      const u = Math.min(1, (now - motion.off.t) / MOTION_BLEND_MS), w = 1 - u * u * (3 - 2 * u);   // 1 → 0 (처음과 끝 모두 부드럽게)
+      cur.lat = tg.lat + motion.off.lat * w; cur.lng = tg.lng + motion.off.lng * w;
+      if (u >= 1) motion.off = null;
+    } else {
+      const k = 1 - Math.exp(-dt / 0.26);
+      cur.lat += dLat * k; cur.lng += dLng * k;
+    }
     mapA.setMe(cur.lat, cur.lng);
     if (state.following && !(mapA.zoomBusy && mapA.zoomBusy())) mapA.center(cur.lat, cur.lng, true);
     if (mapA.gl && view.drive && !glView.raf && mapA.viewDrift && mapA.viewDrift(turn(glView.rot), glView.tilt)) { mapA._tilt = -99; mapA.setView(turn(glView.rot), glView.tilt); }   // 두 손가락 확대 중에도 내 차를 가운데로 붙잡는다
