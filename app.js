@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s43'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s44'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -6849,12 +6849,11 @@
   }
 
   // 남은 경로만 다시 그린다: 지금 위치(경로 위로 붙인 점)부터 목적지까지, 교통 색 구간도 번호를 맞춰 옮긴다
-  function drawRemaining(dispAt) {
+  function drawRemaining() {
     if (!mapA || !nav.pts || !nav.route) return;
     // 다음 GPS 까지 차가 조금 더 나아가므로 0.4초 앞에서 자른다 (자른 끝은 차 아이콘에 가려진다)
-    // 운전자 2026-12-07 (사진: 경로선이 차보다 앞에서 시작해 차가 경로를 쫓아가는 느낌): 위치 사이에는 화면의 차 자리(dispAt)에서 자른다
-    if (dispAt == null && motion.snap && motion.trimAt && performance.now() - motion.trimAt < 1500 && Math.abs(motion.trimAlong - nav.along) < 60) dispAt = motion.trimAlong;
-    const at = dispAt != null ? Math.min(nav.total, Math.max(0, dispAt)) : Math.min(nav.total, nav.along + Math.max(0, state.speedKmh / 3.6) * 0.4);
+    // 운전자 2026-12-07: 화면의 차는 이제 위치 지연만큼 앞서 그린다(MOTION_LEAD) — 경로선은 받은 위치에서 잘라 차 아이콘 밑에서 이어지게
+    const at = Math.min(nav.total, nav.along);
     // 흰 점: 경로 처음부터 점 간격(미터)의 배수 자리에서 자르면 점이 땅에 붙어 있다. 색 선이 시작하는 곳 바로 앞 칸부터
     // (뒤 칸부터 자르면 색 선 없이 점만 차 뒤에 남는다)
     let atDot = null;
@@ -6862,7 +6861,6 @@
     if (mpp > 0) { const P = DOT_PERIOD_PX * mpp; atDot = Math.min(nav.total, Math.ceil(at / P) * P); }
     // 지도에 그려 둔 경로 조각 중 차가 걸친 조각만 고쳐 그린다 (setRoute 에서 nav.pts 전체를 그려 둠)
     if (mapA.trimRoute) mapA.trimRoute(at, atDot);
-    if (arguments.length && arguments[0] != null) return;
     nav.drawnSeg = nav.seg;
     nav.drawnAlong = nav.along;
     nav.drawnAt = state.fix ? state.fix.t : Date.now();
@@ -10264,7 +10262,7 @@
     }
     if (!$('#backMe').hidden) placeBackMe();   // 띠 폭이 바뀌면 그 왼쪽 '내 위치로'도 따라간다
   }
-  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s43)
+  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s44)
   function setGps(kind, text) {
     $('#gpsDot').className = 'dot ' + (kind || '');
     $('#gpsText').textContent = text;
@@ -10286,11 +10284,11 @@
     const r = len > 0 ? (s - cum[i]) / len : 0;
     return { lat: pts[i].lat + (pts[i + 1].lat - pts[i].lat) * r, lng: pts[i].lng + (pts[i + 1].lng - pts[i].lng) * r };
   }
-  const MOTION_BLEND_MS = 1000;
+  const MOTION_BLEND_MS = 800, MOTION_LEAD = 0.5;
   function motionFix(f, jump) {
     motion.fix = { lat: f.lat, lng: f.lng, t: performance.now() };
     // 운전자 2026-12-07 '조금 더 부드럽게': 속도가 위치마다 툭툭 바뀌면 예측 위치가 앞뒤로 출렁인다 — 이전 속도와 섞는다 (멈추면 바로 0)
-    { const v = state.speedKmh / 3.6; motion.v = v < 0.5 || !(motion.v > 0) ? v : motion.v * 0.5 + v * 0.5; }
+    motion.v = state.speedKmh / 3.6;   // 2026-12-07: 속도 섞기는 가속·감속 때 늦어서 뺐다 (보정은 1초에 걸쳐 나눠서 하니 출렁이지 않는다)
     motion.hdg = state.heading;
     motion.snap = !!(nav.active && nav.pts && nav.onRoute && nav.snap);   // v174: 경로선 가까이일 때만
     motion.along = nav.along;
@@ -10309,7 +10307,8 @@
   }
   function motionTarget(now) {
     const fx = motion.fix;
-    const dt = Math.min(Math.max(0, (now - fx.t) / 1000), 1.5); // 다음 위치가 늦어도 1.5초까지만 앞질러 예측
+    // 운전자 2026-12-07 '사거리에 다 왔는데 지도에는 좀 뒤에': 브라우저가 주는 위치는 이미 조금 지난 자리라 0.5초 앞서 그린다
+    const dt = Math.min(Math.max(0, (now - fx.t) / 1000) + MOTION_LEAD, 1.5); // 다음 위치가 늦어도 1.5초까지만 앞질러 예측
     if (motion.snap && nav.pts) {
       const p = routePointAt(motion.along + (motion.v >= 0.5 ? motion.v * dt : 0));
       if (p) return p;
@@ -10328,22 +10327,15 @@
     const tg = motionTarget(now), cur = motion.cur;
     const dLat = tg.lat - cur.lat, dLng = tg.lng - cur.lng;
     if (Math.abs(dLat) < 1e-7 && Math.abs(dLng) < 1e-7) return; // 멈춰 있으면 지도를 건드리지 않는다
-    let offM = 0;
     if (motion.off) {
       const u = Math.min(1, (now - motion.off.t) / MOTION_BLEND_MS), w = 1 - u * u * (3 - 2 * u);   // 1 → 0 (처음과 끝 모두 부드럽게)
       cur.lat = tg.lat + motion.off.lat * w; cur.lng = tg.lng + motion.off.lng * w;
-      if (motion.hdg !== null) { const br = toRad(motion.hdg); offM = (motion.off.lat * 110540 * Math.cos(br) + motion.off.lng * 111320 * Math.cos(toRad(cur.lat)) * Math.sin(br)) * w; }
       if (u >= 1) motion.off = null;
     } else {
       const k = 1 - Math.exp(-dt / 0.26);
       cur.lat += dLat * k; cur.lng += dLng * k;
     }
     mapA.setMe(cur.lat, cur.lng);
-    // 경로선 자르기를 화면의 차 자리에 맞춘다 (1초에 5번, 1m 넘게 움직였을 때만)
-    if (motion.snap && nav.active && nav.pts && now - (motion.trimAt || 0) > 200) {
-      const da = motion.along + (motion.v >= 0.5 ? motion.v * Math.min(Math.max(0, (now - motion.fix.t) / 1000), 1.5) : 0) + offM;
-      if (Math.abs(da - (motion.trimAlong || -1e9)) > 1) { motion.trimAt = now; motion.trimAlong = da; try { drawRemaining(da); } catch (e) { /* 다음 위치 때 */ } }
-    }
     if (state.following && !(mapA.zoomBusy && mapA.zoomBusy())) mapA.center(cur.lat, cur.lng, true);
     if (mapA.gl && view.drive && !glView.raf && mapA.viewDrift && mapA.viewDrift(turn(glView.rot), glView.tilt)) { mapA._tilt = -99; mapA.setView(turn(glView.rot), glView.tilt); }   // 두 손가락 확대 중에도 내 차를 가운데로 붙잡는다
   }
