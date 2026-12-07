@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s27'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s28'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -10198,7 +10198,7 @@
     }
     if (!$('#backMe').hidden) placeBackMe();   // 띠 폭이 바뀌면 그 왼쪽 '내 위치로'도 따라간다
   }
-  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s27)
+  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s28)
   function setGps(kind, text) {
     $('#gpsDot').className = 'dot ' + (kind || '');
     $('#gpsText').textContent = text;
@@ -12005,6 +12005,13 @@
   $('#qBtn').onclick = () => { try { $('#q').blur(); } catch (x) { /* 없음 */ } doSearch(); };
   // 운전자 2026-12-07 '검색 누르면 키보드가 내려갔으면, 검색 목록을 가려': 검색(엔터)하면 키보드를 내린다
   $('#q').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { clearTimeout(qTimer); try { $('#q').blur(); } catch (x) { /* 없음 */ } doSearch(); } });
+  // 운전자 2026-12-07 '검색창에 이전 첫 글자가 자꾸 떠' (비워도 그대로): 테슬라 한글 자판이 지난번에 조합하던 글자를 쥐고 있다가
+  // 검색창을 누르는 순간 다시 넣는다. 누른 뒤 0.4초 안에 자판을 누르지 않았는데 들어온 글자는 지운다
+  { let qFocusAt = 0, qKey = false;
+    const qWipe = () => { if (!qKey && Date.now() - qFocusAt < 450 && $('#q').value) { $('#q').value = ''; renderStart(); } };
+    $('#q').addEventListener('focus', () => { qFocusAt = Date.now(); qKey = false; setTimeout(qWipe, 0); setTimeout(qWipe, 200); setTimeout(qWipe, 420); });
+    $('#q').addEventListener('keydown', () => { qKey = true; });
+    $('#q').addEventListener('input', () => { if (!qKey && Date.now() - qFocusAt < 450) qWipe(); }, true); }
   $('#q').addEventListener('input', onQueryInput);
   $('#rcStart').onclick = () => { rcAutoStop(); return nav.comparing ? endCompare(true) : startNav(); };
   $('#rcCancel').onclick = () => { rcAutoStop(); return nav.comparing ? endCompare(false) : endNav(); };
