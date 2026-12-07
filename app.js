@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s55'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s56'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -4477,7 +4477,10 @@
         let rec = camState.saidById.get(take.i);
         if (!rec) { rec = { said: {}, t: now }; camState.saidById.set(take.i, rec); }
         rec.t = now;
-        camState.target = tg = { i: take.i, c: take.c, d: take.d, r: take.r, minD: take.d, first: take.r, said: rec.said, at: now, flag: camFlag(take.c, state.heading, now) };
+        // 운전자 2026-12-07 '빨간 막대가 남은 거리에 비해 안 차고 거의 다 지나갈 때 확 차': 굽은 길에서 잠깐 놓쳤다 다시 잡으면
+        // 막대 기준 거리(first)가 그때 거리로 새로 정해져 막대가 0 에서 다시 시작해 끝에 몰려 찼다. 같은 카메라는 처음 잡은 거리를 이어 쓴다
+        if (Number.isFinite(take.r)) rec.first = Math.max(rec.first || 0, take.r);
+        camState.target = tg = { i: take.i, c: take.c, d: take.d, r: take.r, minD: take.d, first: rec.first || take.r, said: rec.said, at: now, flag: camFlag(take.c, state.heading, now) };
       }
     }
 
@@ -4672,7 +4675,9 @@
       if (rearAfter) $('#camType').textContent = '후면단속 중';
       const sd = camShownDist(tg);
       card._d = tg.after ? 0 : Math.max(0, sd);   // 서랍 칸 순서 (v158)
-      const span = Math.max(Number.isFinite(tg.first) ? tg.first : sd, 300);
+      // 운전자 2026-12-07 '빨간 막대가 남은 거리에 비해 안 차고 거의 다 지나갈 때 확 차': 굽은 길에서는 카메라를 늦게(가까이서) 잡아
+      // 막대가 그때부터 0 에서 시작해 짧은 거리에 몰려 찼다. 막대 끝은 적어도 그 카메라의 경고 거리로 둬서 남은 거리를 그대로 보여 준다
+      const span = Math.max(Number.isFinite(tg.first) ? tg.first : sd, alertRange(tg.c), 300);
       $('#camBar').style.width = tg.after ? '100%' : Math.max(0, Math.min(100, (1 - sd / span) * 100)) + '%';
       card.classList.toggle('over', speedCam && !doubt && camLive(tg) && isOver(tg.c[2]) && sd < 600);
       card.classList.toggle('signal', !speedCam);
@@ -10290,7 +10295,7 @@
     }
     if (!$('#backMe').hidden) placeBackMe();   // 띠 폭이 바뀌면 그 왼쪽 '내 위치로'도 따라간다
   }
-  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s55)
+  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s56)
   function setGps(kind, text) {
     $('#gpsDot').className = 'dot ' + (kind || '');
     $('#gpsText').textContent = text;
