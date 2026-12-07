@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s38'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s39'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -1298,6 +1298,16 @@
       if (!this.gl || !this.map) return;
       this.map.setRotation(rot);
       if (Math.abs(tilt - this._tilt) > 0.05) { this.map.setTilt(tilt); this._tilt = tilt; }
+    },
+    // 운전자 2026-12-07 (사진: 두 손가락 확대 뒤 지도가 비틀어져 진행 방향이 위가 아님): 손 조작이 지도를 돌리거나 기울여도 앱은 몰랐다.
+    // 실제 지도 각도·기울기를 보고 앱이 맞춘 값과 다르면 되돌린다 (motionFrame 에서 매 프레임)
+    viewDrift(rot, tilt) {
+      try {
+        const mb = this.gl && this.map && this.map._mapbox;
+        if (!mb || !mb.getBearing) return false;
+        const db = ((mb.getBearing() + rot) % 360 + 540) % 360 - 180, db2 = ((mb.getBearing() - rot) % 360 + 540) % 360 - 180;
+        return Math.min(Math.abs(db), Math.abs(db2)) > 1.5;
+      } catch (e) { return false; }
     },
     // 밤: 네이버 GL 스타일 안에 들어 있는 다크 지도(dbasic: 어두운 바탕·글자·POI)를 지도 종류로 등록해 바꿔 끼운다.
     // 경로선·카메라·내 차 색은 그대로. 스타일을 못 받으면 지도 캔버스만 어둡게(색은 그대로) 한다
@@ -10243,7 +10253,7 @@
     }
     if (!$('#backMe').hidden) placeBackMe();   // 띠 폭이 바뀌면 그 왼쪽 '내 위치로'도 따라간다
   }
-  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s38)
+  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s39)
   function setGps(kind, text) {
     $('#gpsDot').className = 'dot ' + (kind || '');
     $('#gpsText').textContent = text;
@@ -10302,7 +10312,8 @@
     const k = 1 - Math.exp(-dt / 0.26);   // 2026-12-07: 0.18 → 0.26 (새 위치가 올 때의 보정을 더 길게 나눠서)
     cur.lat += dLat * k; cur.lng += dLng * k;
     mapA.setMe(cur.lat, cur.lng);
-    if (state.following && !(mapA.zoomBusy && mapA.zoomBusy())) mapA.center(cur.lat, cur.lng, true);   // 두 손가락 확대 중에도 내 차를 가운데로 붙잡는다
+    if (state.following && !(mapA.zoomBusy && mapA.zoomBusy())) mapA.center(cur.lat, cur.lng, true);
+    if (mapA.gl && view.drive && !glView.raf && mapA.viewDrift && mapA.viewDrift(turn(glView.rot), glView.tilt)) { mapA._tilt = -99; mapA.setView(turn(glView.rot), glView.tilt); }   // 두 손가락 확대 중에도 내 차를 가운데로 붙잡는다
   }
 
   // 최근 40~150m 주행 궤적의 방향 변화로 곡률을 잰다 (굽은 길에서 앞쪽 카메라를 찾을 때 씀).
