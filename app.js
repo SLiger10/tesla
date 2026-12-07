@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s24'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s25'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -4934,8 +4934,14 @@
     renderStart();
     // 운전자 2026-12-07 '검색창이 바로 선택되면 키보드가 올라와서 불편해, 밑에 이전 목적지 누를 때': 열 때 검색창에 커서를 두지 않는다 (검색창을 누르면 키보드)
     try { $('#q').blur(); } catch (e) { /* 없음 */ }
+    // 운전자 2026-12-07 '검색창에 한 글자(라)가 남아 있어': 한글 입력 중이던 글자가 남지 않게 열 때 비운다
+    $('#q').value = '';
   }
-  function closeSearch() { $('#searchSheet').hidden = true; }
+  function closeSearch() {
+    try { $('#q').blur(); } catch (e) { /* 없음 */ }
+    $('#q').value = '';
+    $('#searchSheet').hidden = true;
+  }
   // 집·회사 그림 (네이버 지도 즐겨찾기처럼 한 색 그림, 창문·문은 뚫어서 바탕이 비친다). 관리 페이지에서 fav_home·fav_work 로 바꿀 수 있다
   const QUICK_ICON = {
     home: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.6 1.9 10.7c-.8.6-.3 1.9.7 1.9H4.6v7.9c0 .8.6 1.4 1.4 1.4h4.1v-5.6c0-.5.4-.9.9-.9h2c.5 0 .9.4.9.9v5.6h4.1c.8 0 1.4-.6 1.4-1.4v-7.9h2c1 0 1.5-1.3.7-1.9z"/></svg>',
@@ -10181,7 +10187,7 @@
     }
     if (!$('#backMe').hidden) placeBackMe();   // 띠 폭이 바뀌면 그 왼쪽 '내 위치로'도 따라간다
   }
-  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s24)
+  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s25)
   function setGps(kind, text) {
     $('#gpsDot').className = 'dot ' + (kind || '');
     $('#gpsText').textContent = text;
