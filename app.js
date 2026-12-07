@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s30'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s31'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -1330,7 +1330,16 @@
         report('warn', { msg: 'gl dark style: ' + String(e.message || e).slice(0, 120) });
       }
       if (this.map === map) this.setDark(state.night && !state.tnFilter, true);
-      clearTimeout(this._nwT); $('#map').classList.remove('night-wait');   // v230: 다크 스타일로 바꿨거나(못 받으면 어둡게 누른 그림) 이제 보인다
+      // 운전자 2026-12-07 '늘 어둡게인데 새로고침하면 하얗게 나와' (영상): 다크 지도 종류로 바꾼 순간 바로 보이게 했더니, 다크 타일이 깔리기 전까지
+      // 이미 그려 둔 낮 지도가 몇 초 보였다. 다크 지도가 다 그려질 때(idle)까지 숨겨 둔다 (최대 5초)
+      const reveal = () => { clearTimeout(this._nwT); $('#map').classList.remove('night-wait'); };
+      const mb = this.map === map && this.dark && this.darkReady ? map._mapbox : null;
+      if (mb && mb.once) {
+        clearTimeout(this._nwT); this._nwT = setTimeout(reveal, 5000);
+        let shown = false;
+        const go = () => { if (shown) return; shown = true; setTimeout(reveal, 150); };
+        try { mb.once('idle', go); } catch (e) { reveal(); }
+      } else reveal();
     },
     setDark(on, force) {
       if (!this.gl || !this.map || (!force && on === this.dark)) return;
@@ -10205,7 +10214,7 @@
     }
     if (!$('#backMe').hidden) placeBackMe();   // 띠 폭이 바뀌면 그 왼쪽 '내 위치로'도 따라간다
   }
-  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s30)
+  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s31)
   function setGps(kind, text) {
     $('#gpsDot').className = 'dot ' + (kind || '');
     $('#gpsText').textContent = text;
