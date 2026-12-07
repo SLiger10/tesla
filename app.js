@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s20'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s21'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -7069,9 +7069,10 @@
       said.k1 = true;
       // 운전자 2026-12-04 '유턴이 700미터 남았는데 1키로 뒤 유턴이라고 하네': 시속 60 을 넘긴 때가 이미 1km 안이면 실제 거리로 (100m 단위)
       say((dg >= 950 ? '1킬로미터' : spokenDist(Math.round(dg / 100) * 100)) + ' 앞, ' + text, 1);
-    } else if (dg <= 320 && dg > nowAt && !said.m300) {
+    // 운전자 2026-12-07 '골목에서는 300미터 전이면 너무 멀지 않나, 100~150 정도': 큰길이 아니면 첫 안내를 150m 안에서
+    } else if (dg <= (big ? 320 : 150) && dg > nowAt && !said.m300) {
       said.m300 = true;
-      say(spokenDist(dg >= 100 ? Math.round(dg / 100) * 100 : dg) + ' 앞, ' + text + soonSpeech(g), 1);
+      say(spokenDist(dg >= 200 ? Math.round(dg / 100) * 100 : dg) + ' 앞, ' + text + soonSpeech(g), 1);
     } else if (dg <= nowAt && !said.now) {
       said.now = true; said.m300 = true;
       if (!toll) say((big ? '잠시 후 ' : '') + text + soonSpeech(g), 1, Date.now() - (nav.startSaidAt || 0) > 9000); // 시작 멘트를 끊지 않게. 톨게이트는 바로 앞에서 다시 말하지 않는다
