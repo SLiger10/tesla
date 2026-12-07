@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s46'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s47'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -6984,9 +6984,14 @@
     {
       const segHdg = nav.cum[best.seg + 1] - nav.cum[best.seg] > 3 && best.dist < Infinity ? bearing(pts[best.seg], pts[best.seg + 1]) : null;
       const sk = segHdg !== null && state.heading !== null && state.speedKmh > 10 ? angleDiff(segHdg, state.heading) : 0;
+      // 운전자 2026-12-07 '길안내 중 회전하는 곳에서 차가 건물 위로': 회전 모퉁이에서는 차 방향이 경로 조각과 크게 벌어지고 GPS 가 모퉁이를
+      // 가로질러 붙이기가 풀렸다(실제 위치 + 곧게 예측 → 건물 위). 꺾이는 꼭짓점 30m 안에서는 방향 차이로 풀지 않는다
+      const bendAt = (j) => j > 0 && j < pts.length - 1 && angleDiff(bearing(pts[j - 1], pts[j]), bearing(pts[j], pts[j + 1])) >= 30;
+      const nearBend = best.seg != null && best.dist < Infinity && (
+        (bendAt(best.seg + 1) && nav.cum[best.seg + 1] - nav.along < 30) || (bendAt(best.seg) && nav.along - nav.cum[best.seg] < 30));
       if (!nav.onRoute) nav.snap = false;
-      else if (nav.snap) { if (best.dist > 22 || (inRb ? false : sk > 40 && best.dist > 10)) nav.snap = false; }
-      else if (best.dist <= 14 && (inRb || sk <= 30)) nav.snap = true;
+      else if (nav.snap) { if (best.dist > 22 || (inRb || nearBend ? false : sk > 40 && best.dist > 10)) nav.snap = false; }
+      else if (best.dist <= 14 && (inRb || nearBend || sk <= 30)) nav.snap = true;
       nav.snapD = best.dist;
     }
     if (!nav.onRoute) { if (!nav.offAt) nav.offAt = f.t; } else nav.offAt = 0;   // v161: 경로 밖으로 나간 시각 (단속 카메라 고르기)
@@ -10264,7 +10269,7 @@
     }
     if (!$('#backMe').hidden) placeBackMe();   // 띠 폭이 바뀌면 그 왼쪽 '내 위치로'도 따라간다
   }
-  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s46)
+  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s47)
   function setGps(kind, text) {
     $('#gpsDot').className = 'dot ' + (kind || '');
     $('#gpsText').textContent = text;
@@ -10321,7 +10326,7 @@
     // 운전자 2026-12-07 '사거리에 다 왔는데 지도에는 좀 뒤에': 브라우저가 주는 위치는 이미 조금 지난 자리라 0.5초 앞서 그린다
     // 경로 위에 붙어 갈 때만 앞서 그린다. 경로 밖에서 곧게 앞질러 그리면 굽은 길에서 차가 건물 위로 나갔다 (운전자 2026-12-07)
     const snapOn = !!(motion.snap && nav.pts);
-    const dt = Math.min(Math.max(0, (now - fx.t) / 1000) + (snapOn ? MOTION_LEAD : 0), snapOn ? 1.5 : 1.0); // 다음 위치가 늦어도 여기까지만 앞질러 예측
+    const dt = Math.min(Math.max(0, (now - fx.t) / 1000) + (snapOn ? MOTION_LEAD : 0), snapOn ? 1.5 : nav.active ? 0.6 : 1.0); // 다음 위치가 늦어도 여기까지만 앞질러 예측
     if (motion.snap && nav.pts) {
       const p = routePointAt(motion.along + (motion.v >= 0.5 ? motion.v * dt : 0));
       if (p) return p;
