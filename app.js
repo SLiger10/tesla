@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s39'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s40'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -1275,7 +1275,7 @@
         clearTimeout(this._nwT); this._nwT = setTimeout(() => $('#map').classList.remove('night-wait'), 12000);
       }
       if (this.gl) { this.initDark(this.map); this.watchGl(el, this.map); }
-      if (this.gl) setTimeout(() => this.pinchAroundCenter(), 1500);
+      if (this.gl) { try { this.map.setOptions({ pinchZoom: false }); } catch (e) { /* 무시 */ } setTimeout(() => this.pinchAroundCenter(), 1500); }
     },
     // 차 브라우저에서 WebGL 이 끊기면(context lost) 지도가 하얗게 남는다: 바로 그림(래스터) 지도로 다시 만든다
     watchGl(el, map) {
@@ -1409,6 +1409,7 @@
     // 애니메이션하는 동안(0.7초)은 프레임마다 옮기지 않는다 (motionFrame 이 zoomBusy 를 본다)
     zoomBy(d) { this._zoomAnim = performance.now() + 1000; this.map.setZoom(Math.round(this.map.getZoom()) + d, true); },
     setZoomNow(z) { try { zoomCtl.setZ = z; zoomCtl.setAt = performance.now(); } catch (e) { /* 준비 전 */ } this._zoomAnim = performance.now() + 300; this.map.setZoom(z, false); },
+    setZoomRaw(z) { this._zoomAnim = performance.now() + 200; this.map.setZoom(z, false); if (state.following && motion.cur) this.center(motion.cur.lat, motion.cur.lng, true); },
     zoomBusy() { return performance.now() < (this._zoomAnim || 0); },
     getZoom() { return this.map.getZoom(); },
     setZoom(z) { try { zoomCtl.setZ = z; zoomCtl.setAt = performance.now(); } catch (e) { /* 아직 준비 전 */ } this._zoomAnim = performance.now() + 1000; this.map.setZoom(z, true); },
@@ -1421,7 +1422,7 @@
     // v148 확대·축소를 지도 라이브러리에 맡길지 (syncZoomGestures). 그림 지도 주행 화면은 setInteract 가 이미 다 끈다
     setLibZoom(on) {
       if (!this.map || (!this.gl && view.drive)) return;
-      this.map.setOptions({ pinchZoom: on, scrollWheel: on, disableDoubleTapZoom: !on, disableDoubleClickZoom: !on });
+      this.map.setOptions({ pinchZoom: on && !this.gl, scrollWheel: on, disableDoubleTapZoom: !on, disableDoubleClickZoom: !on });   // GL 두 손가락은 앱이 (위 터치 처리)
       this.pinchAroundCenter();
     },
     // 운전자 2026-12-07 '줌 아웃은 잘 되는데 이상한 곳으로 지도가 넘어갔다가 다시 내 위치로': 라이브러리 두 손가락 확대는 손가락 가운데를 기준으로
@@ -1429,7 +1430,7 @@
     pinchAroundCenter() {
       try {
         const mb = this.gl && this.map && this.map._mapbox;
-        if (mb && mb.touchZoomRotate && mb.touchZoomRotate.isEnabled()) { mb.touchZoomRotate.enable({ around: 'center' }); mb.touchZoomRotate.disableRotation(); }
+        if (mb && mb.touchZoomRotate) mb.touchZoomRotate.disable();   // 두 손가락은 앱이 직접 (돌리지 않고)
         // 운전자 2026-12-07 '줌 아웃할 때 경로가 위가 아니라 우측으로': 두 손가락이 살짝 돌면 지도도 같이 돌았다 — 돌리기·기울이기는 끈다
         if (mb && mb.touchPitch && mb.touchPitch.disable) mb.touchPitch.disable();
         if (mb && mb.dragRotate && mb.dragRotate.disable) mb.dragRotate.disable();
@@ -10253,7 +10254,7 @@
     }
     if (!$('#backMe').hidden) placeBackMe();   // 띠 폭이 바뀌면 그 왼쪽 '내 위치로'도 따라간다
   }
-  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s39)
+  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s40)
   function setGps(kind, text) {
     $('#gpsDot').className = 'dot ' + (kind || '');
     $('#gpsText').textContent = text;
@@ -11578,6 +11579,34 @@
   }
   $('#hupBtn').onclick = () => setHeadingUp(!prefs.headingUp);
   $('#map').addEventListener('pointerdown', onMapDown, true);
+  // 운전자 2026-12-07 '손을 떼면 돌아오긴 하는데 그게 불편해': 라이브러리 두 손가락 확대는 지도를 같이 돌렸다. GL 지도는 두 손가락을
+  // 터치 이벤트(차 브라우저에서도 촘촘히 온다)로 앱이 직접 받아, 돌리지 않고 지도 가운데(내 차)를 기준으로 손가락 간격만큼 부드럽게 확대·축소한다
+  const tPinch = { on: false, d0: 0, z0: 0 };
+  const tDist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  $('#map').addEventListener('touchstart', (e) => {
+    if (!mapA || !mapA.gl || e.touches.length !== 2) return;
+    if (e.target.closest && e.target.closest(NOT_MAP)) return;
+    tPinch.on = true; tPinch.d0 = tDist(e.touches); tPinch.z0 = mapA.getZoom();
+    try { if (mapA.setDrag) mapA.setDrag(false); } catch (err) { /* 무시 */ }
+    zoomCtl.manualUntil = (state.fix ? state.fix.t : Date.now()) + MANUAL_ZOOM_MS;
+    e.preventDefault(); e.stopPropagation();
+  }, { capture: true, passive: false });
+  $('#map').addEventListener('touchmove', (e) => {
+    if (!tPinch.on) return;
+    e.preventDefault(); e.stopPropagation();
+    if (e.touches.length < 2 || !tPinch.d0) return;
+    const z = Math.max(7, Math.min(19, tPinch.z0 + Math.log2(tDist(e.touches) / tPinch.d0)));
+    if (mapA.setZoomRaw) mapA.setZoomRaw(z);
+    zoomCtl.manualUntil = (state.fix ? state.fix.t : Date.now()) + MANUAL_ZOOM_MS;
+  }, { capture: true, passive: false });
+  const tEnd = (e) => {
+    if (!tPinch.on || e.touches.length >= 2) return;
+    tPinch.on = false;
+    try { if (mapA && mapA.setDrag) mapA.setDrag(true); } catch (err) { /* 무시 */ }
+    e.stopPropagation();
+  };
+  $('#map').addEventListener('touchend', tEnd, { capture: true, passive: false });
+  $('#map').addEventListener('touchcancel', tEnd, { capture: true, passive: false });
   $('#map').addEventListener('pointermove', onMapMove, { capture: true, passive: true });
   window.addEventListener('pointerup', onMapUp, true);
   window.addEventListener('pointercancel', onMapUp, true);
