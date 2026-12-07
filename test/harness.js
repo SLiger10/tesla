@@ -2986,6 +2986,7 @@
     { id: 'S192', name: "S192 per-spot junction pictures where the driver drives (v298, parent session '곳마다 그림 만들어', keys' Naver 330 m): 판교분기점 '일산, 구리' on the 구리 route shows jxs_1020 with only the two 구리 lanes painted pink, lane names 서울 ×4 · 일산 안양 · 구리 성남 ×2 and the one exit board '수도권제1순환 고속도로'; 수원신갈IC keeps the shape picture until both day and night jxs_303 exist, then 대전 ×4 · 수원 신갈 ×2 under one centred board; 서하남IC jxs_839 has both boards on the right; v306 판교IC 남행 '대전, 신갈분기점' shows jxs_1021 (분당 · 판교 · 수지 + two pink route lanes 부산 대전 · 부산 수원, boards '대전 신갈분기점' and '분당 판교 수지') like Naver, and the 분당 route there does not; v311 탄천IC (no junc_dest split there — found by the guide point): the '직진' guide shows jxs_tc1 under the viaduct (용인 ×2 · pink 분당 · grey 수서, blue board '분당') and the right entry shows jxs_tc2 (판교 ×2 · blue 용인, blue boards '판교' · '용인') like Naver; v312 commute-route pictures checked on Naver: 판교분기점 경부 '대전, 판교' (jxs_s339, 일산안양 ×5 + pink 대전판교 ×2), 판교분기점 '구리, 성남' (jxs_n222, a Y with pink 구리성남 ×2, green boards), 수원신갈IC '오산, 신갈' (jxs_s538)", fn: s192 },
     { id: 'S193', name: "S193 navigation volume from the bottom strip (v299, driver feedback 2026-11-29 '내비게이션 음량 조절을 했으면 좋겠습니다', '독바쪽 누르면 설정 가능하게끔'; v300 'UI가 구려가지고 스와이프나 터치 잡고 올렸다 내렸다'): tapping the strip opens the button row with '음량 100%'; '음량' opens a vertical bar you drag or tap (0% bottom, 100% middle, 200% top, 5% steps); the value is kept on the device, and sets the gain every beep and recorded voice goes through (browser speech gets the same volume up to 100%)", fn: s193 },
     { id: 'S194', name: "S194 one off-route, one reroute (v300, driver 2026-11-30 '이탈이 너무 잦은데?' · '2번 3번 계속 경로 이탈을 하는 거 같더라고 새 경로를 찾으면서'; tester trips #7rol 14:14 and #u0cs 23:42 of 11-29: the held reroute answer was dropped 2 s after it came while the car was still turning onto it 6-21 m away, then '경로를 벗어났습니다' again 20 s later): (a) a car turning slowly onto the new road (60° off, 14 km/h, fixes every 0.2 s) keeps the held answer and gets on it — one route call, one '경로를 벗어났습니다', one '새 경로로 안내합니다'; (b) when two held answers on a parallel road 40 m away are dropped and the app asks again 20 s later, '경로를 벗어났습니다' is still said once; (c) an answer on a road the car only crosses is still dropped soon after, and the first departure is still caught within 50 m", fn: s194 },
+    { id: 'S201', name: "S201 missed turn reroutes at once (driver 2026-12-07 '우회전하래서 그냥 직진했는데 재탐색이 엄청 늦어'): going straight on past a 90° right turn at 30 km/h asks for a new route within 4 fixes (about 30 m past the corner), even after earlier reroutes stretched the gap; a car that turns as told never asks", fn: s201 },
     { id: 'S195', name: "S195 rest areas without a destination (v303, driver 2026-11-30 '목적지를 찍지 않고 일반 주행하고 있을때 가는 곳이 고속도로면 휴게소 정도는 보여줘도'): driving the same expressway fixtures without a route shows the same next rest area as navigation does, within 150 m (distance along the OSM mainline to the entry ramp, data/rest_ahead.json); driving the other way shows none of them; in the city and below 30 km/h from a standstill nothing shows", fn: s195 },
     { id: 'S196', name: "S196 loop ramps stay matched (v304, driver photo 2026-11-30 09:51 at the 서하남IC exit loop · '보통 이런경우도 있어서 커브길에서 잘 끊기더라구'): the loop entrance passes within 12 m of the road the route takes after the loop, and a car a few metres off the line was matched 350 m ahead onto 서하남로, then never looked back and went off route around the loop. Driving the real Naver route round the loop 4 m left, on and 4 m right of the line at 25 km/h: no reroute, never matched more than 60 m ahead, never off route; a car that reappears 500 m ahead after a 25 s GPS gap is still followed there", fn: s196 },
     { id: 'S199', name: "S199 camera alarm margin and auto-start (v315, tester note 12/2 '보통 10%초과까지는 무시하고 달리는데' · '안내시작을 누르지 않더라도 자동으로 길안내'; driver 12/3 '그 속도까지 알람이 안뜨게 … 1km/h 좌 우 화살표 … 최대 15km/h', '출발하면 3초 후 추천경로로 안내'): by default the alarm starts just above the limit (62 on a 60, as before); with +10 km/h it starts at 71 (70 is quiet), +5 at 66, +15 at 76, also on 100 and 30; ◀ ▶ step 1 km/h and stop at 0 ('끔') and 15; a route card waits while parked, counts '안내 시작 3 · 2' once the car moves and starts guiding by itself; cancel stops it and the setting turns it off", fn: s199 },
@@ -3013,6 +3014,29 @@
   //   (c) 새 경로가 차 뒤에서 시작해(그 교차로에서 북쪽으로) 한 번도 못 올라타면 20초를 기다리지 않고 바로 한 번 더 찾는다
   //   (d) 그 다음 경로도 엉뚱하면 그때는 간격(20초)을 지킨다 (끝없이 묻지 않게)
   //   (e) 올바른 경로가 오면 올라타고 더 묻지 않는다
+  async function s201() {
+    const t = T(), R = buildNavRoute(), r = {};
+    const run = async (turn, gap) => {
+      await planAndStart(R);
+      for (let s = 10; s <= R.cum[5] - 40; s += 8.3) { const a = pointAt(R, s); feed(a.p, 8.3, a.h); }
+      if (gap) { t.nav.gap = gap; t.nav.lastReroute = t.state.fix.t - 1000; }
+      const c0 = stub.calls.length;
+      let pos = pointAt(R, R.cum[5] - 40).p, k = 0, at = null, past = 0;
+      while (k < 12 && at === null) {
+        k++;
+        if (turn && hav(pos, R.P[5]) < 9) pos = dest(R.P[5], 90, 8.3 * (k - 4)); else pos = dest(pos, turn && k > 5 ? 90 : 0, 8.3);
+        feed(pos, 8.3, turn && k > 5 ? 90 : 0);
+        if (stub.count('/route', c0) >= 1) { at = k; past = r0(hav(pos, R.P[5])); }
+      }
+      t.endNav(); softReset();
+      return { at, past };
+    };
+    r.straight = await run(false, 0);
+    r.straightAfterGap = await run(false, 40000);
+    r.turned = await run(true, 0);
+    const ok = r.straight.at !== null && r.straight.past <= 40 && r.straightAfterGap.at !== null && r.straightAfterGap.past <= 40 && r.turned.at === null;
+    return { pass: ok, detail: JSON.stringify(r) };
+  }
   async function s57() {
     const t = T(), R = buildNavRoute(), r = {};
     const mk = (pts) => {   // 점들로 만든 경로 응답 (Worker 모양)
@@ -3059,9 +3083,9 @@
     r.active = t.nav.active;
     t.endNav(); softReset();
     const ok = r.caughtAfter !== null && r.caughtAfter <= 3 && r.startAhead >= 5 && r.startAhead <= 60 && Math.abs(r.startBrg - 90) <= 10 &&
-      r.retryAfter !== null && r.retryAfter <= 5 && r.thirdAfter !== null && r.thirdAfter >= 15 && r.joined && r.extraCalls === 0 && r.active;
+      r.retryAfter !== null && r.retryAfter <= 5 && r.thirdAfter !== null && r.thirdAfter >= 10 && r.joined && r.extraCalls === 0 && r.active;
     return { pass: !!ok, detail: 'caught after ' + r.caughtAfter + ' fixes (want ≤3); start ' + r.startAhead + ' m ahead at ' + r.startBrg + '°; ' +
-      'stale route retried after ' + r.retryAfter + ' s (want ≤5); next retry after ' + r.thirdAfter + ' s (want ≥15); joined good route ' + r.joined +
+      'stale route retried after ' + r.retryAfter + ' s (want ≤5); next retry after ' + r.thirdAfter + ' s (want ≥10, 2026-12-07 간격 6~15초); joined good route ' + r.joined +
       ', extra calls ' + r.extraCalls + (k3 ? '' : '') };
   }
 

@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s18'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s19'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -4872,7 +4872,7 @@
     active: false, preview: false, dest: null, route: null, pts: null, cum: null, total: 0,
     seg: 0, along: 0, remain: null, next: null, dg: null, gi: 0, guides: [], said: {},
     off: 0, lastReroute: 0, busy: false, lastTraffic: 0, rerouted: false, quickLeft: 0, routeMs: 0,
-    onRoute: false, onCount: 0, gap: 12000, gen: 0, byDemo: false,
+    onRoute: false, onCount: 0, gap: 6000, gen: 0, byDemo: false,
     routeCams: null, routeCamList: [], // 경로 위 카메라 (경로가 바뀌면 다시 계산)
     cand: null, candRejects: 0, heldN: 0, heldOk: 0, heldRej: 0,   // v280: 차가 올라타는지 지켜보는 새 경로 (holdRoute)
     offEp: false, onOdo: null,   // 이탈 한 번(음성은 한 번만): 다시 경로를 200m 따라가야 끝난다 (navUpdate)
@@ -5777,7 +5777,7 @@
     nav.routeTunnels = null;
     nav.laneCache = null; nav.laneStraight = null; nav.forkList = null; nav.clList = null; laneState.key = '';
     nav.lastTraffic = state.fix ? state.fix.t : Date.now();
-    if (!keepAlerts) { nav.said = {}; nav.gap = 10000; }
+    if (!keepAlerts) { nav.said = {}; nav.gap = 6000; }
     nav.remain = nav.total; nav.next = null; nav.dg = null;
     nav.guides = (r.guide || []).filter((g) => g.i < nav.pts.length).sort((a, b) => a.i - b.i);
     // v315 (운전자 12/2 여수사거리 네이버 캡처 '176m 판교' · 다음 385m): 네이버 길찾기는 '여수사거리 … 오른쪽 방향'(5)과 29m 뒤 '판교, 성남IC 오른쪽
@@ -6874,10 +6874,24 @@
       skew = angleDiff(bearing(pts[best.seg], pts[best.seg + 1]), state.heading);
     }
     const wrongWay = !inRb && skew > (inPlaza || zone ? 100 : 50);   // 회전교차로 안에서는 한 바퀴 더 돌면 방향이 거꾸로다: 거리로만
+    // 운전자 2026-12-07 '우회전하래서 그냥 직진했는데 재탐색이 엄청 늦거나, 골목이면 옆 골목을 경로로 보고 재탐색이 안 돼':
+    // 가장 가까운 곳이 경로가 꺾이는 꼭짓점(45° 넘게)이고, 차가 꺾기 전 방향 그대로(35° 안) 그 꼭짓점을 15m 넘게 지나쳤으면
+    // 회전을 놓친 것 — 회전 구간 여유(60m·4초·50m)를 기다리지 않고 바로 다른 길로 본다
+    const missedTurn = !inRb && !inPlaza && (() => {
+      if (!(best.dist < Infinity) || (f.acc || 0) > 30) return false;
+      const j = best.t >= 0.98 ? best.seg + 1 : best.t <= 0.02 ? best.seg : -1;
+      if (j < 1 || j > pts.length - 2) return false;
+      let a = j - 1; while (a > 0 && nav.cum[j] - nav.cum[a] < 12) a--;
+      let b = j + 1; while (b < pts.length - 1 && nav.cum[b] - nav.cum[j] < 12) b++;
+      if (nav.cum[j] - nav.cum[a] < 5 || nav.cum[b] - nav.cum[j] < 5) return false;
+      const inB = bearing(pts[a], pts[j]), outB = bearing(pts[j], pts[b]);
+      if (angleDiff(inB, outB) < 45) return false;
+      return haversine(pts[j], f) > 15 && angleDiff(inB, bearing(pts[j], f)) < 35;
+    })();
     // v181: 아직 경로를 한 걸음도 못 갔고(출발점 앞) 차가 출발점 뒤 150m 안에서 경로 방향으로 줄 서 있으면 경로 위로 본다
     // (재탐색 경로는 답을 기다리는 동안 갈 거리만큼 앞에서 시작한다 — 막혀서 늦게 가면 차가 출발점 뒤에 남아 '이탈'을 또 셌다)
     const behind = !(best.dist <= offLimit) && nav.along <= 1 && carBehindStart(f, pts[0], pts[1]);
-    nav.onRoute = (best.dist <= offLimit && !wrongWay) || behind;
+    nav.onRoute = (best.dist <= offLimit && !wrongWay && !missedTurn) || behind;
     if (nav.onRoute) nav.joined = true;
     nav.behindStart = behind;
     // v174 (2026-11-20 카페 시험자 '제가 가고 있는 길이 아닌 다른 길에 자동차 아이콘이 표시된 적이 있습니다'):
@@ -6902,7 +6916,7 @@
       nav.seg = best.seg;
       nav.along = nav.cum[best.seg] + best.t * (nav.cum[best.seg + 1] - nav.cum[best.seg]);
       nav.off = 0; nav.offSince = 0;
-      if (++nav.onCount >= 5) { nav.gap = 10000; nav.quickLeft = 0; nav.candRejects = 0; } // 경로 위를 잘 따라가면 재탐색 간격 초기화
+      if (++nav.onCount >= 5) { nav.gap = 6000; nav.quickLeft = 0; nav.candRejects = 0; } // 경로 위를 잘 따라가면 재탐색 간격 초기화
     } else if ((f.acc || 0) < 60 && state.speedKmh > 3 &&
                (nav.onCount > 0 || nav.rerouted || f.t - (nav.setAt || 0) > 20000)) {
       // 출발점이 도로에서 떨어진 곳(주차장 등)이면 경로에 한 번 올라탄 뒤부터 센다.
@@ -6917,9 +6931,10 @@
     // v135: 테슬라 GPS 는 1초에 10번 와서 3번 연속이 0.3초였다 — 벗어난 채로 1초(확실히 다른 길)·2초가 지나야 한다 (1초에 한 번이면 예전과 같다)
     // v170: 시간과 거리 둘 다 — 확실히 다른 길이면 1초·10m(예전과 같이 빠르게), 보통 2초·20m, 회전 구간은 4초·50m
     // (회전 전 바깥 차로에서 서둘러 판정하지 않게. 회전 구간의 '확실히 다른 길'은 80m 넘게 벗어나거나 100° 넘게 거꾸로일 때만)
-    const sure = best.dist > 80 || wrongWay;
-    const need = sure ? 2 : 3;
-    const offMs = sure ? 1000 : zone ? 4000 : 2000, offM = sure ? 10 : zone ? 50 : 20;
+    const sure = best.dist > 80 || wrongWay || missedTurn;
+    // 운전자 2026-12-07 '재탐색 자체를 바로바로 하게 해줘': 보통 2번·1초·10m(예전 3번·2초·20m), 회전 구간 2번·2초·25m(예전 3번·4초·50m)
+    const need = 2;
+    const offMs = sure ? 1000 : zone ? 2000 : 1000, offM = sure ? 10 : zone ? 25 : 10;
     const offLong = nav.off > 0 && f.t - (nav.offSince || f.t) >= offMs && state.odo - (nav.offOdo || state.odo) >= offM;
     // 다시 찾은 경로에 한 번도 못 올라탔으면(답이 오는 사이 차가 경로 시작점을 지나쳤으면) 간격을 기다리지 않고 한 번 바로 다시 찾는다
     // v288: 목적지 300m 안에서는 바로 다시 묻기 없이 20초에 한 번만 (블록을 도는 답을 잇달아 받지 않게)
@@ -6927,7 +6942,7 @@
     const quick = !nearZone && nav.quickLeft > 0 && nav.rerouted && nav.onCount === 0 && f.t - (nav.setAt || 0) > 2500;
     // v280: 재탐색 답을 지켜보는 동안은 다시 묻지 않는다 (지켜보기가 버리면 그때 지금 자리에서 다시 묻는다)
     const heldReroute = !!(nav.cand && nav.cand.reroute === true);
-    const gapNow = nearZone ? Math.max(nav.gap, 20000) : nav.gap;
+    const gapNow = nearZone ? Math.max(nav.gap, 20000) : missedTurn ? Math.min(nav.gap, 5000) : nav.gap;   // 회전을 놓쳤으면 늘어난 간격(최대 40초)을 기다리지 않는다
     if (nav.off >= need && offLong && !nav.busy && !heldReroute && (quick || f.t - nav.lastReroute > gapNow)) {
       nav.lastReroute = f.t;
       const on0 = nav.onCount;   // v299: 기록에는 지우기 전 값을 (예전엔 늘 0이 남았다)
@@ -6936,12 +6951,12 @@
       const again = quick || (nav.offEp && f.t - (nav.offEpAt || 0) < 60000);
       nav.off = 0; nav.onCount = 0;
       if (quick) nav.quickLeft = 0;
-      else { nav.quickLeft = 1; nav.gap = Math.min(nav.gap * 2, 40000); } // 계속 벗어나면 간격을 늘리되 40초를 넘기지 않는다
+      else { nav.quickLeft = 1; nav.gap = Math.min(nav.gap * 2, 15000); } // 계속 벗어나면 간격을 늘리되 15초를 넘기지 않는다 (예전 40초, 운전자 2026-12-07 '바로바로')
       // v181: 왜 이탈로 봤는지 위치 없이 남긴다 (한 화면에 10번까지) — 다음 점검에서 잘못된 이탈을 가려내려고
       nav.rerouteN = (nav.rerouteN || 0) + 1;
       if (nav.rerouteN <= 10) {
         report('info', { msg: 'reroute ' + nav.rerouteN, dist: Math.round(best.dist), lim: Math.round(offLimit), acc: Math.round(f.acc || 0), skew: Math.round(skew),
-          sure, zone: !!zone, plaza: inPlaza, kmh: Math.round(state.speedKmh), offS: Math.round((f.t - (nav.offSince || f.t)) / 100) / 10,
+          sure, missed: missedTurn, zone: !!zone, plaza: inPlaza, kmh: Math.round(state.speedKmh), offS: Math.round((f.t - (nav.offSince || f.t)) / 100) / 10,
           offM: Math.round(state.odo - (nav.offOdo || state.odo)), onCount: on0, sinceSet: Math.round((f.t - (nav.setAt || f.t)) / 1000),
           setKind: nav.setKind || '', along: Math.round(nav.along), quick, ep: again ? 0 : 1, held: nav.heldN, rej: nav.heldRej });
       }
