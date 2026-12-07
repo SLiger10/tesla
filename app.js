@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s54'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s55'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -3460,7 +3460,7 @@
   // v271 (운전자 '구간 단속 시작할 때 통과 말고 시작으로'): 구간단속 시작 카메라는 지난 뒤 '시작', 60m 동안 (네이버 수도권제1순환 판교 100 구간 시작:
   //   +55m 까지 시작 배지, +97m 에는 없음 — keys 판교JC_외곽북행_구간)
   const SEC_START_HOLD = 60;
-  const isSecStart = (c) => c[4] === 1 && !spotUnchecked(c);
+  const isSecStart = (c) => c[4] === 1 && !spotUnchecked(c) && !loneSecStart(c);
   const camHold = (c) => (isRear(c) ? REAR_HOLD : isSignalCam(c) ? 0 : isSecStart(c) ? SEC_START_HOLD : CAM_HOLD);
   // v289 (운전자 '과속 단속이 지나 갔는데도 계속 속도가 떠 있는 경우가 있어서 이건 확실하게 안뜨게 해줘야 해 지나가면 그냥 신호 과속 표시를 꺼 줘야'):
   //   보통 카메라의 '통과'는 30m 또는 2초 중 먼저 오는 때까지만. 지나는 순간 그 카메라에 묶인 빨간 과속 강조·속도 줄·과속 경고음은 끈다.
@@ -3486,9 +3486,22 @@
   //   이름·종류 띠·음성·표지 그림(빨간 원 110 + 노란 '과속단속')·제한속도·'다음 단속'이 모두 보통 과속 카메라와 같다
   const SEC_JOIN_RULE = true;
   const loneSecEnd = (c) => c[4] === 2 && !camState.section;
+  // 운전자 2026-12-07 '고촌에서 운양동 가는 길은 구간단속 대상이 아닌데 남은 구간이 나와 — 구간단속 전에 빠지는 경로는 첫 카메라만 안내하고 구간단속은 빼 줘':
+  // 길안내 경로가 구간 시작 카메라는 지나지만 그 구간의 끝(같은 제한의 구간 끝 카메라)은 지나지 않으면(중간에 빠지거나 목적지가 먼저), 시작 카메라는
+  // 보통 과속 카메라로만 알리고 구간을 열지 않는다. 경로 위 카메라를 아직 다 못 찾았거나 이 카메라가 경로 위 목록에 없으면 예전처럼 구간으로 본다
+  function loneSecStart(c) {
+    if (c[4] !== 1 || !nav.active || !nav.pts || camState.section || !routeTrusted() || !ensureRouteCams()) return false;
+    const ats = nav.routeCams.get(c);
+    if (!ats || !ats.length) return false;
+    const at0 = ats.find((a) => a > nav.along - 200);
+    if (at0 == null) return false;
+    const lim = at0 + Math.max(secLen(c) || 0, 5000) * 1.5;
+    if (nav.routeCamsUpto < nav.pts.length - 1 && nav.cum[nav.routeCamsUpto] < lim) return false;   // 아직 거기까지 못 찾음
+    return !nav.routeCamList.some((x) => x.c[4] === 2 && x.c[2] === c[2] && x.at > at0 + 200 && x.at < lim);
+  }
   function camSpoken(c) {
     if (spotUnchecked(c)) return '신고된 단속 지점';
-    if (loneSecEnd(c)) return '단속 카메라';
+    if (loneSecEnd(c) || loneSecStart(c)) return '단속 카메라';
     if (c[4] === 1) return '구간단속 시작';
     if (c[4] === 2) return '구간단속 끝';
     const zone = c[6] === 2 ? '어린이보호구역 ' : c[6] === 1 ? '노인보호구역 ' : '';
@@ -3507,7 +3520,7 @@
       if (c[3] === 8) return who + ' 이동식 단속';   // v204
       return who + ' 단속 지점';
     }
-    let s = loneSecEnd(c) ? '과속단속' : c[4] === 1 ? '구간단속 시작' : c[4] === 2 ? '구간단속 끝' : (KIND_NAME[c[3]] || '단속 카메라');
+    let s = loneSecEnd(c) || loneSecStart(c) ? '과속단속' : c[4] === 1 ? '구간단속 시작' : c[4] === 2 ? '구간단속 끝' : (KIND_NAME[c[3]] || '단속 카메라');
     if (c[6] === 2) s = '어린이보호구역 ' + (c[3] === 2 ? '단속' : s);
     else if (c[6] === 1) s = '노인보호구역 ' + s;
     if (isRear(c)) s = (c[6] === 2 ? '어린이보호구역 ' : c[6] === 1 ? '노인보호구역 ' : '') + '후면단속';   // v264: 네이버 배지처럼 '후면단속' (신호·과속이어도)
@@ -3518,7 +3531,7 @@
   // 노란 띠: 과속단속·신호과속·신호단속·구간단속·박스형. 흰 띠: 이동식·신고 지점. 보호구역은 따로 뜨는 주의 표지가 알린다
   function camShort(c) {
     if (spotUnchecked(c)) return c.who === 'mine' ? '내 신고 지점' : c.who === 'crowd' ? '제보 지점' : '신고 지점';
-    if (loneSecEnd(c)) return '과속단속';
+    if (loneSecEnd(c) || loneSecStart(c)) return '과속단속';
     if (c[4] === 1) return '구간단속 시작';
     if (c[4] === 2) return '구간단속 끝';
     if (isBox(c)) return '박스형';
@@ -4119,7 +4132,8 @@
     const start = same.find((x) => x.c[4] === 1 && (x === tg || camHasDir(x.c)));
     const sec = camState.section, secDone = sec ? state.odo - sec.d0 : 0;
     if (sec && secDone >= 500 && (same.some((x) => x.c[4] === 2) || (oppEnd && !start))) endSection(!!start);
-    if (start) startSection(start.c, f);
+    if (start && !loneSecStart(start.c)) startSection(start.c, f);
+    else if (start) report('info', { msg: 'section start skipped: route leaves before end', i: start.i });
     tg.after = true; tg.afterT = now; // 지나간 뒤 CAM_HOLD m·CAM_HOLD_MS (후면 단속은 REAR_HOLD m, 신호는 0) 까지 '통과'를 보인다
   }
   // 경로 거리 s 가 놓인 선분 번호
@@ -4644,7 +4658,7 @@
       $('#camKind').textContent = camShort(tg.c);   // v191: 종류 띠 (긴 이름은 #camType·화면 읽기용)
       card.dataset.band = camBand(tg.c);
       // v192: 카드는 원래 모양(운전자 '원래 우리 스타일대로 해 줘'), 표지만 AI 아틀라스 그림. 구간단속은 표지도 예전 그림('구간단속은 기존께 더 좋은거 같아')
-      const secCam = !loneSecEnd(tg.c) && (tg.c[4] === 1 || tg.c[4] === 2 || tg.c[3] === 9);
+      const secCam = !loneSecEnd(tg.c) && !loneSecStart(tg.c) && (tg.c[4] === 1 || tg.c[4] === 2 || tg.c[3] === 9);
       card.classList.toggle('seccam', secCam);
       const sgEl = card.querySelector('.cam-sign'), sgImg = secCam ? null : camSignImg(tg.c, doubt || !speedCam), sgUrl = sgImg ? sgImg.url : '';
       card.classList.toggle('aisign', !!sgImg);
@@ -10276,7 +10290,7 @@
     }
     if (!$('#backMe').hidden) placeBackMe();   // 띠 폭이 바뀌면 그 왼쪽 '내 위치로'도 따라간다
   }
-  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s54)
+  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s55)
   function setGps(kind, text) {
     $('#gpsDot').className = 'dot ' + (kind || '');
     $('#gpsText').textContent = text;
