@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s22'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s23'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -1256,6 +1256,10 @@
       N.Event.addListener(this.map, 'idle', () => { const z = this.map.getZoom(); if (this._idleZ !== z) { this._idleZ = z; this.routeZoom(); this.drawArrow(); this.drawLeg(); } });
       this.setTraffic(prefs.traffic);
       // v230: 밤에 GL 지도를 만들면 다크 스타일이 준비될 때까지 지도 그림을 숨긴다(낮 스타일이 먼저 번쩍이지 않게, 최대 12초)
+      // 운전자 2026-12-07 '처음 켜면 지도가 밝게 켜졌다가 다크로 바뀌는데': 지도를 만드는 때는 아직 applyNight 전이라 state.night 가 비어 있어
+      // 밤 기다리기(night-wait)가 안 걸렸다. 설정(늘 어둡게·자동+해 진 뒤)으로 바로 판단한다
+      if (!state.night && !state.tnFilter) { try { state.night = isNightAt(new Date()); } catch (e) { /* applyNight 가 다시 정한다 */ } }
+      if (state.night) $('#map').classList.add('night');   // 그림(래스터) 지도의 밤 표시도 처음부터
       if (this.gl && state.night && !state.tnFilter) {
         this.dark = true;
         $('#map').classList.add('night-wait');
