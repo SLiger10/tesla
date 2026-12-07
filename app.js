@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s31'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s32'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -1862,7 +1862,7 @@
   function glStep(now) {
     const dt = Math.min(0.1, Math.max(0, (now - glView.last) / 1000));
     glView.last = now;
-    const k = 1 - Math.exp(-dt / 0.3);
+    const k = 1 - Math.exp(-dt / 0.4);   // 2026-12-07: 회전도 조금 더 천천히 따라간다 (0.3 → 0.4)
     glView.rot += (glView.tRot - glView.rot) * k;
     glView.tilt += (glView.tTilt - glView.tilt) * k;
     const done = Math.abs(glView.tRot - glView.rot) < 0.05 && Math.abs(glView.tTilt - glView.tilt) < 0.05;
@@ -10214,7 +10214,7 @@
     }
     if (!$('#backMe').hidden) placeBackMe();   // 띠 폭이 바뀌면 그 왼쪽 '내 위치로'도 따라간다
   }
-  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s31)
+  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s32)
   function setGps(kind, text) {
     $('#gpsDot').className = 'dot ' + (kind || '');
     $('#gpsText').textContent = text;
@@ -10238,7 +10238,8 @@
   }
   function motionFix(f, jump) {
     motion.fix = { lat: f.lat, lng: f.lng, t: performance.now() };
-    motion.v = state.speedKmh / 3.6;
+    // 운전자 2026-12-07 '조금 더 부드럽게': 속도가 위치마다 툭툭 바뀌면 예측 위치가 앞뒤로 출렁인다 — 이전 속도와 섞는다 (멈추면 바로 0)
+    { const v = state.speedKmh / 3.6; motion.v = v < 0.5 || !(motion.v > 0) ? v : motion.v * 0.5 + v * 0.5; }
     motion.hdg = state.heading;
     motion.snap = !!(nav.active && nav.pts && nav.onRoute && nav.snap);   // v174: 경로선 가까이일 때만
     motion.along = nav.along;
@@ -10262,14 +10263,14 @@
   }
   function motionFrame(now) {
     motion.raf = requestAnimationFrame(motionFrame);
-    if (now - motion.last < 14) return; // 운전자 2026-12-04 '한 프레임씩 움직이는 것 같아, 부드럽게 주르륵': 30fps → 화면이 그리는 만큼(보통 60fps)
+    if (now - motion.last < 8) return; // 운전자 2026-12-04 '한 프레임씩 움직이는 것 같아, 부드럽게 주르륵': 30fps → 화면이 그리는 만큼(보통 60fps)
     const dt = Math.min((now - motion.last) / 1000, 0.2);
     motion.last = now;
     if (!motion.fix || !motion.cur || !mapA) return;
     const tg = motionTarget(now), cur = motion.cur;
     const dLat = tg.lat - cur.lat, dLng = tg.lng - cur.lng;
     if (Math.abs(dLat) < 1e-7 && Math.abs(dLng) < 1e-7) return; // 멈춰 있으면 지도를 건드리지 않는다
-    const k = 1 - Math.exp(-dt / 0.18);
+    const k = 1 - Math.exp(-dt / 0.26);   // 2026-12-07: 0.18 → 0.26 (새 위치가 올 때의 보정을 더 길게 나눠서)
     cur.lat += dLat * k; cur.lng += dLng * k;
     mapA.setMe(cur.lat, cur.lng);
     if (state.following) mapA.center(cur.lat, cur.lng, true);
