@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s35'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s36'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -1275,6 +1275,7 @@
         clearTimeout(this._nwT); this._nwT = setTimeout(() => $('#map').classList.remove('night-wait'), 12000);
       }
       if (this.gl) { this.initDark(this.map); this.watchGl(el, this.map); }
+      if (this.gl) setTimeout(() => this.pinchAroundCenter(), 1500);
     },
     // 차 브라우저에서 WebGL 이 끊기면(context lost) 지도가 하얗게 남는다: 바로 그림(래스터) 지도로 다시 만든다
     watchGl(el, map) {
@@ -1410,6 +1411,16 @@
     setLibZoom(on) {
       if (!this.map || (!this.gl && view.drive)) return;
       this.map.setOptions({ pinchZoom: on, scrollWheel: on, disableDoubleTapZoom: !on, disableDoubleClickZoom: !on });
+      this.pinchAroundCenter();
+    },
+    // 운전자 2026-12-07 '줌 아웃은 잘 되는데 이상한 곳으로 지도가 넘어갔다가 다시 내 위치로': 라이브러리 두 손가락 확대는 손가락 가운데를 기준으로
+    // 해서 지도가 옆으로 밀렸다가 내 위치로 돌아왔다. 지도 가운데(내 차)를 기준으로 확대하게 한다
+    pinchAroundCenter() {
+      try {
+        const mb = this.gl && this.map && this.map._mapbox;
+        if (mb && mb.touchZoomRotate && mb.touchZoomRotate.isEnabled()) mb.touchZoomRotate.enable({ around: 'center' });
+        if (mb && mb.scrollZoom && mb.scrollZoom.isEnabled()) mb.scrollZoom.enable({ around: 'center' });
+      } catch (e) { /* 라이브러리 내부가 다르면 그대로 */ }
     },
     setDrag(on) { if (this.map && !(!this.gl && view.drive)) this.map.setOptions({ draggable: on }); },
     // 지도 가운데를 캔버스 픽셀만큼 옮긴다 (애니메이션 없이)
@@ -10228,7 +10239,7 @@
     }
     if (!$('#backMe').hidden) placeBackMe();   // 띠 폭이 바뀌면 그 왼쪽 '내 위치로'도 따라간다
   }
-  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s35)
+  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s36)
   function setGps(kind, text) {
     $('#gpsDot').className = 'dot ' + (kind || '');
     $('#gpsText').textContent = text;
@@ -10287,7 +10298,7 @@
     const k = 1 - Math.exp(-dt / 0.26);   // 2026-12-07: 0.18 → 0.26 (새 위치가 올 때의 보정을 더 길게 나눠서)
     cur.lat += dLat * k; cur.lng += dLng * k;
     mapA.setMe(cur.lat, cur.lng);
-    if (state.following && !(mapA.zoomBusy && mapA.zoomBusy()) && !(gesture.pointers.size >= 2)) mapA.center(cur.lat, cur.lng, true);   // 두 손가락 확대 중에는 끊지 않는다
+    if (state.following && !(mapA.zoomBusy && mapA.zoomBusy())) mapA.center(cur.lat, cur.lng, true);   // 두 손가락 확대 중에도 내 차를 가운데로 붙잡는다
   }
 
   // 최근 40~150m 주행 궤적의 방향 변화로 곡률을 잰다 (굽은 길에서 앞쪽 카메라를 찾을 때 씀).
