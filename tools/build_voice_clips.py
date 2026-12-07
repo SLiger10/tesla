@@ -133,6 +133,10 @@ for k, t in enumerate(MAN):
 for k, t in enumerate(MAN):
     add('mi_%03d' % k, t + '입니다.', 'maneuver')
 
+# 운전자 (2026-12-07) '큰 사거리에서는 40미터 남았을 때 잠시 후 좌회전입니다': 통째 조각
+for k, t in enumerate(MAN):
+    add('ms_%03d' % k, '잠시 후 ' + t + '입니다.', 'maneuver')
+
 # 6. 숫자·단위 (길안내 시작 'N킬로미터, 약 M분', 도착 예정 'N분', 통행료 'N원'). 1~99 는 통째로, 그 위는 백·천·만 자리 조각
 for n in range(1, 100):
     add('n_%d' % n, ko_num(n), 'number')

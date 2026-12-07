@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s19'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s20'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -7058,7 +7058,10 @@
     const toll = g.t === 121;
     const text = turnSpeech(g);
     // 운전자 2026-12-04 '우회전입니다는 다 왔을 때 10미터 정도일 때로': 바로 앞 안내는 남은 거리가 12m(또는 2초 거리) 안일 때
-    const nowAt = Math.max(12, state.speedKmh / 3.6 * 2);
+    // 운전자 2026-12-07 '큰 사거리 같은 곳에서는 40미터 정도 남았을 때 잠시 후 좌회전입니다': 큰길(네이버가 도로 이름을 준 주요 도로 구간)에서
+    // 꺾거나 시속 30 넘게 다가가면 40m 앞에서 '잠시 후 …'. 골목·느릴 때는 그대로 12m(2초 거리) 앞에서 '…입니다'
+    const big = !toll && (!!routeRoadAt(Math.max(0, g.i - 1)) || state.speedKmh >= 30);
+    const nowAt = big ? 40 : Math.max(12, state.speedKmh / 3.6 * 2);
     if (toll && dg <= 2050 && dg > 1500 && !said.k2) {
       said.k2 = true;
       say('2킬로미터 앞, ' + text, 1);
@@ -7071,7 +7074,7 @@
       say(spokenDist(dg >= 100 ? Math.round(dg / 100) * 100 : dg) + ' 앞, ' + text + soonSpeech(g), 1);
     } else if (dg <= nowAt && !said.now) {
       said.now = true; said.m300 = true;
-      if (!toll) say(text + soonSpeech(g), 1, Date.now() - (nav.startSaidAt || 0) > 9000); // 시작 멘트를 끊지 않게. 톨게이트는 바로 앞에서 다시 말하지 않는다
+      if (!toll) say((big ? '잠시 후 ' : '') + text + soonSpeech(g), 1, Date.now() - (nav.startSaidAt || 0) > 9000); // 시작 멘트를 끊지 않게. 톨게이트는 바로 앞에서 다시 말하지 않는다
     }
   }
   // v246: 이번 안내 뒤 300m 안에 이어지는 회전을 음성에 붙인다 — ', 이어서 30미터 앞 왼쪽 방향' (10m 단위, 둘째까지)
