@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s28'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s29'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -10198,7 +10198,7 @@
     }
     if (!$('#backMe').hidden) placeBackMe();   // 띠 폭이 바뀌면 그 왼쪽 '내 위치로'도 따라간다
   }
-  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s28)
+  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s29)
   function setGps(kind, text) {
     $('#gpsDot').className = 'dot ' + (kind || '');
     $('#gpsText').textContent = text;

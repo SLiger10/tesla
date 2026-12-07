@@ -2217,6 +2217,10 @@
   #app.tesla.docked .navbar.on .road .rn-clip { flex: 0 1 auto; }
   #app.tesla.docked .navbar.on .road::after { position: relative; right: auto; top: auto; flex: none; margin: 4px 0 0 10px; }
   #app.tesla.docked .nb-meta button { order: 3; margin-left: 8px; min-height: 30px; }
+  /* 운전자 2026-12-07 '길안내 시작하면 아래 공공데이터포털 글자가 짤려, 위쪽으로': 안내 중에는 출처 한 줄을 지도 위 가운데로 (약관상 지우지 않음) */
+  #app.tesla #map.navigating .attrib { display: block; left: 50%; right: auto; top: 4px; bottom: auto !important; transform: translateX(-50%); white-space: nowrap; }
+  #app.tesla #map.navigating .attrib-own { display: none; }
+  #app.tesla #map.navigating .map_copyright { visibility: hidden; }
   #app.tesla.docked #map .attrib { bottom: calc(var(--dock-h) + 4px); }
   #app.tesla.docked .trip { bottom: var(--trip-b); }
   #app.tesla.docked .gps { bottom: calc(var(--dock-h) + 4px); }
@@ -2792,8 +2796,8 @@
 </div>
 
 <!-- 버전을 붙여 새 index.html 이 예전 app.js(브라우저 캐시)와 섞여 로딩되지 않게 한다. 배포 때마다 올린다. -->
-<script src="icons.js?v=2026.11.16-321s28"></script>
-<script src="img/ai/picks.js?v=2026.11.16-321s28"></script>
-<script src="app.js?v=2026.11.16-321s28"></script>
+<script src="icons.js?v=2026.11.16-321s29"></script>
+<script src="img/ai/picks.js?v=2026.11.16-321s29"></script>
+<script src="app.js?v=2026.11.16-321s29"></script>
 </body>
 </html>
