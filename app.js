@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s26'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s27'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -6267,7 +6267,14 @@
     if (mapA && mapA.drawAlts) mapA.drawAlts([]);
     $('#map').classList.add('navigating');
     setFollowing(true);
+    // 운전자 2026-12-07 (사진: 경로 시작했는데 김포 전체가 보이게 멀리): 경로 미리보기의 전체 맞춤(fitBounds) 움직임이 아직 끝나지 않으면
+    // 확대를 덮어써 멀리 본 채로 남았다. 먼저 움직임을 멈추고, 잠깐 뒤에도 멀면 한 번 더 내 위치로 당긴다
+    try { if (mapA && mapA.stop) mapA.stop(); } catch (e) { /* 멈출 움직임 없음 */ }
     if (mapA) { mapA.setZoom(speedZoom(state.speedKmh)); zoomCtl.manualUntil = 0; }
+    setTimeout(() => {
+      if (!nav.active || !mapA || !state.following || !state.fix || zoomCtl.manualUntil) return;
+      if (mapA.getZoom() < 15) { try { if (mapA.stop) mapA.stop(); } catch (e) { /* 없음 */ } mapA.setZoom(speedZoom(state.speedKmh)); const q = mePos(); mapA.center(q.lat, q.lng, true); }
+    }, 900);
     // 운전자 2026-12-04 '경로시작 딱 누르면 그 처음만 경로 중간쯤': 경로 미리보기(경로 전체가 보이게 맞춘 자리)에서 내 위치로 움직이던(panTo) 것을
     // 바로 위 확대가 끊어 지도가 중간에 멈췄다. 서 있으면 다음 위치가 안 와서 출발할 때까지 그대로였다 → 확대 뒤 내 위치로 바로 옮긴다
     if (mapA && state.fix) { const p = mePos(); mapA.center(p.lat, p.lng, true); }
@@ -10191,7 +10198,7 @@
     }
     if (!$('#backMe').hidden) placeBackMe();   // 띠 폭이 바뀌면 그 왼쪽 '내 위치로'도 따라간다
   }
-  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s26)
+  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s27)
   function setGps(kind, text) {
     $('#gpsDot').className = 'dot ' + (kind || '');
     $('#gpsText').textContent = text;
