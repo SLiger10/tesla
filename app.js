@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s49'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s50'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -10272,7 +10272,7 @@
     }
     if (!$('#backMe').hidden) placeBackMe();   // 띠 폭이 바뀌면 그 왼쪽 '내 위치로'도 따라간다
   }
-  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s49)
+  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s50)
   function setGps(kind, text) {
     $('#gpsDot').className = 'dot ' + (kind || '');
     $('#gpsText').textContent = text;
@@ -10295,7 +10295,7 @@
     return { lat: pts[i].lat + (pts[i + 1].lat - pts[i].lat) * r, lng: pts[i].lng + (pts[i + 1].lng - pts[i].lng) * r };
   }
   // 2026-12-07 '아직도 경로가 멀어 보여, 정차해야만 맞춰져': 차 브라우저 위치는 1초 남짓 늦게 온다 — 경로 위에서는 1초 앞서 그린다
-  const MOTION_BLEND_MS = 800, MOTION_LEAD = 1.0;
+  const MOTION_BLEND_MS = 800, MOTION_LEAD = 1.6;   // 2026-12-07 '사거리 지났는데 지도는 아직 사거리 중간': 1.0 → 1.6초
   function motionFix(f, jump) {
     motion.fix = { lat: f.lat, lng: f.lng, t: performance.now() };
     // 운전자 2026-12-07 '조금 더 부드럽게': 속도가 위치마다 툭툭 바뀌면 예측 위치가 앞뒤로 출렁인다 — 이전 속도와 섞는다 (멈추면 바로 0)
@@ -10322,7 +10322,7 @@
   // 경로 위에 붙어 갈 때 보이는 차의 '경로 위 거리' 목표 (null 이면 경로 밖)
   function motionTargetAlong(now) {
     if (!(motion.snap && nav.pts)) return null;
-    const dt = Math.min(Math.max(0, (now - motion.fix.t) / 1000) + MOTION_LEAD, 2.2);
+    const dt = Math.min(Math.max(0, (now - motion.fix.t) / 1000) + MOTION_LEAD, 2.8);
     return motion.along + (motion.v >= 0.5 ? motion.v * dt : 0);
   }
   function motionTarget(now) {
@@ -10330,7 +10330,7 @@
     // 운전자 2026-12-07 '사거리에 다 왔는데 지도에는 좀 뒤에': 브라우저가 주는 위치는 이미 조금 지난 자리라 0.5초 앞서 그린다
     // 경로 위에 붙어 갈 때만 앞서 그린다. 경로 밖에서 곧게 앞질러 그리면 굽은 길에서 차가 건물 위로 나갔다 (운전자 2026-12-07)
     const snapOn = !!(motion.snap && nav.pts);
-    const dt = Math.min(Math.max(0, (now - fx.t) / 1000) + (snapOn ? MOTION_LEAD : 0), snapOn ? 2.2 : nav.active ? 0.6 : 1.0); // 다음 위치가 늦어도 여기까지만 앞질러 예측
+    const dt = Math.min(Math.max(0, (now - fx.t) / 1000) + (snapOn ? MOTION_LEAD : 0), snapOn ? 2.8 : nav.active ? 0.6 : 1.0); // 다음 위치가 늦어도 여기까지만 앞질러 예측
     if (motion.snap && nav.pts) {
       const p = routePointAt(motion.along + (motion.v >= 0.5 ? motion.v * dt : 0));
       if (p) return p;
