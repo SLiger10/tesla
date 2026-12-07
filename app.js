@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s51'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s52'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -6857,7 +6857,7 @@
     // 화면의 차가 잠깐 뒤처져도 경로선이 차에서 떨어져 보이지 않는다
     // 화면의 차가 경로 위에 붙어 있으면 그 자리(조금 뒤)에서 자른다 — 위치가 늦게 와도 경로선이 늘 차에서 이어진다
     const base = dispAt != null ? dispAt : motion.curAlong != null && motion.snap ? Math.min(motion.curAlong, nav.along + 80) : nav.along;
-    const at = Math.max(0, Math.min(nav.total, base - (dispAt != null || (motion.curAlong != null && motion.snap) ? 6 : Math.min(20, Math.max(0, state.speedKmh / 3.6) * 0.8))));
+    const at = Math.max(0, Math.min(nav.total, base - (dispAt != null || (motion.curAlong != null && motion.snap) ? 0 : Math.min(8, Math.max(0, state.speedKmh / 3.6) * 0.3))));   // 2026-12-07 '경로가 차 맨 뒤에도 살짝': 화면의 차 가운데에서 자른다
     // 흰 점: 경로 처음부터 점 간격(미터)의 배수 자리에서 자르면 점이 땅에 붙어 있다. 색 선이 시작하는 곳 바로 앞 칸부터
     // (뒤 칸부터 자르면 색 선 없이 점만 차 뒤에 남는다)
     let atDot = null;
@@ -10272,7 +10272,7 @@
     }
     if (!$('#backMe').hidden) placeBackMe();   // 띠 폭이 바뀌면 그 왼쪽 '내 위치로'도 따라간다
   }
-  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s51)
+  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s52)
   function setGps(kind, text) {
     $('#gpsDot').className = 'dot ' + (kind || '');
     $('#gpsText').textContent = text;
