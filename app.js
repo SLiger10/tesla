@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s29'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s30'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -1262,7 +1262,7 @@
       // v230: 밤에 GL 지도를 만들면 다크 스타일이 준비될 때까지 지도 그림을 숨긴다(낮 스타일이 먼저 번쩍이지 않게, 최대 12초)
       // 운전자 2026-12-07 '처음 켜면 지도가 밝게 켜졌다가 다크로 바뀌는데': 지도를 만드는 때는 아직 applyNight 전이라 state.night 가 비어 있어
       // 밤 기다리기(night-wait)가 안 걸렸다. 설정(늘 어둡게·자동+해 진 뒤)으로 바로 판단한다
-      if (!state.night && !state.tnFilter) { try { state.night = isNightAt(new Date()); } catch (e) { /* applyNight 가 다시 정한다 */ } }
+      if (!state.night && !state.tnFilter) { try { state.night = isNightAt(new Date()) || (tnDark.on && nightMode() === 'auto'); } catch (e) { /* applyNight 가 다시 정한다 */ } }
       if (state.night) $('#map').classList.add('night');   // 그림(래스터) 지도의 밤 표시도 처음부터
       if (this.gl && state.night && !state.tnFilter) {
         this.dark = true;
@@ -2924,7 +2924,13 @@
   // 시속 10km 넘게 달리다 위치가 3초 넘게 안 오면(터널에서 GPS 끊김) 마지막 위치가 터널 안이거나 입구 150m 앞이었을 때 터널 안으로 본다 (15분까지).
   // 깜빡이지 않게: 들어갈 때는 바로, 나올 때는 터널 밖이 4초 이어지고 어두워진 지 8초가 지나야 푼다
   const TN_DARK_OUT_MS = 4000, TN_DARK_MIN_MS = 8000, TN_DARK_SOON = 150;
-  const tnDark = { on: false, at: 0, outAt: 0 };
+  const tnDark = { on: false, at: 0, outAt: 0, hold: 0, savedAt: 0 };
+  // 운전자 2026-12-07 (영상: 지하 주차장에서 새로 켜면 낮 지도로 하얗게 몇 초 → 경로가 이어지면 어두워짐): 터널(지하) 어둡게를 10분 동안 기억해
+  // 새로 켜도 처음부터 어둡게 시작한다. 경로·터널 자료가 다시 잡힐 때까지 최소 20초는 그대로
+  try {
+    const t0 = +store.get('tnDarkAt');
+    if (t0 && Date.now() - t0 < 600000 && store.get('nightMode') == null) { tnDark.on = true; tnDark.at = Date.now(); tnDark.hold = Date.now() + 20000; }
+  } catch (e) { /* 저장소 막힘 */ }
   function namedTunnelAt(p, hb) {
     const wi = tunnelWayAt(p, hb);
     return wi >= 0 && /터널/.test(tunnels.ways[wi].name || '');
@@ -2953,12 +2959,13 @@
     if (inside) {
       tnDark.outAt = 0;
       if (!tnDark.on) { tnDark.on = true; tnDark.at = now; applyNight(); }
+      if (now - tnDark.savedAt > 10000) { tnDark.savedAt = now; store.set('tnDarkAt', String(now)); }
       return tnDark.on;
     }
     if (!tnDark.on) return false;
     if (!tnDark.outAt) tnDark.outAt = now;
-    if (nightMode() !== 'auto' || (now - tnDark.outAt >= TN_DARK_OUT_MS && now - tnDark.at >= TN_DARK_MIN_MS)) {
-      tnDark.on = false; tnDark.outAt = 0; applyNight();
+    if (nightMode() !== 'auto' || (now - tnDark.outAt >= TN_DARK_OUT_MS && now - tnDark.at >= TN_DARK_MIN_MS && now >= tnDark.hold)) {
+      tnDark.on = false; tnDark.outAt = 0; tnDark.savedAt = 0; store.set('tnDarkAt', null); applyNight();
     }
     return tnDark.on;
   }
@@ -10198,7 +10205,7 @@
     }
     if (!$('#backMe').hidden) placeBackMe();   // 띠 폭이 바뀌면 그 왼쪽 '내 위치로'도 따라간다
   }
-  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s29)
+  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s30)
   function setGps(kind, text) {
     $('#gpsDot').className = 'dot ' + (kind || '');
     $('#gpsText').textContent = text;
