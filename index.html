@@ -71,6 +71,7 @@
   }
   .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
   .gps { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--muted); min-width: 0; }
+  .vertag { font-size: 11px; opacity: .7; white-space: nowrap; } /* 운전자 2026-12-07 '버전명을 지도 하단에' */
   .gps span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
   .dot.ok { background: var(--accent); }
@@ -2403,7 +2404,7 @@
 <div id="app">
   <section id="cluster" aria-label="계기판">
     <div class="top">
-      <div class="gps"><span id="gpsDot" class="dot"></span><span id="gpsText">GPS 준비 중</span></div>
+      <div class="gps"><span id="gpsDot" class="dot"></span><span id="gpsText">GPS 준비 중</span><span id="verTag" class="vertag"></span></div>
       <div class="timebox"><span id="clock" class="clock">--:--</span><span id="dateText" class="date"></span><span class="chip">데모</span></div>
     </div>
     <div class="speedbox">
@@ -2791,8 +2792,8 @@
 </div>
 
 <!-- 버전을 붙여 새 index.html 이 예전 app.js(브라우저 캐시)와 섞여 로딩되지 않게 한다. 배포 때마다 올린다. -->
-<script src="icons.js?v=2026.11.16-321s23"></script>
-<script src="img/ai/picks.js?v=2026.11.16-321s23"></script>
-<script src="app.js?v=2026.11.16-321s23"></script>
+<script src="icons.js?v=2026.11.16-321s24"></script>
+<script src="img/ai/picks.js?v=2026.11.16-321s24"></script>
+<script src="app.js?v=2026.11.16-321s24"></script>
 </body>
 </html>
