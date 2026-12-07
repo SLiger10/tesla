@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s52'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s53'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -355,7 +355,7 @@
   }
   // 경로선을 300점 단위 조각으로 나눠 그린다. 지나온 조각은 숨기고 차가 있는 조각만 고쳐 그려서,
   // 긴 경로(수천 점)에서도 1초마다 지나온 부분을 지우는 부담이 작다. 조각은 시작·끝 점을 이웃과 공유해 틈이 없다.
-  const ROUTE_CHUNK = 300;
+  const ROUTE_CHUNK = 100;   // 2026-12-07: 300 → 100 (차 자리에 맞춰 자주 자를 때 다시 그리는 점 수를 줄여 '뚝뚝' 끊기지 않게)
   function routePieces(n, sections) {
     const out = [];
     const split = (a, b, kind, color) => { for (let x = a; x < b; x += ROUTE_CHUNK) out.push({ a: x, b: Math.min(b, x + ROUTE_CHUNK), kind, color }); };
@@ -10272,7 +10272,7 @@
     }
     if (!$('#backMe').hidden) placeBackMe();   // 띠 폭이 바뀌면 그 왼쪽 '내 위치로'도 따라간다
   }
-  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s52)
+  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s53)
   function setGps(kind, text) {
     $('#gpsDot').className = 'dot ' + (kind || '');
     $('#gpsText').textContent = text;
@@ -10298,7 +10298,7 @@
   // 2026-12-07 '움직일 땐 느리고 정차해야 맞춰져, 어제까진 안 그랬는데': 차 브라우저는 위치를 1초보다 자주 준다. 위치마다 처음(1)부터 다시 줄이는
   // 곡선은 다 줄기 전에 또 처음으로 돌아가 차가 계속 뒤처졌다(오늘 넣은 것). 이제 지수로 줄인다(언제 새로 시작해도 같은 속도로 따라감).
   // 늦게 보였던 건 이것 때문이라 앞서 그리기도 어제 수준(거의 없음)으로 되돌린다
-  const MOTION_TAU_MS = 300, MOTION_LEAD = 0.3;
+  const MOTION_SPRING = 4.5, MOTION_LEAD = 0.3;   // 용수철 세기(1/초): 4.5 면 약 0.8초에 따라잡는다
   function motionFix(f, jump) {
     motion.fix = { lat: f.lat, lng: f.lng, t: performance.now() };
     // 운전자 2026-12-07 '조금 더 부드럽게': 속도가 위치마다 툭툭 바뀌면 예측 위치가 앞뒤로 출렁인다 — 이전 속도와 섞는다 (멈추면 바로 0)
@@ -10314,11 +10314,14 @@
     } else {
       // 운전자 2026-12-07 '규칙적으로 버벅이는 느낌': 새 위치가 올 때마다(1초쯤) 예측 자리가 툭 바뀌고 그쪽으로 빠르게 따라가 속도가 출렁였다.
       // 이제 보이는 자리와 새 예측 자리의 차이를 1초에 걸쳐 매끄럽게(속도도 끊기지 않게) 줄여 간다
+      // 2026-12-07 '뚝뚝 끊겨': 새 예측 자리와의 차이를 용수철(임계 감쇠)로 줄인다 — 위치뿐 아니라 따라가는 속도도 끊기지 않아,
+      // 위치가 얼마나 자주 오든 툭툭 튀지도 뒤처지지도 않는다. 경로 위면 '경로 위 거리'로(모퉁이를 가로지르지 않게)
       const tg = motionTarget(motion.fix.t), ta = motionTargetAlong(motion.fix.t);
-      motion.off = { lat: motion.cur.lat - tg.lat, lng: motion.cur.lng - tg.lng, t: motion.fix.t };
-      // 운전자 2026-12-07 '길안내 중 차가 건물 위로 다녀': 굽은 곳에서 위·경도로 차이를 줄이면 모퉁이를 가로질렀다.
-      // 경로 위에 붙어 있으면(직전에도) 차이를 '경로 위 거리'로 줄여 늘 경로선 위로 움직인다
-      motion.offA = ta != null && motion.curAlong != null && Math.abs(motion.curAlong - ta) < 80 ? motion.curAlong - ta : null;
+      const o = motion.off || { lat: 0, lng: 0, vlat: 0, vlng: 0, a: null, va: 0 };
+      o.lat = motion.cur.lat - tg.lat; o.lng = motion.cur.lng - tg.lng;
+      if (ta != null && motion.curAlong != null && Math.abs(motion.curAlong - ta) < 80) { if (o.a == null) o.va = 0; o.a = motion.curAlong - ta; }
+      else { o.a = null; o.va = 0; }
+      motion.off = o;
     }
     if (!motion.raf) { motion.last = performance.now(); motion.raf = requestAnimationFrame(motionFrame); }
   }
@@ -10354,11 +10357,16 @@
     if (Math.abs(dLat) < 1e-7 && Math.abs(dLng) < 1e-7) return; // 멈춰 있으면 지도를 건드리지 않는다
     const ta = motionTargetAlong(now);
     if (motion.off) {
-      const w = Math.exp(-Math.max(0, now - motion.off.t) / MOTION_TAU_MS), u = w < 0.01 ? 1 : 0;   // 1 → 0 (새 위치가 자주 와도 뒤처지지 않게)
-      const pa = ta != null && motion.offA != null ? routePointAt(ta + motion.offA * w) : null;
-      if (pa) { cur.lat = pa.lat; cur.lng = pa.lng; motion.curAlong = ta + motion.offA * w; }
-      else { cur.lat = tg.lat + motion.off.lat * w; cur.lng = tg.lng + motion.off.lng * w; motion.curAlong = ta; }
-      if (u >= 1) motion.off = null;
+      const o = motion.off, W = MOTION_SPRING;
+      for (let h = dt; h > 1e-6; h -= 0.02) {   // 작은 걸음으로 (프레임이 늦어도 튀지 않게)
+        const st = Math.min(0.02, h);
+        if (o.a != null) { o.va += (-2 * W * o.va - W * W * o.a) * st; o.a += o.va * st; }
+        o.vlat += (-2 * W * o.vlat - W * W * o.lat) * st; o.lat += o.vlat * st;
+        o.vlng += (-2 * W * o.vlng - W * W * o.lng) * st; o.lng += o.vlng * st;
+      }
+      const pa = ta != null && o.a != null ? routePointAt(ta + o.a) : null;
+      if (pa) { cur.lat = pa.lat; cur.lng = pa.lng; motion.curAlong = ta + o.a; }
+      else { cur.lat = tg.lat + o.lat; cur.lng = tg.lng + o.lng; motion.curAlong = ta; }
     } else if (ta != null) {
       cur.lat = tg.lat; cur.lng = tg.lng; motion.curAlong = ta;
     } else {
@@ -10368,9 +10376,10 @@
     }
     mapA.setMe(cur.lat, cur.lng);
     // 운전자 2026-12-07 (사진: 경로선이 차보다 한참 앞에서 시작): 경로 위에 붙어 갈 때는 화면의 차 자리에 맞춰 1초에 4번 경로선을 자른다 (2m 넘게 갔을 때만)
-    if (motion.snap && motion.curAlong != null && nav.active && nav.onRoute && now - (motion.trimAt || 0) > 250 && Math.abs(motion.curAlong - (motion.trimAlong || -1e9)) > 2) {
+    // 2026-12-07 '뚝뚝 끊겨': 자르기는 1초에 3번만, 다음 자를 때까지 갈 거리의 절반 앞에서 (앞뒤로 2m 남짓만 어긋난다)
+    if (motion.snap && motion.curAlong != null && nav.active && nav.onRoute && now - (motion.trimAt || 0) > 330 && Math.abs(motion.curAlong - (motion.trimAlong || -1e9)) > 2) {
       motion.trimAt = now; motion.trimAlong = motion.curAlong;
-      try { drawRemaining(motion.curAlong); } catch (e) { /* 다음 위치 때 */ }
+      try { drawRemaining(motion.curAlong + Math.max(0, motion.v) * 0.17); } catch (e) { /* 다음 위치 때 */ }
     }
     if (state.following && !(mapA.zoomBusy && mapA.zoomBusy())) mapA.center(cur.lat, cur.lng, true);
     if (mapA.gl && view.drive && !glView.raf && mapA.viewDrift && mapA.viewDrift(turn(glView.rot), glView.tilt)) { mapA._tilt = -99; mapA.setView(turn(glView.rot), glView.tilt); }   // 두 손가락 확대 중에도 내 차를 가운데로 붙잡는다
