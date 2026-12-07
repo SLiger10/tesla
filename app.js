@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s53'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s54'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -4472,7 +4472,11 @@
       const done = state.odo - s.d0;
       // 끝 카메라를 못 지나간 것으로 보일 때의 안전장치. 길안내 경로에서 끝 카메라가 앞에 보이면 길이로 끝내지 않는다
       // (데이터의 구간 길이는 어림값이라 실제보다 짧을 수 있다)
-      const rem = sectionRemainRoute(s), routeKnows = rem !== null;
+      let rem = sectionRemainRoute(s);
+      // 운전자 2026-12-07 '경로에 구간단속이 없는데 구간단속 평균이 나와': 앞에 같은 제한의 '다른' 구간 끝 카메라가 있으면 그걸 이 구간 끝으로 믿고
+      // 계속 열어 두었다. 구간 길이를 아는데 (온 거리 + 남은 거리)가 길이의 1.5배 + 1km 를 넘으면 이 구간의 끝이 아니다
+      if (rem !== null && s.len && done + rem > s.len * 1.5 + 1000) rem = null;
+      const routeKnows = rem !== null;
       if (routeKnows) { s.endSeen = true; s.lastRem = rem; }
       // v290 (2026-11-28 19:07 의견 '구간 단속 시작 지점만 지나고 끝나는 지점 안 지났을 때 계속 나옵니다'): 시작을 지나고 구간 길을 벗어나면
       //   (끝 카메라 전에 나가는 출구·다른 길) 예전엔 '구간 길이 × 1.3 + 400m' 또는 45분까지 구간 칸·평균·제한이 남았다.
@@ -10272,7 +10276,7 @@
     }
     if (!$('#backMe').hidden) placeBackMe();   // 띠 폭이 바뀌면 그 왼쪽 '내 위치로'도 따라간다
   }
-  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s53)
+  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s54)
   function setGps(kind, text) {
     $('#gpsDot').className = 'dot ' + (kind || '');
     $('#gpsText').textContent = text;
@@ -11276,7 +11280,7 @@
     const d = nav.dest, s = camState.section, f = state.fix;
     store.set('live', JSON.stringify({ t: now, v: APP_VERSION, rk: live.rk,
       dest: { name: d.name, addr: d.addr || '', lat: d.lat, lng: d.lng, park: d.park || null, parkOff: !!d.parkOff }, via: nav.via || [], option: nav.option || null,
-      sec: s ? { limit: s.limit, len: s.len, t0: s.t0, done: Math.max(0, state.odo - s.d0) } : null,
+      sec: s ? { limit: s.limit, len: s.len, t0: s.t0, done: Math.max(0, state.odo - s.d0), p0: s.p0 || null } : null,
       fix: f ? { lat: Math.round(f.lat * 1e6) / 1e6, lng: Math.round(f.lng * 1e6) / 1e6, t: f.t } : null,
       zoom: mapA && f && zoomCtl.manualUntil > f.t ? { z: mapA.getZoom(), left: zoomCtl.manualUntil - f.t } : null }));   // 자동 줌은 위치 시각과 견준다
   }
@@ -11297,7 +11301,9 @@
     const f = state.fix;
     // 구간단속은 시작 시각과 그동안 간 거리로 다시 연다. 꺼져 있던 동안 간 거리(직선, 시속 200km 넘게 나오면 위치가 튄 것으로 보고 뺌)는
     // 누적 거리에 더해 구간에도 들어가게 한다 (평균이 실제보다 낮게 나오지 않게)
-    if (o.sec && !camState.section) camState.section = { limit: o.sec.limit, len: o.sec.len, t0: o.sec.t0, d0: state.odo - (o.sec.done || 0), resumed: true };
+    // 운전자 2026-12-07 '경로에 구간단속이 없는데 구간단속 평균이 나와': 새로고침마다 예전 구간이 되살아났고, 시작 자리(p0)를 안 남겨
+    // '구간 길을 벗어나면 닫기'도 안 걸렸다. 시작 자리를 같이 되살리고, 45분 넘은 구간은 버린다
+    if (o.sec && !camState.section && Date.now() - (o.sec.t0 || 0) < 45 * 60000) camState.section = { limit: o.sec.limit, len: o.sec.len, t0: o.sec.t0, d0: state.odo - (o.sec.done || 0), p0: o.sec.p0 || null, resumed: true };
     if (o.fix && f && f.t > o.fix.t) {
       const gap = haversine(o.fix, f), dt = (f.t - o.fix.t) / 1000;
       if (gap / dt < 56) state.odo += gap;
