@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s32'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s33'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -1391,7 +1391,7 @@
     },
     zoomBy(d) { this.map.setZoom(this.map.getZoom() + d, true); },
     getZoom() { return this.map.getZoom(); },
-    setZoom(z) { this.map.setZoom(z, true); },
+    setZoom(z) { try { zoomCtl.setZ = z; zoomCtl.setAt = performance.now(); } catch (e) { /* 아직 준비 전 */ } this.map.setZoom(z, true); },
     // 주행 화면(돌리고 기울인 캔버스)에서는 지도 라이브러리의 손 조작을 끄고 앱이 직접 옮긴다
     // (라이브러리는 화면 좌표를 돌리지 않고 써서 끄는 방향과 지도가 따로 논다)
     setInteract(on) {
@@ -1650,7 +1650,7 @@
     },
     zoomBy(d) { this.map.setZoom(this.map.getZoom() + d); },
     getZoom() { return this.map.getZoom(); },
-    setZoom(z) { this.map.setZoom(z); },
+    setZoom(z) { try { zoomCtl.setZ = z; zoomCtl.setAt = performance.now(); } catch (e) { /* 아직 준비 전 */ } this.map.setZoom(z); },
     setInteract(on) {
       ['dragging', 'touchZoom', 'scrollWheelZoom', 'doubleClickZoom'].forEach((k) => { if (this.map[k]) this.map[k][on ? 'enable' : 'disable'](); });
     },
@@ -10084,7 +10084,7 @@
   // 주행 중 배율: 17 이 기본, 시속 100km 넘으면 16.
   // 2026-11-14 요청('건물이 보일 만큼 가까이 보는 건 도착하는 건물에 가까워질 때, 가는 중 회전마다 할 필요는 없다'):
   // 예전에는 시속 60km 아래와 회전 300m 앞에서 18 로 당겼다. 이제 18 은 목적지까지 남은 길 300m 안에서만
-  const zoomCtl = { last: 0, manualUntil: 0, stillSince: 0 };
+  const zoomCtl = { last: 0, manualUntil: 0, stillSince: 0, setZ: null, setAt: 0 };
   const ZOOM_ARRIVE_M = 300;
   const speedZoom = (v) => (v <= 100 ? 17 : 16);
   function autoZoom(f) {
@@ -10092,8 +10092,13 @@
     if (v >= 5) zoomCtl.stillSince = 0;
     else if (!zoomCtl.stillSince) zoomCtl.stillSince = f.t;
     if (!state.following || !mapA || nav.preview || f.t < zoomCtl.manualUntil) return;
-    if (f.t - zoomCtl.last < 4000) return;
     const cur = mapA.getZoom();
+    // 운전자 2026-12-07 '주행 중에는 줌 아웃이 안 먹네, 어디가 막히는지 보고 싶은데': 두 손가락으로 바꾼 배율(지도 라이브러리가 직접 바꿈)을
+    // 몰라서 4초 뒤 17 로 되돌렸다. 앱이 마지막으로 맞춘 배율과 지금 배율이 다르면 손으로 바꾼 것으로 보고 2분 동안 그대로 둔다
+    if (zoomCtl.setZ != null && Math.abs(cur - zoomCtl.setZ) >= 0.5 && performance.now() - (zoomCtl.setAt || 0) > 2500) {
+      zoomCtl.manualUntil = f.t + MANUAL_ZOOM_MS; zoomCtl.setZ = null; return;
+    }
+    if (f.t - zoomCtl.last < 4000) return;
     let z;
     if (nav.active && nav.remain != null && nav.remain < ZOOM_ARRIVE_M) z = 18;
     else if (v >= 5) {
@@ -10214,7 +10219,7 @@
     }
     if (!$('#backMe').hidden) placeBackMe();   // 띠 폭이 바뀌면 그 왼쪽 '내 위치로'도 따라간다
   }
-  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s32)
+  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s33)
   function setGps(kind, text) {
     $('#gpsDot').className = 'dot ' + (kind || '');
     $('#gpsText').textContent = text;
