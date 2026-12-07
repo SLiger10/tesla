@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s37'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s38'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -1419,7 +1419,10 @@
     pinchAroundCenter() {
       try {
         const mb = this.gl && this.map && this.map._mapbox;
-        if (mb && mb.touchZoomRotate && mb.touchZoomRotate.isEnabled()) mb.touchZoomRotate.enable({ around: 'center' });
+        if (mb && mb.touchZoomRotate && mb.touchZoomRotate.isEnabled()) { mb.touchZoomRotate.enable({ around: 'center' }); mb.touchZoomRotate.disableRotation(); }
+        // 운전자 2026-12-07 '줌 아웃할 때 경로가 위가 아니라 우측으로': 두 손가락이 살짝 돌면 지도도 같이 돌았다 — 돌리기·기울이기는 끈다
+        if (mb && mb.touchPitch && mb.touchPitch.disable) mb.touchPitch.disable();
+        if (mb && mb.dragRotate && mb.dragRotate.disable) mb.dragRotate.disable();
         if (mb && mb.scrollZoom && mb.scrollZoom.isEnabled()) mb.scrollZoom.enable({ around: 'center' });
       } catch (e) { /* 라이브러리 내부가 다르면 그대로 */ }
     },
@@ -10240,7 +10243,7 @@
     }
     if (!$('#backMe').hidden) placeBackMe();   // 띠 폭이 바뀌면 그 왼쪽 '내 위치로'도 따라간다
   }
-  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s37)
+  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s38)
   function setGps(kind, text) {
     $('#gpsDot').className = 'dot ' + (kind || '');
     $('#gpsText').textContent = text;
@@ -11487,6 +11490,8 @@
     if (gesture.pointers.size) return;
     cancelLongPress();
     if (gesture.two) {
+      // 2026-12-07: 혹시 두 손가락에 지도가 돌았으면 진행 방향 위로 되돌린다
+      try { if (mapA && mapA.gl && view.drive) mapA.setView(turn(glView.rot), glView.tilt); } catch (err) { /* 무시 */ }
       // 두 손가락을 다 떼면 라이브러리 끌기를 되돌리고, 따라가던 중이었으면 바로 내 위치·진행 방향으로 (5초 기다리지 않는다)
       if (gesture.own && mapA && mapA.setDrag) { try { mapA.setDrag(true); } catch (err) { /* 무시 */ } }
       syncZoomGestures();
