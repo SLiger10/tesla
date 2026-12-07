@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s50'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s51'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -10272,7 +10272,7 @@
     }
     if (!$('#backMe').hidden) placeBackMe();   // 띠 폭이 바뀌면 그 왼쪽 '내 위치로'도 따라간다
   }
-  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s50)
+  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s51)
   function setGps(kind, text) {
     $('#gpsDot').className = 'dot ' + (kind || '');
     $('#gpsText').textContent = text;
@@ -10295,7 +10295,10 @@
     return { lat: pts[i].lat + (pts[i + 1].lat - pts[i].lat) * r, lng: pts[i].lng + (pts[i + 1].lng - pts[i].lng) * r };
   }
   // 2026-12-07 '아직도 경로가 멀어 보여, 정차해야만 맞춰져': 차 브라우저 위치는 1초 남짓 늦게 온다 — 경로 위에서는 1초 앞서 그린다
-  const MOTION_BLEND_MS = 800, MOTION_LEAD = 1.6;   // 2026-12-07 '사거리 지났는데 지도는 아직 사거리 중간': 1.0 → 1.6초
+  // 2026-12-07 '움직일 땐 느리고 정차해야 맞춰져, 어제까진 안 그랬는데': 차 브라우저는 위치를 1초보다 자주 준다. 위치마다 처음(1)부터 다시 줄이는
+  // 곡선은 다 줄기 전에 또 처음으로 돌아가 차가 계속 뒤처졌다(오늘 넣은 것). 이제 지수로 줄인다(언제 새로 시작해도 같은 속도로 따라감).
+  // 늦게 보였던 건 이것 때문이라 앞서 그리기도 어제 수준(거의 없음)으로 되돌린다
+  const MOTION_TAU_MS = 300, MOTION_LEAD = 0.3;
   function motionFix(f, jump) {
     motion.fix = { lat: f.lat, lng: f.lng, t: performance.now() };
     // 운전자 2026-12-07 '조금 더 부드럽게': 속도가 위치마다 툭툭 바뀌면 예측 위치가 앞뒤로 출렁인다 — 이전 속도와 섞는다 (멈추면 바로 0)
@@ -10351,7 +10354,7 @@
     if (Math.abs(dLat) < 1e-7 && Math.abs(dLng) < 1e-7) return; // 멈춰 있으면 지도를 건드리지 않는다
     const ta = motionTargetAlong(now);
     if (motion.off) {
-      const u = Math.min(1, (now - motion.off.t) / MOTION_BLEND_MS), w = 1 - u * u * (3 - 2 * u);   // 1 → 0 (처음과 끝 모두 부드럽게)
+      const w = Math.exp(-Math.max(0, now - motion.off.t) / MOTION_TAU_MS), u = w < 0.01 ? 1 : 0;   // 1 → 0 (새 위치가 자주 와도 뒤처지지 않게)
       const pa = ta != null && motion.offA != null ? routePointAt(ta + motion.offA * w) : null;
       if (pa) { cur.lat = pa.lat; cur.lng = pa.lng; motion.curAlong = ta + motion.offA * w; }
       else { cur.lat = tg.lat + motion.off.lat * w; cur.lng = tg.lng + motion.off.lng * w; motion.curAlong = ta; }
