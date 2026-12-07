@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s25'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s26'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -1229,7 +1229,11 @@
       this.route = null;
       this.gl = glWanted();
       this.darkReady = false; this.dark = false; this._tilt = 0;
+      // 운전자 2026-12-07 '아직 화면은 흰색으로 깜빡여': 네이버 지도는 타일이 오기 전 바탕을 밝은 회색으로 칠한다. 밤이면 처음부터 어두운 바탕으로
+      let bootDark = document.documentElement.classList.contains('boot-night');
+      try { bootDark = bootDark || (!state.tnFilter && (state.night || isNightAt(new Date()))); } catch (e) { /* head 판단대로 */ }
       this.map = new N.Map(el, {
+        background: bootDark ? '#0b0e13' : '#f5f5f3',
         center: new N.LatLng(c.lat, c.lng), zoom: 17, minZoom: 7, gl: this.gl,
         zoomControl: false, mapTypeControl: false, scaleControl: false,
         // 지도 출처 표시(© NAVER Corp. /국토교통부 /경찰청)는 지우지 않고(이용 약관), 왼쪽 아래 구석 로고 옆으로 (오른쪽 아래는 GPS·업데이트 버튼)
@@ -10187,7 +10191,7 @@
     }
     if (!$('#backMe').hidden) placeBackMe();   // 띠 폭이 바뀌면 그 왼쪽 '내 위치로'도 따라간다
   }
-  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s25)
+  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s26)
   function setGps(kind, text) {
     $('#gpsDot').className = 'dot ' + (kind || '');
     $('#gpsText').textContent = text;
@@ -11991,8 +11995,9 @@
   $('#searchBtn').onclick = () => openSearch('dest');
   $('#searchClose').onclick = closeSearch;
   $('#searchSheet').addEventListener('click', (e) => { if (e.target === $('#searchSheet')) closeSearch(); });
-  $('#qBtn').onclick = doSearch;
-  $('#q').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { clearTimeout(qTimer); doSearch(); } });
+  $('#qBtn').onclick = () => { try { $('#q').blur(); } catch (x) { /* 없음 */ } doSearch(); };
+  // 운전자 2026-12-07 '검색 누르면 키보드가 내려갔으면, 검색 목록을 가려': 검색(엔터)하면 키보드를 내린다
+  $('#q').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { clearTimeout(qTimer); try { $('#q').blur(); } catch (x) { /* 없음 */ } doSearch(); } });
   $('#q').addEventListener('input', onQueryInput);
   $('#rcStart').onclick = () => { rcAutoStop(); return nav.comparing ? endCompare(true) : startNav(); };
   $('#rcCancel').onclick = () => { rcAutoStop(); return nav.comparing ? endCompare(false) : endNav(); };
