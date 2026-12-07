@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s33'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s34'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -1389,9 +1389,12 @@
       const p = new naver.maps.LatLng(lat, lng);
       if (jump) this.map.setCenter(p); else this.map.panTo(p);
     },
-    zoomBy(d) { this.map.setZoom(this.map.getZoom() + d, true); },
+    // 운전자 2026-12-07 '주행 중 줌 아웃이 안 돼': 매 프레임 내 위치로 옮기는(setCenter) 것이 확대·축소 애니메이션을 끊어 배율이 그대로였다.
+    // 애니메이션하는 동안(0.7초)은 프레임마다 옮기지 않는다 (motionFrame 이 zoomBusy 를 본다)
+    zoomBy(d) { this._zoomAnim = performance.now() + 700; this.map.setZoom(Math.round(this.map.getZoom()) + d, true); },
+    zoomBusy() { return performance.now() < (this._zoomAnim || 0); },
     getZoom() { return this.map.getZoom(); },
-    setZoom(z) { try { zoomCtl.setZ = z; zoomCtl.setAt = performance.now(); } catch (e) { /* 아직 준비 전 */ } this.map.setZoom(z, true); },
+    setZoom(z) { try { zoomCtl.setZ = z; zoomCtl.setAt = performance.now(); } catch (e) { /* 아직 준비 전 */ } this._zoomAnim = performance.now() + 700; this.map.setZoom(z, true); },
     // 주행 화면(돌리고 기울인 캔버스)에서는 지도 라이브러리의 손 조작을 끄고 앱이 직접 옮긴다
     // (라이브러리는 화면 좌표를 돌리지 않고 써서 끄는 방향과 지도가 따로 논다)
     setInteract(on) {
@@ -10219,7 +10222,7 @@
     }
     if (!$('#backMe').hidden) placeBackMe();   // 띠 폭이 바뀌면 그 왼쪽 '내 위치로'도 따라간다
   }
-  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s33)
+  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s34)
   function setGps(kind, text) {
     $('#gpsDot').className = 'dot ' + (kind || '');
     $('#gpsText').textContent = text;
@@ -10278,7 +10281,7 @@
     const k = 1 - Math.exp(-dt / 0.26);   // 2026-12-07: 0.18 → 0.26 (새 위치가 올 때의 보정을 더 길게 나눠서)
     cur.lat += dLat * k; cur.lng += dLng * k;
     mapA.setMe(cur.lat, cur.lng);
-    if (state.following) mapA.center(cur.lat, cur.lng, true);
+    if (state.following && !(mapA.zoomBusy && mapA.zoomBusy())) mapA.center(cur.lat, cur.lng, true);
   }
 
   // 최근 40~150m 주행 궤적의 방향 변화로 곡률을 잰다 (굽은 길에서 앞쪽 카메라를 찾을 때 씀).
