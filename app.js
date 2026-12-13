@@ -81,7 +81,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-348'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-349'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -2290,8 +2290,8 @@
     } catch (e) { /* 데이터가 없어도 나머지는 그대로 */ }
   }
   function setRestData(j) {
-    const ent = (j && j.entries) || [];
-    rest.items = ((j && j.items) || []).map((x, k) => ({ lat: x[0], lng: x[1], name: x[2], dir: x[3] || '', route: x[4] || '', ent: ent[k] || [] }));
+    const ent = (j && j.entries) || [], blk = (j && j.blocks) || [];
+    rest.items = ((j && j.items) || []).map((x, k) => ({ lat: x[0], lng: x[1], name: x[2], dir: x[3] || '', route: x[4] || '', ent: ent[k] || [], blk: blk[k] || [] }));
     rest.loaded = true;
     nav.routeRest = null;
   }
@@ -2338,6 +2338,11 @@
         else unk++;
       }
       if (!hit && opp > 0 && unk === 0 && !/양방향/.test(r.dir)) continue;
+      // v349 (2026-12-13 운전자 '내가 가는 방향에서는 휴게소를 갈 수 없는 상황도 있는데 그게 헷갈리네, 자꾸 나오니까'):
+      //   중부 → 하남분기점 → 서울외곽 판교 방향은 분기점 연결로가 서하남행복드림쉼터 진입로보다 뒤에서 합쳐져 못 들어가는데,
+      //   경로가 갈림점 20m 옆을 같은 방향으로 지나 '다음 휴게소'로 떴다. 그런 연결로 위 점(blocks, tools/osm_rest_block.py)을
+      //   경로가 같은 방향으로 지나 휴게소 옆에 닿으면 뺀다
+      if (r.blk.length && restBlocked(r.blk, pts, cum, mid)) continue;
       out.push({ name: r.name, dir: r.dir, at, mid, lat: r.lat, lng: r.lng });
     }
     out.sort((x, y) => x.at - y.at);
@@ -2351,6 +2356,21 @@
     }
     nav.routeRest = merged; nav.routeRestFor = nav.route;
     return merged;
+  }
+  // 경로가 막힘 점(휴게소 진입로 뒤에서 본선에 합쳐지는 길 위, 본선에서 30m 넘게 떨어진 점)을 같은 방향으로 지나고
+  //   그 뒤 3km 안에 휴게소 옆(mid)에 닿는가
+  function restBlocked(blk, pts, cum, mid) {
+    for (const b of blk) {
+      const p = { lat: b[0], lng: b[1] };
+      for (let i = 0; i < pts.length - 1; i++) {
+        if (cum[i + 1] < mid - 3000 || cum[i] > mid) continue;
+        const pr = projectSeg(p, pts[i], pts[i + 1]);
+        if (pr.dist > 12) continue;
+        if (angleDiff(b[2], bearing(pts[i], pts[i + 1])) > 35) continue;
+        return true;
+      }
+    }
+    return false;
   }
   const restState = { key: '', next: null };
   const CHIP_HOLD_MS = 10000;   // v269: 칩·휴게소 보이기를 바꾼 뒤 그대로 두는 시간 (깜빡임 막기)
