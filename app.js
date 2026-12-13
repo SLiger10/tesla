@@ -81,7 +81,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-349'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-350'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -2311,7 +2311,10 @@
       }
       if (!best || best.dist > REST_NEAR) continue;
       const both = !r.dir || /양방향/.test(r.dir);
-      if (!both && sideOfSeg(r, pts[best.i], pts[best.i + 1], best.dist) < 0) continue; // 경로 왼쪽 = 반대 방향 휴게소
+      // 경로 왼쪽 = 반대 방향 휴게소. v349: 진입로 갈림점(OSM)을 알면 그것으로만 가른다 — 함안휴게소처럼 양쪽 방향이 한쪽 건물로
+      //   들어가는 곳은 한쪽 방향에서는 늘 왼쪽이라 들어갈 수 있는데도 빠졌다 (전국 휴게소 둘레 길 맞춰 보기)
+      const left = !both && sideOfSeg(r, pts[best.i], pts[best.i + 1], best.dist) < 0;
+      if (left && !r.ent.length) continue;
       const mid = cum[best.i] + best.t * (cum[best.i + 1] - cum[best.i]);
       if (!(onHighwayAt(mid) || /고속도로|고속국도/.test(routeRoadAt(best.i)))) continue; // 옆 일반도로를 지날 때는 아님
       // v133 (2026-11-16 사용자: 네이버 3km 일 때 우리 3.1~3.2km, '200m 정도 차이'): 휴게소 좌표는 건물·주차장 가운데라
@@ -2319,25 +2322,25 @@
       // 까지 잰다: 경로 15m 안·본선 진행 방향 40° 안·휴게소 가운데보다 1.5km 안 앞의 갈림점. 없으면 예전처럼 가운데
       // v135 (2026-11-16 주행 중 '이거 딱 봐도 우리 쉼터 아니지 않아??' — 서울하이패스센터쉼터는 하행 본선에서만 들어간다):
       // 갈림점이 모두 반대 방향 본선(경로 옆 120m 안, 진행 방향이 140° 넘게 다름)에 있으면 우리 방향에서는 못 들어가는 휴게소로 뺀다.
-      // 이름에 '양방향'이 있으면 믿고 두고, 갈림점을 모르면(OSM 에 없음) 예전처럼 둔다
-      let at = mid, hit = false, opp = 0, unk = 0;
+      // 이름에 '양방향'이 있으면 믿고 두고, 갈림점을 모르면(OSM 에 없음) 예전처럼 둔다 (v349 부터는 아래처럼 갈림점을 지나야만 둔다)
+      let at = mid, hit = false;
       for (const e of r.ent) {
+        if (e[2] < 0 && left) continue;   // 방향 모르는 갈림점(OSM)은 반대 방향 본선에서도 맞아 버린다 — 휴게소가 왼쪽이면 쓰지 않는다 (고성공룡나라·오창·청주휴게소)
         const p = { lat: e[0], lng: e[1] };
-        let nb = null;
         for (let i = 0; i < pts.length - 1; i++) {
           if (cum[i + 1] < mid - 2000 || cum[i] > mid + 2000) continue;   // 반대 방향 갈림점은 휴게소 가운데보다 우리 쪽에서 보면 뒤에 있다
           const pr = projectSeg(p, pts[i], pts[i + 1]);
-          if (!nb || pr.dist < nb.dist) nb = { dist: pr.dist, i, t: pr.t };
-          if (pr.dist > 25 || cum[i] > mid + 100) continue;
+          if (pr.dist > 25 || cum[i] > mid + 600) continue;
           if (e[2] >= 0 && angleDiff(e[2], bearing(pts[i], pts[i + 1])) > 40) continue;
           const ea = cum[i] + pr.t * (cum[i + 1] - cum[i]);
-          if (ea <= mid + 50 && ea >= mid - 1500) { hit = true; if (at === mid || ea > at) at = Math.min(ea, mid); }
+          // v349: 진입로가 휴게소 가운데보다 뒤(덕유산·마장·신풍휴게소는 50~450m)여도 같은 휴게소의 진입로다 — 그 갈림점까지 잰다
+          if (ea <= mid + 600 && ea >= mid - 1500) { hit = true; at = ea; }
         }
-        if (hit) continue;
-        if (nb && e[2] >= 0 && nb.dist <= 120 && angleDiff(e[2], bearing(pts[nb.i], pts[nb.i + 1])) >= 140) opp++;
-        else unk++;
+        if (hit) break;
       }
-      if (!hit && opp > 0 && unk === 0 && !/양방향/.test(r.dir)) continue;
+      // v349: 진입로 갈림점을 알면 경로가 그 갈림점을 같은 방향으로 지나야(hit) 들어갈 수 있다. 예전에는 반대 방향 본선에서만
+      //   빼고 나머지(unk: IC 둘레 일반도로·연결로 등)는 두어, 휴게소 옆 IC 로 나가는 경로에도 휴게소가 떴다
+      if (r.ent.length && !hit) continue;
       // v349 (2026-12-13 운전자 '내가 가는 방향에서는 휴게소를 갈 수 없는 상황도 있는데 그게 헷갈리네, 자꾸 나오니까'):
       //   중부 → 하남분기점 → 서울외곽 판교 방향은 분기점 연결로가 서하남행복드림쉼터 진입로보다 뒤에서 합쳐져 못 들어가는데,
       //   경로가 갈림점 20m 옆을 같은 방향으로 지나 '다음 휴게소'로 떴다. 그런 연결로 위 점(blocks, tools/osm_rest_block.py)을
@@ -2357,13 +2360,13 @@
     nav.routeRest = merged; nav.routeRestFor = nav.route;
     return merged;
   }
-  // 경로가 막힘 점(휴게소 진입로 뒤에서 본선에 합쳐지는 길 위, 본선에서 30m 넘게 떨어진 점)을 같은 방향으로 지나고
-  //   그 뒤 3km 안에 휴게소 옆(mid)에 닿는가
+  // 경로가 막힘 점(휴게소 진입로 뒤에서 본선에 합쳐지는 길이나 진입로 앞에서 갈라져 나가는 길 위, 본선에서 30m 넘게 떨어진 점)을
+  //   같은 방향으로 지나는가 (휴게소 옆 mid 앞 3km ~ 뒤 1.5km)
   function restBlocked(blk, pts, cum, mid) {
     for (const b of blk) {
       const p = { lat: b[0], lng: b[1] };
       for (let i = 0; i < pts.length - 1; i++) {
-        if (cum[i + 1] < mid - 3000 || cum[i] > mid) continue;
+        if (cum[i + 1] < mid - 3000 || cum[i] > mid + 1500) continue;   // 나가는 길(IC)의 막힘 점은 휴게소 옆을 지난 뒤일 수 있다
         const pr = projectSeg(p, pts[i], pts[i + 1]);
         if (pr.dist > 12) continue;
         if (angleDiff(b[2], bearing(pts[i], pts[i + 1])) > 35) continue;

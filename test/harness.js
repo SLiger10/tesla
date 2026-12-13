@@ -3007,7 +3007,7 @@
     { id: 'S179', name: "S179 cameras only Naver had in the daily Naver checks of 2026-11-24..27 (v280): the 19 spots in data/driver_spots.json (Naver-checked; rear, box and child flags as Naver's badge), plus v282's 8 from the pipeline's verified lines, alert along a straight route in their direction with Naver's limit and kind band (박스형 · 후면단속 · 신호과속 · 과속단속) by 520 m before, not the other way; 광주 필문대로 southbound #3183 and #3102 alert 60 (police data 50)", fn: s179 },
     { id: 'S180', name: "S180 a reroute or traffic answer that starts where the car is not is held, not shown (v280, driver: '고속화 도로 그 밑에 일반도로 … 엉뚱하게 없는 네비가 잡히다가 사라지거든'; /events: all 40 logged reroutes came from a route the car had never been on): (a) a reroute answer starting on a parallel road 40 m away never shows its guidance or '새 경로로 안내합니다', is dropped when the car does not get on it, and the next answer (the car's own road) is used at once; (b) a traffic answer starting 100 m ahead on a road 35 m to the side (passed v181's 'behind the start' check) is dropped, the current route stays, no reroute; (c) a reroute answer 40 m ahead on the same road is used at once as before; (d) an answer on a road 30 m to the side is used once the car moves onto that road", fn: s180 },
     { id: 'S181', name: "S181 docked bottom bar and the v282 layout (driver photos 2026-11-28: '간격을 좀 띄어주고', '가운데 떠있는걸 독바처럼 좀 내리는게', '잘못된 정보 신고를 제보로 빨간색', '의견을 오른쪽으로', '얘 UI가 너무 공간을 크게 차지', turn arrow '확대를 해도 이정도 느낌으로만'): while guiding at 804x638 the bottom bar spans the full width at the very bottom (40 px, numbers, place, 안내 종료 in one row); the map credit, trip card, GPS and 의견 sit above it; 의견 is 10 px left of the trip card, bottom-aligned, right of the left column; the left column ends at least 24 px above the bar; the chips are 8 px under the top buttons when those show; the report button reads '제보' on red; the card rows are compact (destination <= 34 px, 이어서 <= 32 px); above zoom 17 the turn arrow keeps its zoom-17 screen length; after the end the bar is the small pill again", fn: s181 },
-    { id: 'S201', name: "S201 a rest area the route cannot get into is not shown (v349, driver '내가 가는 방향에서는 휴게소를 갈 수 없는 상황도 있는데 그게 헷갈리네, 자꾸 나오니까'; 중부 → 하남분기점 → 서울외곽 판교 방향 joins after the 서하남행복드림쉼터 entry): with a block point (a road joining after the entry, data/rest.json blocks) on the route before the rest area it is left out; the same rest area on a route that does not pass the block point (or passes it the other way) stays; the real data carries blocks for 서하남행복드림쉼터", fn: s201 },
+    { id: 'S201', name: "S201 a rest area the route cannot get into is not shown (v349, driver '내가 가는 방향에서는 휴게소를 갈 수 없는 상황도 있는데 그게 헷갈리네, 자꾸 나오니까'; 중부 → 하남분기점 → 서울외곽 판교 방향 joins after the 서하남행복드림쉼터 entry): with a block point (a road joining after the entry, data/rest.json blocks) on the route before the rest area it is left out; the same rest area on a route that does not pass the block point (or passes it the other way) stays; a block point on a road leaving before the entry (an IC exit, passed up to 1.5 km after the rest area) also drops it; with a known entry, the route must pass that entry the same way (a rest area on the left like one-building 함안휴게소 stays, an entry 80 m off the route drops it); with no entry known the old left-side rule stays; the real data carries blocks for 서하남행복드림쉼터", fn: s201 },
     { id: 'S200', name: "S200 engine sound is a test-address extra (v342, driver '911 효과음 … 가끔 팝콘 터지게', '라우터 따로 빼서 테스트환경 주소 만들고'): the normal address never loads fx911.js (no script, no pill, no '엔진' button or card, no window.__fx911); the test address 911/ only forwards to ?fx=911 and fx911.js is there", fn: s200 },
     { id: 'S127', name: "S127 tester routes (v198, driver '어차피 다 테스터이고 익명이라서', '출발지 도착지 모두 남는 방향으로 … 원본은 30일 뒤에 자동으로 지우는걸로'): the one-line notice shows only when parked (nothing recorded while driving before it); the route is kept from start to end at 2–5 s, camera passes carry the card distance, every trip gets a new random id, no device or session id; pass statistics off marks the parts ps 0; the settings switch clears and stops it", fn: s127 },
   ];
@@ -4519,29 +4519,36 @@
   // S201: 들어갈 수 없는 휴게소 빼기 (v349). 진입로 뒤에서 본선에 합쳐지는 길(막힘 점)을 경로가 같은 방향으로 지나면 그 휴게소는 없다
   async function s201() {
     const t = T(), r = {};
-    const mk = (R, blkAt, blkH) => {
+    const mk = (R, blkAt, blkH, o) => {
+      o = o || {};
       const at = (s, side, m) => dest(pointAt(R, s).p, side, m);
-      const A = at(600, 180, 120), E = pointAt(R, 450), B = blkAt == null ? null : pointAt(R, blkAt);
+      const h6 = pointAt(R, 350).h, h4 = pointAt(R, 200).h;
+      const A = at(350, (h6 + (o.left ? 270 : 90)) % 360, 120), E = o.entOff ? { p: dest(pointAt(R, 200).p, (h4 + 90) % 360, 80), h: h4 } : pointAt(R, 200),
+        B = blkAt == null ? null : pointAt(R, blkAt);
       return { count: 1, items: [[A.lat, A.lng, '막힘시험휴게소', '부산', '테스트선']],
-        entries: [[[round6(E.p.lat), round6(E.p.lng), Math.round(E.h)]]],
+        entries: [o.noEnt ? [] : [[round6(E.p.lat), round6(E.p.lng), Math.round(E.h)]]],
         blocks: [B ? [[round6(B.p.lat), round6(B.p.lng), Math.round(blkH == null ? B.h : blkH)]] : []] };
     };
-    const run = async (blkAt, blkH) => {
+    const run = async (blkAt, blkH, o) => {
       const R = buildNavRoute();
       R.route.sections = [{ i: 0, n: 9, name: '테스트고속도로', speed: 90, cong: 1 }];
-      t.setRestData(mk(R, blkAt, blkH));
+      t.setRestData(mk(R, blkAt, blkH, o));
       await planAndStart(R);
-      const a = pointAt(R, 50); feed(a.p, 25, a.h); t.renderNav();
+      const a = pointAt(R, 20); feed(a.p, 25, a.h); t.renderNav();
       const names = (t.ensureRouteRest() || []).map((x) => x.name).join(',') || '-';
       const card = visible('#restCard') ? text('#restName') : 'hidden';
       t.endNav(); softReset();
       return names + '/' + card;
     };
     try {
-      r.blocked = await run(150);              // 경로가 막힘 점을 같은 방향으로 지난다
+      r.blocked = await run(90);              // 경로가 막힘 점을 같은 방향으로 지난다
       r.noBlock = await run(null);             // 막힘 점 없음
       const R0 = buildNavRoute();
-      r.otherWay = await run(150, (pointAt(R0, 150).h + 180) % 360);   // 막힘 점이 반대 방향 길
+      r.otherWay = await run(90, (pointAt(R0, 90).h + 180) % 360);   // 막힘 점이 반대 방향 길
+      r.leftWithEntry = await run(null, null, { left: true });            // 왼쪽 휴게소라도 진입로를 같은 방향으로 지나면 (함안휴게소처럼 한쪽 건물)
+      r.leftNoEntry = await run(null, null, { left: true, noEnt: true }); // 진입로를 모르면 예전처럼 왼쪽 = 반대 방향
+      r.entryMissed = await run(null, null, { entOff: true });            // 진입로가 경로에서 80m 떨어진 길 위 (IC 둘레 연결로 등)
+      r.exitAfter = await run(480);                                       // 휴게소 옆을 지난 뒤 나가는 길(IC) 위 막힘 점
       const j = await (await realFetch(new URL('../data/rest.json', location.href).href, { cache: 'no-store' })).json();
       const k = j.items.findIndex((x) => x[2] === '서하남행복드림쉼터휴게소');
       r.realBlocks = k >= 0 && j.blocks ? (j.blocks[k] || []).length : -1;
@@ -4549,7 +4556,9 @@
       t.endNav(); softReset();
       try { const j = await (await realFetch(new URL('../data/rest.json', location.href).href, { cache: 'no-store' })).json(); t.setRestData(j); } catch (e) { /* 다음 실행 때 */ }
     }
-    const ok = r.blocked === '-/hidden' && r.noBlock === '막힘시험휴게소/막힘시험휴게소' && r.otherWay === '막힘시험휴게소/막힘시험휴게소' && r.realBlocks >= 1;
+    const shown = '막힘시험휴게소/막힘시험휴게소';
+    const ok = r.blocked === '-/hidden' && r.noBlock === shown && r.otherWay === shown && r.realBlocks >= 1 &&
+      r.leftWithEntry === shown && r.leftNoEntry === '-/hidden' && r.entryMissed === '-/hidden' && r.exitAfter === '-/hidden';
     return { pass: ok, detail: JSON.stringify(r) };
   }
 

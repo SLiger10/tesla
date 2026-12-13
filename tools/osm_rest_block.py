@@ -9,7 +9,8 @@
 경로선이 갈림점 옆을 지나는지로는 이 둘(본선으로 온 차 · 뒤에서 합쳐지는 연결로로 온 차)을 가를 수 없어 도로망으로 미리 찾는다:
   1. 진입로 갈림점(data/rest.json entries, tools/osm_rest.py)에서 본선을 진행 방향으로 2km 따라가며
      본선에 들어오는 다른 길(연결로·다른 고속도로)을 모두 찾는다.
-  2. 그 길을 합류점에서 거슬러 120m 올라간 점과 그 점의 진행 방위각을 '막힘 점'으로 적는다
+  2. 그 길을 합류점에서 거슬러 120m 올라간 점과 그 점의 진행 방위각을 '막힘 점'으로 적는다.
+     진입로 앞 2km 안에서 본선을 떠나는 길(IC 나가는 길)도 앞으로 120m 넘게 따라간 점을 막힘 점으로
      (그 점에서 같은 휴게소의 어느 진입로에도 3km 안에 닿을 수 없는 것만).
   3. data/rest.json 에 blocks 를 덧붙인다: 휴게소 행마다 [[위도, 경도, 방위각], ...]
 앱(ensureRouteRest)은 경로가 막힘 점을 같은 방향으로 지난 뒤 그 휴게소 옆을 지나면 그 휴게소를 뺀다.
@@ -29,8 +30,11 @@ REST = ROOT + 'data/rest.json'
 MAIN = {'motorway', 'trunk'}
 ROADS = MAIN | {'motorway_link', 'trunk_link', 'primary', 'primary_link', 'secondary', 'secondary_link', 'tertiary', 'service', 'unclassified'}
 DOWN = 2000.0     # 갈림점 뒤 이만큼 안에서 합쳐지는 길
+UP = 2000.0       # 갈림점 앞 이만큼 안에서 갈라져 나가는 길
 BACK = 120.0      # 합류점에서 거슬러 올라간 막힘 점
 REACH = 3000.0
+INNER = {'motorway_link', 'trunk_link', 'service'}
+FAR = 2500.0      # 본선 옆에 바짝 붙어 나란히 가는 연결로(문산IC 들어오는 길 1km 넘게)는 이만큼까지 따라가 떨어진 점을 찾는다
 KY = 110540.0
 
 
@@ -66,6 +70,7 @@ class H(osmium.SimpleHandler):
         self.pos = {}
         self.out = defaultdict(list)    # 노드 → [(다음 노드, 본선?)]
         self.inn = defaultdict(list)    # 노드 → [(앞 노드, 본선?)]
+        self.inner = defaultdict(list)  # 연결로·구내 길만 (휴게소 안을 지나는 길)
 
     def way(self, w):
         hw = w.tags.get('highway')
@@ -88,6 +93,10 @@ class H(osmium.SimpleHandler):
             a, b = nodes[i][0], nodes[i + 1][0]
             self.out[a].append((b, main))
             self.inn[b].append((a, main))
+            if hw in INNER:
+                self.inner[a].append(b)
+                if not one:
+                    self.inner[b].append(a)
             if not one:
                 self.out[b].append((a, main))
                 self.inn[a].append((b, main))
@@ -95,7 +104,7 @@ class H(osmium.SimpleHandler):
 
 h = H()
 h.apply_file(PBF, locations=True, idx='flex_mem')
-pos, out, inn = h.pos, h.out, h.inn
+pos, out, inn, inner = h.pos, h.out, h.inn, h.inner
 print('nodes', len(pos))
 
 grid = defaultdict(list)
@@ -114,6 +123,20 @@ def main_node(p):
                 if best is None or d < best[0]:
                     best = (d, ref)
     return best
+
+
+def own_exit(d0, p):
+    """휴게소 자기 출구: 갈림점에서 진입로로 들어가 연결로·구내 길만으로 p 에 닿는다 (휴게소 뒷문 → 일반도로는 따지지 않는다)."""
+    seen, st = {d0}, [b for b, m in out.get(d0, []) if not m]
+    while st and len(seen) < 3000:
+        n = st.pop()
+        if n == p:
+            return True
+        if n in seen:
+            continue
+        seen.add(n)
+        st.extend(b for b in inner.get(n, []) if b not in seen)
+    return False
 
 
 def reach(src, dsts, lim):
@@ -158,18 +181,47 @@ def main_sep(p, hdg):
     return best
 
 
-def back_point(merge, frm):
-    """합류점 merge 로 들어오는 길(바로 앞 노드 frm)을 거슬러 BACK m 넘게, 같은 방향 본선에서 30m 넘게 떨어진 점까지 올라간 점과 방위각."""
-    cur, prev, run = frm, merge, dist_m(pos[frm], pos[merge])
-    seen = {merge}
-    while run < BACK or (run < 600 and main_sep(pos[cur], bearing(pos[cur], pos[prev])) < 30):
+def back_points(merge, frm, skip=lambda n: False):
+    """합류점 merge 로 들어오는 길(바로 앞 노드 frm)을 거슬러 BACK m 넘게, 같은 방향 본선에서 30m 넘게 떨어진 점까지 올라간 점들.
+    연결로가 위에서 갈리면(문산IC 들어오는 길은 양쪽에서 오는 길이 합쳐진 뒤 본선 옆을 1km 넘게 나란히 간다) 갈래마다 따라간다.
+    다른 본선으로는 거슬러 가지 않는다. [(점, 그 점 다음 노드)]"""
+    res, seen = [], {merge}
+    stack = [(frm, merge, dist_m(pos[frm], pos[merge]))]
+    while stack and len(seen) < 5000:
+        cur, prev, run = stack.pop()
+        if cur in seen:
+            continue
         seen.add(cur)
-        ups = [a for a, _ in inn.get(cur, []) if a not in seen and a != prev]
-        if len(ups) != 1:
-            break
-        prev, cur = cur, ups[0]
-        run += dist_m(pos[cur], pos[prev])
-    return cur, prev
+        if run >= BACK and main_sep(pos[cur], bearing(pos[cur], pos[prev])) >= 30 and not skip(cur):
+            res.append((cur, prev))
+            continue
+        if run >= FAR:
+            continue
+        for a, m in inn.get(cur, []):
+            if not m and a not in seen:
+                stack.append((a, cur, run + dist_m(pos[a], pos[cur])))
+    return res
+
+
+def fwd_points(start, first):
+    """본선 점 start 에서 갈라져 나가는 길(첫 노드 first)을 따라 BACK m 넘게, 같은 방향 본선에서 30m 넘게 떨어진 점들 (갈래마다).
+    [(점, 그 점 앞 노드)]"""
+    res, seen = [], {start}
+    stack = [(first, start, dist_m(pos[start], pos[first]))]
+    while stack and len(seen) < 5000:
+        cur, prev, run = stack.pop()
+        if cur in seen:
+            continue
+        seen.add(cur)
+        if run >= BACK and main_sep(pos[cur], bearing(pos[prev], pos[cur])) >= 30:
+            res.append((cur, prev))
+            continue
+        if run >= FAR:
+            continue
+        for b, m in out.get(cur, []):
+            if not m and b not in seen:
+                stack.append((b, cur, run + dist_m(pos[cur], pos[b])))
+    return res
 
 
 blocks_all = []
@@ -193,21 +245,51 @@ for k, it in enumerate(items):
                 for a, _ in inn.get(cur, []):
                     if a == prev or a in seen:
                         continue
-                    p, q = back_point(cur, a)
-                    if reach(p, enodes, REACH):
-                        continue    # 그 길로도 (앞쪽 다른 진입로로) 들어갈 수 있다
-                    if reach(d0, {p}, REACH):
-                        continue    # 갈림점에서 닿는 길(휴게소 자기 출구 등) — 이미 진입로를 지난 차
-                    if main_sep(pos[p], bearing(pos[p], pos[q])) < 30:
-                        continue    # 본선에 바짝 붙어 경로로는 가를 수 없다
-                    lat, lng = pos[p]
-                    blk = [round(lat, 6), round(lng, 6), round(bearing(pos[p], pos[q]))]
-                    if all(dist_m((b[0], b[1]), (lat, lng)) > 30 for b in blocks):
-                        blocks.append(blk)
+                    # 휴게소 출구가 IC 들어오는 길에 먼저 합쳐지면(문산휴게소) 합쳐진 뒤 점은 휴게소에서 나온 차도 지난다 — 더 올라가 IC 쪽 갈래에서
+                    for p, q in back_points(cur, a, lambda n: own_exit(d0, n)):
+                        if reach(p, enodes, REACH):
+                            continue    # 그 길로도 (앞쪽 다른 진입로로) 들어갈 수 있다
+                        if any(reach(b0, {p}, REACH) for b0, m0 in out.get(d0, []) if m0) or own_exit(d0, p):
+                            continue    # 갈림점에서 본선으로 가서 닿는 길 · 휴게소 자기 출구 — 이미 진입로를 지난 차
+                            #   (휴게소 뒷문 → 일반도로 → IC 로 도는 길은 따지지 않는다: 문산휴게소)
+                        if main_sep(pos[p], bearing(pos[p], pos[q])) < 30:
+                            continue    # 본선에 바짝 붙어 경로로는 가를 수 없다
+                        lat, lng = pos[p]
+                        blk = [round(lat, 6), round(lng, 6), round(bearing(pos[p], pos[q]))]
+                        if all(dist_m((b[0], b[1]), (lat, lng)) > 30 for b in blocks):
+                            blocks.append(blk)
             nb = min(nxt, key=lambda b: 0)   # 본선이 갈리면 첫 길만 (분기점 뒤는 휴게소에서 멀다)
             run += dist_m(pos[cur], pos[nb])
             prev, cur = cur, nb
             seen.add(cur)
+        # v349 둘째 (전국 휴게소 둘레 길 맞춰 보기): 진입로 앞에서 본선을 떠나는 길(IC 나가는 길 등)이 진입로 옆을 나란히 지나
+        #   나가는 경로에도 휴게소가 떴다(문산휴게소 순천 방향 · 황전휴게소 완주 방향). 본선을 거슬러 UP 까지, 갈라져 나가는 길을
+        #   앞으로 따라가 본선에서 30m 넘게 떨어진 점을 막힘 점으로
+        dist0, pq = {d0: 0.0}, [(0.0, d0)]
+        while pq:
+            c, n = heapq.heappop(pq)
+            if c > dist0.get(n, 1e18) or c > UP:
+                continue
+            if n != d0:
+                for b, m in out.get(n, []):
+                    if m:
+                        continue
+                    for p, q in fwd_points(n, b):
+                        if reach(p, enodes, REACH):
+                            continue
+                        if main_sep(pos[p], bearing(pos[q], pos[p])) < 30:
+                            continue
+                        lat, lng = pos[p]
+                        blk = [round(lat, 6), round(lng, 6), round(bearing(pos[q], pos[p]))]
+                        if all(dist_m((x[0], x[1]), (lat, lng)) > 30 for x in blocks):
+                            blocks.append(blk)
+            for a, m in inn.get(n, []):
+                if not m:
+                    continue
+                nc = c + dist_m(pos[a], pos[n])
+                if nc < dist0.get(a, 1e18):
+                    dist0[a] = nc
+                    heapq.heappush(pq, (nc, a))
     if blocks:
         n_rest += 1
     blocks_all.append(blocks)
