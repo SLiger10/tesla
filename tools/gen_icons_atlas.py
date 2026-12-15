@@ -1757,6 +1757,7 @@ NIGHT_FROM_DAY = {
     'swl1': 'jxs_swl1_day__sunburst26t__3.png', 'snb1': 'jxs_snb1_day__sunburst26t__3.png', 'hwb1': 'jxs_hwb1_day__flare26t__2.png',   # v353
     'wre1': 'jxs_wre1_day__flare26t__2.png', 'wg11': 'jxs_wg11_day__flare26t__3.png', 'wrr1': 'jxs_wrr1_day__flare26t__1.png', 'jrg1': 'jxs_jrg1_day__sunburst26t__2.png',   # v354
     'yhg1': 'jxs_yhg1_day__sunburst26t__2.png', 'mwh1': 'jxs_mwh1_day__sunburst26t__1.png', 'yhk1': 'jxs_yhk1_day__sunburst26t__1.png', 'kws1': 'jxs_kws1_day__flare26t__2.png',
+    'dbg1': 'jxs_dbg1_day__flare26t__2.png', 'hjs1': 'jxs_hjs1_day__flare26t__1.png', 'yhp1': 'jxs_yhp1_day__flare26t__1.png', 'sbu1': 'jxs_sbu1_day__flare26t__2.png', 'csg1': 'jxs_csg1_day__sunburst26t__3.png',   # v355
 }
 _NIGHTD = (_NIGHT_HEAD + 'Redraw THIS EXACT picture as the same scene at night. Keep everything else identical: the camera, every lane and lane '
            'line, the coloured lane paint, every white road arrow exactly as drawn, the gore hatching, kerbs, grass, guardrails, walls, the gantry and '
