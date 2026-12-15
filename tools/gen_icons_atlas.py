@@ -1512,6 +1512,145 @@ JXT_SPOT = {
              'arrow goes straight ahead and slightly up, with a white edge line, a narrow grey shoulder and a metal guard rail on its '
              'right side and grass beyond. A white dashed line between the two lanes and a small white-hatched gore where they part. '
              'Two blank sign boards side by side above the split. ', _GREEN_B),
+    # v353 서울 투어 첫 회 (2026-12-16)
+    'sdo1': ('An urban expressway on a river bridge approach, seen from slightly above. On the LEFT the opposite carriageway with several '
+             'lanes and white dashed lines, behind a low grey concrete median barrier with a metal rail; an ORANGE solid centre line runs '
+             'along the left edge of our carriageway. TWO grey lanes go straight ahead with white dashed lines and white straight arrows '
+             '(the left one slanting slightly). On the RIGHT, behind a double white solid line, ONE green lane with a white arrow whose '
+             'head bends right runs up and then curves away to the RIGHT around a small white-hatched gore with a yellow-black striped '
+             'marker, passing under a grey concrete overpass whose deck and pier fill the top right corner; right of the green lane a '
+             'second dark lane with a white edge line and a grey concrete bridge parapet with a metal railing. In the distance low dark '
+             'hills, a river and white apartment blocks. One large blank sign board above the road. ', _GREEN_B),
+    'sdm1': ('A city expressway seen from slightly above. Along the LEFT edge a tall grey concrete noise wall made of panels, with a '
+             'solid YELLOW line at its foot; a grey concrete overpass crosses in the far distance. THREE grey lanes go straight ahead '
+             'with white dashed lines and white straight arrows (the left one slanting slightly). Right of them a solid YELLOW edge '
+             'line, a narrow grey concrete barrier strip in the middle distance and a white-hatched triangular gore. On the RIGHT ONE '
+             'green lane with a white arrow whose head bends right leaves the road and sweeps away in a wide curve to the RIGHT edge, '
+             'with white edge lines; inside the curve a second dark ramp lane with a metal guard rail, and green grassy slopes on the '
+             'right. One large blank sign board on a single pole on the right. ', _GREEN_B),
+    'swd1': ('A wide city expressway lined with dense green trees on both sides, seen from slightly above. A metal guard rail and a '
+             'solid YELLOW line along the left edge. THREE grey lanes go straight ahead with white dotted lines and white straight '
+             'arrows. Right of them ONE green lane with a white straight arrow runs straight up, squeezes slightly left past a '
+             'white-hatched gore with a yellow-black striped marker and continues up the middle to the sign boards. On the far RIGHT '
+             'ONE grey lane with a white arrow whose head bends right leaves to the right around a second, larger white-hatched '
+             'triangular gore with a yellow-black striped marker and red-brown paving, curving away to the right edge with a white '
+             'edge line; a small brown blank arrow-shaped sign on a pole stands beside it. Two blank sign boards side by side above '
+             'the road on one pole. ', _GREEN_B),
+    'swl1': ('An expressway ramp splitting in two, seen from slightly above. On the LEFT ONE wide green lane with a white straight '
+             'arrow runs up and bends slightly to the left, with a thick white edge line on its left side; left of it a grass strip, '
+             'a metal guard rail and the lanes of another carriageway lower down with white dashed lines. In the middle a long '
+             'white-hatched triangular gore between the two roads, with a grey concrete barrier behind it. On the RIGHT ONE grey lane '
+             'with a white straight arrow slanting left goes straight ahead, with a white solid edge line on its right, a grey '
+             'shoulder and a metal guard rail; a white dashed line between the two lanes near the bottom. Dark green trees and a grey '
+             'concrete overpass in the distance. Two blank sign boards side by side above the split. ', _GREEN_B),
+    'snb1': ('A wide riverside expressway seen from slightly above. On the far LEFT the opposite carriageway with many lanes and '
+             'white dashed lines, a river with a red-brown arched bridge in the distance, and a green grass median strip with a metal '
+             'guard rail. FOUR grey lanes go straight ahead with white dashed lines and white straight arrows (the left ones '
+             'slanting). Right of them a long narrow white-hatched gore. On the RIGHT TWO green lanes side by side, each with a white '
+             'straight arrow, separated by a white dashed line on a narrow dark strip, climb and curve away to the RIGHT in an S '
+             'shape; along their right side a tall grey noise barrier wall of panels and tall white apartment towers at the right '
+             'edge. One large blank sign board above the road. ', _GREEN_B),
+    'hwb1': ('A city intersection underneath an elevated expressway, seen from slightly above. Across the top left the dark grey '
+             'concrete underside of the elevated deck, held up by square concrete piers with yellow-black chevron markers at their '
+             'feet; city buildings and a glass office building on the right. At the bottom a white stop line across THREE grey lanes '
+             'with white straight arrows (the left one slanting), separated by white solid lines. Left of them yellow-hatched '
+             'no-stopping areas and yellow kerb markings around the pier. Beyond the stop line the road continues straight ahead as '
+             'three lanes with white dashed lines, between yellow hatching on the left and a small white-hatched gore on the right. '
+             'On the RIGHT ONE green lane with a white straight arrow slanting left starts at the bottom right, crosses the '
+             'intersection and narrows up the middle to an on-ramp beside the gore; right of it a grey sidewalk corner with a yellow '
+             'kerb line and a zebra crossing at the right edge. One large blank sign board above the road. ', _GREEN_B),
+    'wre1': ('An elevated expressway ramp splitting in two, seen from slightly above. On the LEFT ONE green lane with a white arrow whose '
+             'head bends left curves away to the LEFT and up, with a thick white edge line and a grey concrete parapet wall on its left '
+             'side; beyond that wall, lower down on the far left, another carriageway with white dashed lines. In the middle a '
+             'white-hatched gore where the two lanes part. On the RIGHT ONE grey lane with a white straight arrow slanting left goes '
+             'ahead and bends to the right, with a white edge line and a long grey noise barrier wall of panels on its right side. A '
+             'white dashed line between the two lanes near the bottom. Dark green hills and a river on the left, grass and white '
+             'apartment blocks on the right. Two blank sign boards side by side above the split. ', _GREEN_B),
+    'wg11': ('A riverside expressway splitting in two, seen from slightly above. On the far LEFT the opposite carriageway with white '
+             'dashed lines, a river with a grey bridge and apartment blocks in the distance, then a green grass strip with a metal '
+             'guard rail. ONE green lane on the left with a white straight arrow goes straight ahead, with a thick white edge line on '
+             'its left. Right of it a long narrow white-hatched gore. On the RIGHT ONE grey lane with a white arrow whose head bends '
+             'right curves away to the right, with a white edge line and a tall grey noise barrier wall of panels on its right side. '
+             'A white dashed line between the two lanes near the bottom. One large blank sign board above the road. ', _GREEN_B),
+    'wrr1': ('An urban expressway splitting in two beside a stream, seen from slightly above. On the LEFT ONE grey lane with a white '
+             'arrow whose head bends left curves away to the LEFT and downhill, with white edge lines and a grey concrete kerb; left '
+             'of it a green grass bank, a blue stream and grey apartment blocks under dark hills in the distance. On the RIGHT ONE '
+             'green lane with a white straight arrow goes straight ahead to the sign boards, with white edge lines; a small '
+             'white-hatched gore where the two part and a white dashed line between them below it. Along the right side a tall grey '
+             'noise barrier wall of panels with a traffic camera pole and tall apartment towers. Two blank sign boards side by '
+             'side above the road. ', _GREEN_B),
+    'jrg1': ('A city road at a river bridge approach, seen from slightly above. On the LEFT green trees and bushes, a river and a low '
+             'grey bridge in the distance. ONE grey lane with a white straight arrow goes straight ahead between white solid lines. '
+             'Right of it a long white-hatched gore with a yellow-black striped crash cushion at its far end and a small round blue '
+             'road sign on a pole behind it. On the RIGHT ONE green lane with a white arrow whose head bends right runs up beside the '
+             'gore and bears slightly right, with white edge lines; right of it a grey paved sidewalk, street lamps, trees and city '
+             'buildings. Two small blank sign boards side by side on a pole in the distance above the road. ', _GREEN_B),
+    'yhg1': ('A wide city road at a river bridge approach, seen from slightly above. On the LEFT the opposite carriageway with many '
+             'lanes and white dashed lines behind a grey railing, and tall dark glass towers and trees in the distance; a solid '
+             'YELLOW centre line. TWO grey lanes go straight ahead with white dashed lines and white straight arrows (slanting). The '
+             'third lane is the green lane with a white straight arrow: it runs straight up, shifts one lane to the right in a soft S '
+             'and continues straight ahead into the distance. Right of the green lane a long white-hatched gore with a yellow-black '
+             'striped crash cushion at its far end and a small blue road sign on a pole. On the far RIGHT ONE grey lane with a white '
+             'arrow whose head bends right curves away to the right, with white edge lines, a grey kerb and a metal railing. Two blank '
+             'sign boards: a small one in the distance above the middle of the road and a larger one on the right. ', _GREEN_B),
+    'mwh1': ('A wide urban expressway seen from slightly above. Along the LEFT side a long low grey concrete wall of panels with '
+             'another carriageway beyond it, and trees on a low rise in the distance. FOUR grey lanes go straight ahead with white '
+             'dashed lines and white straight arrows (the left ones slanting). Right of them a white-hatched gore that begins a grey '
+             'concrete barrier. On the RIGHT ONE green lane with a white arrow whose head bends right leaves the road and climbs '
+             'away in a curve to the right and then up the middle, with white edge lines; right of it a grey concrete parapet with a '
+             'metal railing and a brick building at the right edge. One large blank sign board above the right side. ', _GREEN_B),
+    'yhk1': ('A two-lane expressway ramp splitting in two in open grassy country, seen from slightly above. On the LEFT a tall green '
+             'grassy embankment with a metal guard rail at its foot and a grey guard rail on top. ONE green lane on the left with a '
+             'white straight arrow slanting right runs up and curves gently to the LEFT, with a thick white edge line on its left '
+             'side. In the middle a white-hatched gore where the two lanes part. On the RIGHT ONE grey lane with a white arrow whose '
+             'head bends right swings away in a wide curve to the RIGHT, with a white edge line, a round grass island with a metal '
+             'guard rail inside the curve, and more roads beyond. A white dashed line between the two lanes near the bottom. One '
+             'large blank sign board above the right half. ', _GREEN_B),
+    'dbg1': ('A city intersection under an elevated railway viaduct, seen from slightly above. A long grey concrete viaduct deck '
+             'crosses the whole picture high up, on round grey piers with yellow-black striped bands at their feet; low grey '
+             'buildings on the left, a stream and grass on the right. On the LEFT the opposite lanes with white dashed lines, then a '
+             'DOUBLE YELLOW centre line that curves. TWO grey lanes with white left-turn arrows (the head bends left) and a white '
+             'dashed line between them lead to a white stop line. Right of them a long narrow island: yellow hatching in front, then '
+             'a small grass island with a kerb and a striped pier. On the RIGHT ONE green lane with a white straight arrow goes '
+             'straight ahead, narrowing into the distance right of the island; along its right side yellow edge lines, a grey '
+             'shoulder and a metal guard rail. Two blank sign boards stacked one above the other in the middle. ', _GREEN_B),
+    'kws1': ('A city expressway under a wide grey concrete overpass deck that crosses the top of the picture, seen from slightly '
+             'above. On the LEFT green grass with round trees and low buildings. ONE grey lane on the left with a white straight '
+             'arrow slanting right bears away to the left behind a small kerbed gore with white lines. TWO green lanes side by side, '
+             'each with a white straight arrow, separated by a white dashed line on a narrow dark strip, go straight ahead and bend '
+             'slightly left into the distance. Along the right side a solid YELLOW edge line, a grey concrete kerb and a tall brown-'
+             'grey retaining wall with bushes on top. One large blank sign board above the road. ', _GREEN_B),
+    'hjs1': ('A city road beside an elevated expressway, seen from slightly above. In the top left the grey concrete deck and piers '
+             'of the elevated road, with yellow-hatched areas and a yellow centre line on the road below it. ONE grey lane on the '
+             'left with a white straight arrow slanting right runs up onto a grey concrete on-ramp that climbs to the elevated '
+             'road. Right of it a long white-hatched gore with a short yellow kerb line. On the RIGHT TWO green lanes side by '
+             'side, each with a white straight arrow, separated by a white dashed line on a narrow dark strip, go straight ahead '
+             'and bend slightly left into the distance, with a white dashed line along their right side; beyond them a grey '
+             'sidewalk, a zebra crossing and tall apartment blocks under wooded hills. One large blank sign board above the '
+             'road. ', _BLUE_B),
+    'yhp1': ('An expressway interchange in flat grassy parkland, seen from slightly above. On the LEFT the opposite lanes behind '
+             'grey kerbs and grass strips, a small yellow-hatched area and a solid YELLOW centre line. TWO grey lanes go straight '
+             'ahead with a white dashed line between them and white straight arrows (the left one slanting). Right of them a '
+             'white-hatched triangular gore. On the RIGHT ONE green lane with a white arrow whose head bends right leaves the '
+             'road and sweeps away in a wide curve to the RIGHT edge, with white edge lines, a second dark lane inside the curve '
+             'and a metal guard rail around a round grass island. A long grass bank across the distance and a large pale stone '
+             'building with columns and a green dome at the top right. Two blank sign boards side by side above the road. ', _GREEN_B),
+    'sbu1': ('A city expressway at the entrance of an underpass tunnel, seen from slightly above. On the LEFT, lower down, another '
+             'carriageway with white dashed lines behind metal guard rails, with apartment towers and trees beyond. TWO green lanes '
+             'side by side on the left, each with a white straight arrow slanting right, separated by a white dashed line on a '
+             'narrow dark strip, run up the middle and go down into a dark rectangular tunnel portal in a grey concrete wall. Right '
+             'of them a long narrow white-hatched gore that begins a grey concrete barrier. On the RIGHT TWO grey lanes with a '
+             'white dashed line and white straight arrows go straight ahead and uphill past the portal, with a white edge line and '
+             'a large plain grey concrete retaining wall along the right side under a green wooded hill. Two blank sign boards '
+             'side by side above the road. ', _GREEN_B),
+    'csg1': ('A wide riverside city road splitting in two around a large painted island, seen from slightly above. On the LEFT a '
+             'long green noise barrier fence with apartment blocks behind it, the opposite lanes with white dashed lines, a metal '
+             'guard rail and solid YELLOW lines that wind in an S. ONE grey lane on the left with a white straight arrow slanting '
+             'right bears away to the left of the island. In the middle a large diamond-shaped white cross-hatched island with a '
+             'grey concrete barrier beyond it. ONE green lane with a white straight arrow runs up the right side of the island and '
+             'straight ahead into the distance. Right of the green lane another grey lane behind a thick white dashed line, then a '
+             'solid YELLOW edge line with yellow hatching, a grey kerb, grass and a stream. One large blank sign board above the '
+             'road. ', _BLUE_B),
 }
 for _id, (_g, _bc) in JXT_SPOT.items():
     JXS['jxs_%s_day' % _id] = (('ref/jxs_%s.png' % _id,), JXT_EDIT % (_g, _bc), JX_DAY)
@@ -1614,6 +1753,10 @@ NIGHT_FROM_DAY = {
     'ssi1': 'jxs_ssi1_day__flare26t__3.png', 'ssw1': 'jxs_ssw1_day__sunburst26t__3.png', 'nbs1': 'jxs_nbs1_day__sunburst26t__1.png',   # v339
     'mda1': 'jxs_mda1_day__sunburst26t__1.png', 'swb1': 'jxs_swb1_day__flare26t__3.png', 'drw1': 'jxs_drw1_day__sunburst26t__2.png',   # v340
     'jys1': 'jxs_jys1_day__flare26t__1.png',   # v340
+    'sdo1': 'jxs_sdo1_day__flare26t__2.png', 'sdm1': 'jxs_sdm1_day__flare26t__3.png', 'swd1': 'jxs_swd1_day__sunburst26t__2.png',   # v353 서울 투어
+    'swl1': 'jxs_swl1_day__sunburst26t__3.png', 'snb1': 'jxs_snb1_day__sunburst26t__3.png', 'hwb1': 'jxs_hwb1_day__flare26t__2.png',   # v353
+    'wre1': 'jxs_wre1_day__flare26t__2.png', 'wg11': 'jxs_wg11_day__flare26t__3.png', 'wrr1': 'jxs_wrr1_day__flare26t__1.png', 'jrg1': 'jxs_jrg1_day__sunburst26t__2.png',   # v354
+    'yhg1': 'jxs_yhg1_day__sunburst26t__2.png', 'mwh1': 'jxs_mwh1_day__sunburst26t__1.png', 'yhk1': 'jxs_yhk1_day__sunburst26t__1.png', 'kws1': 'jxs_kws1_day__flare26t__2.png',
 }
 _NIGHTD = (_NIGHT_HEAD + 'Redraw THIS EXACT picture as the same scene at night. Keep everything else identical: the camera, every lane and lane '
            'line, the coloured lane paint, every white road arrow exactly as drawn, the gore hatching, kerbs, grass, guardrails, walls, the gantry and '
