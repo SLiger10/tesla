@@ -2040,8 +2040,8 @@
      - 멀리 있는 그다음 안내·휴게소는 카드 오른쪽 옆 작은 칩, 가까우면 지금처럼 카드 안 줄
      - 주행 기록 카드는 오른쪽 아래 반투명 유리 (GPS 표시도 그 안), 왼쪽 아래에는 초록 '의견' 버튼만
      - 전체를 아주 조금 작게 (안내 카드·서랍 폭 330 → 314px, 큰 거리 숫자 28 → 26px) */
-  #app.tesla .navpanel { width: min(314px, calc(100% - 100px)); }
-  #app.tesla .alerts { width: min(314px, calc(100% - 100px)); }
+  #app.tesla .navpanel { width: min(314px, calc((100% - 100px) / 1.42)); }   /* 2026-12-15: 카드는 1.42배로 보인다 (밑 zoom) */
+  #app.tesla .alerts { width: min(446px, calc(100% - 100px)); }
   #app.tesla .turndist { font-size: 26px; }
   #app.tesla .turnicon, #app.tesla .turnicon svg { width: 42px; height: 42px; }
   #app.tesla .navpanel .navmeta { display: none; }
@@ -2378,8 +2378,11 @@
   #app.tesla .turnicon, #app.tesla .turnicon svg { width: 38px; height: 38px; }
   #app.tesla .turndist { font-size: 24px; }
   #app.tesla .turntext { font-size: 13px; margin-top: 1px; line-height: 1.25; }
-  /* 운전자 2026-12-15 '방면 정보가 너무 작아, 2배 정도로': 안내 문구(동작 · 방면) 글자를 13 → 26px, 긴 방면 이름이 잘리지 않게 네 줄까지 */
-  #app.tesla .navpanel .turntext { font-size: 26px; font-weight: 700; line-height: 1.18; margin-top: 3px; -webkit-line-clamp: 4; }
+  /* 운전자 2026-12-15 '방면 정보가 너무 작아, 2배 정도로' → (사진에 빨간 칸) '하나도 안 커졌어, 저 정도까지 키워봐': 안내 카드 전체를 1.42배로
+     (폭 314 → 446px, 글자·화살표·이어서 줄 모두). 안내 문구(동작 · 방면)는 13 → 20px(보이는 크기 28px), 긴 방면 이름이 잘리지 않게 네 줄까지.
+     밑에 붙는 단속 서랍도 카드 폭에 맞춘다. 칩·서랍 자리는 app.js 가 카드의 화면상 크기로 잰다 */
+  #app.tesla .navpanel { zoom: 1.42; left: 9.86px; top: 9.86px; }   /* 1.42배라 9.86px 이 화면에서 14px */
+  #app.tesla .navpanel .turntext { font-size: 20px; font-weight: 700; line-height: 1.18; margin-top: 2px; -webkit-line-clamp: 4; }
   #app.tesla .navpanel .turndist { width: fit-content; }   /* 큰 안내 문구로 칸이 넓어져도 거리 글자 칸은 숫자만큼 (오른쪽 위 비보호 배지와 겹치지 않게) */
   #app.tesla .nextturn { padding: 3px 12px; gap: 6px; }
   #app.tesla .nextturn:not(.goal):not(.via) .nexticon, #app.tesla .nextturn:not(.goal):not(.via) .nexticon svg,
@@ -2800,8 +2803,8 @@
 </div>
 
 <!-- 버전을 붙여 새 index.html 이 예전 app.js(브라우저 캐시)와 섞여 로딩되지 않게 한다. 배포 때마다 올린다. -->
-<script src="icons.js?v=2026.11.16-321s57"></script>
-<script src="img/ai/picks.js?v=2026.11.16-321s57"></script>
-<script src="app.js?v=2026.11.16-321s57"></script>
+<script src="icons.js?v=2026.11.16-321s58"></script>
+<script src="img/ai/picks.js?v=2026.11.16-321s58"></script>
+<script src="app.js?v=2026.11.16-321s58"></script>
 </body>
 </html>
