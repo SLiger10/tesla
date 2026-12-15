@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-321s56'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-321s57'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -5020,10 +5020,12 @@
     // 운전자 2026-12-07 '검색창이 바로 선택되면 키보드가 올라와서 불편해, 밑에 이전 목적지 누를 때': 열 때 검색창에 커서를 두지 않는다 (검색창을 누르면 키보드)
     try { $('#q').blur(); } catch (e) { /* 없음 */ }
     // 운전자 2026-12-07 '검색창에 한 글자(라)가 남아 있어': 한글 입력 중이던 글자가 남지 않게 열 때 비운다
+    qStaleArm($('#q').value);
     $('#q').value = '';
   }
   function closeSearch() {
     try { $('#q').blur(); } catch (e) { /* 없음 */ }
+    qStaleArm($('#q').value);
     $('#q').value = '';
     $('#searchSheet').hidden = true;
   }
@@ -5242,6 +5244,22 @@
   }
   // 입력하는 동안 0.45초 멈추면 자동으로 찾는다 (2글자부터)
   let qTimer = 0;
+  // 운전자 2026-12-15 '길검색하면 맨 마지막 글자가 계속 기억돼서 다음 목적지 칠 때 하나 지워야 돼': 테슬라 한글 자판이 지난 검색의
+  // 마지막 글자(조합 중이던 글자)를 쥐고 있다가 다음에 첫 자판을 누를 때 그 글자를 앞에 붙여 넣는다(누른 뒤라 포커스 때 지우기로는 못 잡았다).
+  // 지난 검색의 마지막 완성 글자를 기억해 두고, 빈 검색창에 처음 들어온 글이 그 글자로 시작하면 그 한 글자를 뗀다.
+  // 처음 누르는 자판은 자음 하나(ㄹ)라서 완성 글자로 시작할 일이 없다
+  function qStaleArm(v) {
+    const ch = String(v || '').trim().slice(-1);
+    if (/[\uac00-\ud7a3]/.test(ch)) store.set('qStale', ch);
+  }
+  function qStaleFix() {
+    const ch = store.get('qStale');
+    if (!ch) return;
+    const el = $('#q'), v = el.value;
+    if (!v) return;
+    store.set('qStale', null);   // 처음 들어온 글 한 번만 본다
+    if (v[0] === ch) el.value = v.slice(1);
+  }
   function onQueryInput() {
     clearTimeout(qTimer);
     const v = $('#q').value.trim();
@@ -10295,7 +10313,7 @@
     }
     if (!$('#backMe').hidden) placeBackMe();   // 띠 폭이 바뀌면 그 왼쪽 '내 위치로'도 따라간다
   }
-  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s56)
+  { const vt = document.getElementById('verTag'); if (vt) vt.textContent = 'v' + APP_VERSION.replace(/^\d{4}\.\d+\.\d+-/, ''); }   // 운전자 2026-12-07: 버전을 GPS 글자 옆에 (예: v321s57)
   function setGps(kind, text) {
     $('#gpsDot').className = 'dot ' + (kind || '');
     $('#gpsText').textContent = text;
@@ -12198,7 +12216,7 @@
     const qWipe = () => { if (!qKey && Date.now() - qFocusAt < 450 && $('#q').value) { $('#q').value = ''; renderStart(); } };
     $('#q').addEventListener('focus', () => { qFocusAt = Date.now(); qKey = false; setTimeout(qWipe, 0); setTimeout(qWipe, 200); setTimeout(qWipe, 420); });
     $('#q').addEventListener('keydown', () => { qKey = true; });
-    $('#q').addEventListener('input', () => { if (!qKey && Date.now() - qFocusAt < 450) qWipe(); }, true); }
+    $('#q').addEventListener('input', () => { if (!qKey && Date.now() - qFocusAt < 450) qWipe(); else qStaleFix(); }, true); }
   $('#q').addEventListener('input', onQueryInput);
   $('#rcStart').onclick = () => { rcAutoStop(); return nav.comparing ? endCompare(true) : startNav(); };
   $('#rcCancel').onclick = () => { rcAutoStop(); return nav.comparing ? endCompare(false) : endNav(); };

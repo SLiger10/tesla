@@ -2378,6 +2378,9 @@
   #app.tesla .turnicon, #app.tesla .turnicon svg { width: 38px; height: 38px; }
   #app.tesla .turndist { font-size: 24px; }
   #app.tesla .turntext { font-size: 13px; margin-top: 1px; line-height: 1.25; }
+  /* 운전자 2026-12-15 '방면 정보가 너무 작아, 2배 정도로': 안내 문구(동작 · 방면) 글자를 13 → 26px, 긴 방면 이름이 잘리지 않게 네 줄까지 */
+  #app.tesla .navpanel .turntext { font-size: 26px; font-weight: 700; line-height: 1.18; margin-top: 3px; -webkit-line-clamp: 4; }
+  #app.tesla .navpanel .turndist { width: fit-content; }   /* 큰 안내 문구로 칸이 넓어져도 거리 글자 칸은 숫자만큼 (오른쪽 위 비보호 배지와 겹치지 않게) */
   #app.tesla .nextturn { padding: 3px 12px; gap: 6px; }
   #app.tesla .nextturn:not(.goal):not(.via) .nexticon, #app.tesla .nextturn:not(.goal):not(.via) .nexticon svg,
   #app.tesla .nextturn .nextchain .nexticon, #app.tesla .nextturn .nextchain .nexticon svg,
@@ -2797,8 +2800,8 @@
 </div>
 
 <!-- 버전을 붙여 새 index.html 이 예전 app.js(브라우저 캐시)와 섞여 로딩되지 않게 한다. 배포 때마다 올린다. -->
-<script src="icons.js?v=2026.11.16-321s56"></script>
-<script src="img/ai/picks.js?v=2026.11.16-321s56"></script>
-<script src="app.js?v=2026.11.16-321s56"></script>
+<script src="icons.js?v=2026.11.16-321s57"></script>
+<script src="img/ai/picks.js?v=2026.11.16-321s57"></script>
+<script src="app.js?v=2026.11.16-321s57"></script>
 </body>
 </html>
