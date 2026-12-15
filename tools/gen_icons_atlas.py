@@ -1695,6 +1695,15 @@ JXT_SPOT = {
              'RIGHT and climb toward the elevated road, with a solid YELLOW line on their outer side, a black-and-yellow striped '
              'barrier end and a grey sidewalk. Buildings and the grey deck of the elevated road across the top. Two blank sign '
              'boards side by side above the road. ', _GREEN_B),
+    # v357
+    'ssk1': ('A very wide city road arriving at a large flat junction, seen from slightly above. SIX grey lanes side by side '
+             'in the foreground, separated by white dashed lines, each with a white arrow: the three on the left with arrows '
+             'bending left, then two with straight arrows, then one with an arrow bending right. Beyond them the junction with '
+             'thin white box outlines, dashed guide lines and a short yellow mark; on the far side the road continues straight '
+             'to the horizon between grass banks with double YELLOW centre lines. On the RIGHT a white-hatched gore, then ONE '
+             'green lane with a white arrow bending right that leaves the road and sweeps away in a wide curve to the RIGHT edge '
+             'around a round grass island, with a solid YELLOW line and a dark lane along its inner side and a grey kerb. Grass on '
+             'both sides, two tall glass towers at the top left. Two blank sign boards side by side above the road. ', _GREEN_B),
 }
 for _id, (_g, _bc) in JXT_SPOT.items():
     JXS['jxs_%s_day' % _id] = (('ref/jxs_%s.png' % _id,), JXT_EDIT % (_g, _bc), JX_DAY)
@@ -1803,6 +1812,7 @@ NIGHT_FROM_DAY = {
     'yhg1': 'jxs_yhg1_day__sunburst26t__2.png', 'mwh1': 'jxs_mwh1_day__sunburst26t__1.png', 'yhk1': 'jxs_yhk1_day__sunburst26t__1.png', 'kws1': 'jxs_kws1_day__flare26t__2.png',
     'dbg1': 'jxs_dbg1_day__flare26t__2.png', 'hjs1': 'jxs_hjs1_day__flare26t__1.png', 'yhp1': 'jxs_yhp1_day__flare26t__1.png', 'sbu1': 'jxs_sbu1_day__flare26t__2.png', 'csg1': 'jxs_csg1_day__sunburst26t__3.png',   # v355
     'gkp1': 'jxs_gkp1_day__sunburst26t__1.png', 'ngy1': 'jxs_ngy1_day__sunburst26t__1.png', 'yjs1': 'jxs_yjs1_day__flare26t__1.png', 'dbe1': 'jxs_dbe1_day__flare26t__3.png', 'ghj1': 'jxs_ghj1_day__sunburst26t__3.png', 'wbt1': 'jxs_wbt1_day__sunburst26t__3.png',   # v356
+    'ssk1': 'jxs_ssk1_day__sunburst26t__3.png',   # v357
 }
 _NIGHTD = (_NIGHT_HEAD + 'Redraw THIS EXACT picture as the same scene at night. Keep everything else identical: the camera, every lane and lane '
            'line, the coloured lane paint, every white road arrow exactly as drawn, the gore hatching, kerbs, grass, guardrails, walls, the gantry and '
