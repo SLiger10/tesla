@@ -7125,7 +7125,7 @@
       c.label === '어린이보호구역 신호·과속단속' && c.zone === 2 && !c.blue &&
       d.label === '운전자 신고 신호·과속단속' && d.blue && d.short === '신고 지점' && d.voice === '신고된 단속 지점' &&
       e.label === '과속단속' && !e.blue &&
-      f.rows === 68 && f.checked === 68 && f.zone === 8 &&   // v351: 올림픽대로 서행 80 이동식, 도산대로 동행 50 이동식, 광명 60 박스형, 신정동 60 신호과속, 신월동 50 과속 — 다섯 더. v348: 팔당 6번 국도 서행 60 박스형, 서울양양고속도로 동행 100 과속, 북한강로 남행 50 이동식 둘 — 넷 더. v309: 울산 처용로 북행 30 박스형 하나 더. v308: 서해대로 남서행 60 (인천항고가에서 내려온 뒤) 하나 더. v305: 청계동 안양판교로 서행 60 후면단속 하나 더. v302: 용인서울고속도로 북행 100 고정 하나 더. v297: keys verified 분당 북행 어린이 30 신호과속 하나 더. v282: pipeline 의 keys verified 8곳(어린이 30 둘). v280: 네이버 하루 점검 11-24~27 에서 19곳 더함(어린이 30 둘). v276: 아암대로 북행 60 박스형 더함. v210: keys 네이버 확인 — 구갈·삼가 남동 확인(네이버 자리로), 판교JC 하행 합류는 없음(뺌). v213: 비룡로 신호·과속 50 더함. v233: 동해대로 80 174° 더함
+      f.rows === 71 && f.checked === 71 && f.zone === 8 &&   // v352: 서울 투어 첫 회(2026-12-16) — 화랑로 동행 40 후면단속, 정릉로 남서행 50 신호과속, 노들로 북서행 60 후면단속 — 셋 더. v351: 올림픽대로 서행 80 이동식, 도산대로 동행 50 이동식, 광명 60 박스형, 신정동 60 신호과속, 신월동 50 과속 — 다섯 더. v348: 팔당 6번 국도 서행 60 박스형, 서울양양고속도로 동행 100 과속, 북한강로 남행 50 이동식 둘 — 넷 더. v309: 울산 처용로 북행 30 박스형 하나 더. v308: 서해대로 남서행 60 (인천항고가에서 내려온 뒤) 하나 더. v305: 청계동 안양판교로 서행 60 후면단속 하나 더. v302: 용인서울고속도로 북행 100 고정 하나 더. v297: keys verified 분당 북행 어린이 30 신호과속 하나 더. v282: pipeline 의 keys verified 8곳(어린이 30 둘). v280: 네이버 하루 점검 11-24~27 에서 19곳 더함(어린이 30 둘). v276: 아암대로 북행 60 박스형 더함. v210: keys 네이버 확인 — 구갈·삼가 남동 확인(네이버 자리로), 판교JC 하행 합류는 없음(뺌). v213: 비룡로 신호·과속 50 더함. v233: 동해대로 80 174° 더함
       g.w15 === 9 && g.w17 === 14 && g.w18 === 16 && g.w165 === 12.5 && g.casing17 === 18 && g.dots === 3.4 && g.casingColor === '#141414' &&
       g.arrow17 && g.arrow17.inner === 14 && g.arrow17.shaft === 18;
     return { pass: !!ok, detail: JSON.stringify(r) };
@@ -9094,6 +9094,8 @@
   //   (a) 내부순환로 시속 65: U4·U12·Z 안 뜸, 통과 기록 o 2 · a 0 / O 뜸, 통과 기록 a > 0 · o 없음
   //   (b) 인천항고가도로 시속 85: U4 안 뜸, o 2
   //   (c) 같은 U4 를 이름 없는 일반 길(구간 이름 '정릉로')로 지나면 뜨고 o 없음 (일반도로 카메라는 그대로)
+  //   (d) v352 (서울 투어 2026-12-16 — 화랑로 40 후면단속·정릉로 50 신호과속을 네이버 확인 지점으로 넣으며): 길 이름이 없는 네이버 확인 지점도 같다 —
+  //       D(선 위 50 신호과속, 시속 50 으로 잡음)는 내부순환로·인천항고가도로에서 안 뜨고 정릉로에서 뜬다. F(선 위 80 과속, 시속 80 으로 잡음)는 내부순환로에서 뜬다
   // S199 (v315 테스터 쪽지 12/2): 과속 경고 시작 % 와 경로 카드 자동 안내 시작
   async function s199() {
     const t = T(), r = { a: {}, b: {} }, keep = { m: t.prefs.camKmh, go: t.prefs.autoGo, kmh: t.state.speedKmh };
@@ -9218,7 +9220,7 @@
         guide: [{ i: P2.length - 1, t: 88, s: '목적지', d: r0(total), ms: 1000 }], sections: [{ i: 0, n: P2.length, name, speed: 70, cong: 1 }] },
         P: P2, cum, total, dest: { name: '시험', addr: '', lat: P2[P2.length - 1].lat, lng: P2[P2.length - 1].lng } };
     };
-    let base0 = null, U4 = null, U12 = null, Z = null, O = null;
+    let base0 = null, U4 = null, U12 = null, Z = null, O = null, D = null, F = null;
     const key = (c) => c[0] + ',' + c[1] + '|' + (Math.round(c.eb / 45) % 8);
     const drive = async (R2, kmh) => {
       const hit = new Set();
@@ -9233,6 +9235,7 @@
       for (let k = 0; k < 3; k++) { const a = pointAt(R2, R2.total); feed(dest(a.p, a.h, 80 * (k + 1)), kmh / 3.6, a.h, { dt: 1000, acc: 3 }); }
       const rec = (c) => ps.q.filter((x) => x.k === key(c)).map((x) => ({ o: x.o || 0, a: x.a }));
       const out = { u4: { hit: hit.has(U4), rec: rec(U4) }, u12: { hit: hit.has(U12), rec: rec(U12) }, z: { hit: hit.has(Z), rec: rec(Z) }, o: { hit: hit.has(O), rec: rec(O) } };
+      out.d = !!D && hit.has(D); out.f = !!F && hit.has(F);   // v352 이름 없는 네이버 확인 지점
       t.endNav();
       return out;
     };
@@ -9241,7 +9244,12 @@
       t.applyUserSpots(); base0 = t.cams.rows.length;
       U4 = mk(at(0, 4), 50, 3, '정릉로'); U12 = mk(at(600, 12), 50, 3, '정릉로'); Z = mk(at(1200, -3), 30, 1, '정릉로', 2); O = mk(at(1900, 2), 70, 1, '내부순환로');
       for (const c of [U4, U12, Z, O]) { const i = t.cams.rows.length; t.cams.rows.push(c); fakes.push(i); const k = Math.floor(c[0] / 0.01) + ':' + Math.floor(c[1] / 0.01); if (!t.cams.grid.has(k)) t.cams.grid.set(k, []); t.cams.grid.get(k).push(i); }
+      // v352: 길 이름이 없는 네이버 확인 지점 — D = 선 위 50 신호과속(일반도로에서 시속 50 으로 잡음), F = 선 위 80 과속(시속 80 으로 잡음, 빠른 길 것)
+      const dp = at(2400, 0), fp = at(2700, 0);
+      t.driverSpots.rows.push([round6(dp.lat), round6(dp.lng), 90, 50, 50, 3, 2], [round6(fp.lat), round6(fp.lng), 90, 80, 80, 1, 2]);
       t.cams.userBase = null; t.applyUserSpots();
+      D = t.cams.rows.find((c) => c.who === 'driver' && c[0] === round6(dp.lat) && c[1] === round6(dp.lng)) || null;
+      F = t.cams.rows.find((c) => c.who === 'driver' && c[0] === round6(fp.lat) && c[1] === round6(fp.lng)) || null;
       ps.inTest = true; t.prefs.passStats = true; ps.post = async () => ({ ok: true, status: 200 });
       r.a = await drive(route('내부순환로'), 65);
       r.b = await drive(route('인천항고가도로'), 85);
@@ -9262,7 +9270,8 @@
     const a = r.a || {}, b = r.b || {}, c = r.c || {};
     const ok = other(a.u4) && other(a.u12) && other(a.z) && a.o && a.o.hit && a.o.rec.length === 1 && a.o.rec[0].a > 0 && a.o.rec[0].o === 0 &&
       other(b.u4) &&
-      c.u4 && c.u4.hit && c.u4.rec.length === 1 && c.u4.rec[0].o === 0 && c.u4.rec[0].a > 0;
+      c.u4 && c.u4.hit && c.u4.rec.length === 1 && c.u4.rec[0].o === 0 && c.u4.rec[0].a > 0 &&
+      a.d === false && a.f === true && b.d === false && c.d === true;   // v352: 일반도로에서 잡은 저속 지점은 빠른 길 구간에서 안 뜨고 일반 길에서는 뜬다, 빠른 길에서 잡은 지점은 그대로
     return { pass: !!ok, detail: JSON.stringify(r) };
   }
 
@@ -10023,7 +10032,12 @@
       [37.52489, 127.05298, 80, 50, '이동식'],
       // v351: 같은 날 다른 시험 차 주행(광명·양천·강서)에서 네이버만 알린 셋 — 광명 안양천변 남행 60 박스형 (배지 874→753→632→511→391→265→162→33m),
       // 신정동 서부트럭터미널사거리 앞 60 신호과속 (985→878→389→269→149m), 신월동 북행 50 과속 — 우리 남부순환로 카메라는 같은 교차로의 동행만 (1100→795→715→583→457→212m)
-      [37.489878, 126.869706, 172, 60, '박스형'], [37.508488, 126.840881, 60, 60, '신호과속'], [37.534299, 126.829495, 333, 50, '과속단속']];
+      [37.489878, 126.869706, 172, 60, '박스형'], [37.508488, 126.840881, 60, 60, '신호과속'], [37.534299, 126.829495, 333, 50, '과속단속'],
+      // v352: 서울 투어 첫 회(에뮬레이터 네이버 앱, 2026-12-16 서울 안 안 가 본 길 9코스 119km)에서 네이버만 알린 셋 —
+      // 화랑로 동행(석계역 서쪽, 북부간선도로 고가 밑) 40 후면단속 (배지 597→499→396→271→168→66m, 지난 뒤 '후면단속 중'),
+      // 정릉로 남서행(내부순환로 밑) 50 신호과속 (611→93m, 우리 카메라는 28m 옆 반대 방향 접근로 것),
+      // 노들로 북서행(양화대교 남단 쪽) 60 후면단속 (627→528→426→351→249→148→45m, 지난 뒤 '후면단속 중')
+      [37.61146, 127.05842, 57, 40, '후면단속'], [37.60426, 127.02516, 224, 50, '신호과속'], [37.53437, 126.90629, 319, 60, '후면단속']];
     const mk = (pts) => {
       const path = pts.map((p) => [round6(p.lng), round6(p.lat)]);
       const P = path.map((x) => ({ lat: x[1], lng: x[0] }));
@@ -10069,7 +10083,7 @@
     } finally {
       await resetApp(); softReset();
     }
-    const ok = r.n === 40 && !r.miss.length && !r.bad.length && !r.back.length && r.lim60 && r.lim60[3183] === '60' && r.lim60[3102] === '60';
+    const ok = r.n === 43 && !r.miss.length && !r.bad.length && !r.back.length && r.lim60 && r.lim60[3183] === '60' && r.lim60[3102] === '60';
     return { pass: !!ok, detail: JSON.stringify(r) };
   }
 
