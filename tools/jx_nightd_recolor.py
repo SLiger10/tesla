@@ -17,17 +17,19 @@ AI = os.path.join(ROOT, 'tools', 'icon-src', 'ai')
 picks = open(os.path.join(ROOT, 'img', 'ai', 'picks.js'), encoding='utf-8').read()
 n = 0
 for slot, f in re.findall(r'"(jxs_[a-z0-9]+)_night": "([^"]+_nightd__[^"]+)\.webp"', picks):
+    if len(sys.argv) > 1 and slot not in sys.argv[1:]:
+        continue   # v327: 이름을 주면 그 곳만 (다른 곳 그림을 다시 써서 바이트만 바뀌지 않게)
     day = re.search(r'"%s_day": "([^"]+)\.webp"' % slot, picks).group(1)
     shape = slot
     night = Image.open(os.path.join(AI, f + '.png')).convert('RGB')
     night.thumbnail((640, 640), Image.LANCZOS)
     ref = Image.open(os.path.join(AI, day + '.png')).convert('RGB')
     ref.thumbnail((640, 640), Image.LANCZOS)
-    for c in ('b', 'p'):
+    for c in ('b', 'p') + (('w',) if shape in jx_scene2.WHITE_ROUTE else ()):   # v328 '_w' 흰빛 칠
         jx_scene2.recolor(night, shape, c, ref).save(os.path.join(ROOT, 'img', 'ai', f + '_' + c + '.webp'), 'WEBP', quality=86); n += 1
     for path in glob.glob(os.path.join(ROOT, 'img', 'ai', f + '_*.webp')):
         cols = path[len(os.path.join(ROOT, 'img', 'ai', f + '_')):-5]
-        if len(cols) < 2 or not set(cols) <= set('gpbn'):
+        if len(cols) < 2 or not set(cols) <= set('gpbnw'):
             continue
         jx_scene2.recolor_lanes(night, shape, list(cols), ref).save(path, 'WEBP', quality=86); n += 1
     print(slot, f, '←', day)

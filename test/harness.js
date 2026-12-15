@@ -762,6 +762,16 @@
     clock += 10 * 60000;
   }
 
+  // v341: 시험이 지도 배율을 직접 맞출 때 쓴다 (S140·S60 이 전체 실행에서만 떨어지던 원인). 앞 시험이 남긴 배율이 17 이 아니면 경로 미리보기가
+  //   배율을 움직이고, 시험의 Leaflet 지도는 그 움직임이 끝나기 전에 온 배율 바꾸기(안내 시작의 '17 로', 시험의 setZoom)를 버린다.
+  //   움직임이 끝나기를 기다렸다가 애니메이션 없이 z 로 놓고, 건물 화살표를 그 배율로 다시 그린다
+  async function zoomSettle(z) {
+    const m = T().getMap(); if (!m || !m.map || !m.map.setZoom) return;
+    const setZ = () => m.map.setZoom(z, m.map._leaflet_id != null ? { animate: false } : false);
+    await waitFor(() => { if (m.map._animatingZoom) return false; if (m.map.getZoom() === z) return true; setZ(); return false; }, 3000, 20);
+    if (m.drawLeg) m.drawLeg();
+  }
+
   // S10: 지나온 경로는 지도에서 지워지고, 남은 경로선의 시작점이 차 바로 앞에 있다
   async function s10() {
     const t = T(), R = buildNavRoute();
@@ -2998,6 +3008,9 @@
     { id: 'S179', name: "S179 cameras only Naver had in the daily Naver checks of 2026-11-24..27 (v280): the 19 spots in data/driver_spots.json (Naver-checked; rear, box and child flags as Naver's badge), plus v282's 8 from the pipeline's verified lines, alert along a straight route in their direction with Naver's limit and kind band (박스형 · 후면단속 · 신호과속 · 과속단속) by 520 m before, not the other way; 광주 필문대로 southbound #3183 and #3102 alert 60 (police data 50)", fn: s179 },
     { id: 'S180', name: "S180 a reroute or traffic answer that starts where the car is not is held, not shown (v280, driver: '고속화 도로 그 밑에 일반도로 … 엉뚱하게 없는 네비가 잡히다가 사라지거든'; /events: all 40 logged reroutes came from a route the car had never been on): (a) a reroute answer starting on a parallel road 40 m away never shows its guidance or '새 경로로 안내합니다', is dropped when the car does not get on it, and the next answer (the car's own road) is used at once; (b) a traffic answer starting 100 m ahead on a road 35 m to the side (passed v181's 'behind the start' check) is dropped, the current route stays, no reroute; (c) a reroute answer 40 m ahead on the same road is used at once as before; (d) an answer on a road 30 m to the side is used once the car moves onto that road", fn: s180 },
     { id: 'S181', name: "S181 docked bottom bar and the v282 layout (driver photos 2026-11-28: '간격을 좀 띄어주고', '가운데 떠있는걸 독바처럼 좀 내리는게', '잘못된 정보 신고를 제보로 빨간색', '의견을 오른쪽으로', '얘 UI가 너무 공간을 크게 차지', turn arrow '확대를 해도 이정도 느낌으로만'): while guiding at 804x638 the bottom bar spans the full width at the very bottom (40 px, numbers, place, 안내 종료 in one row); the map credit, trip card, GPS and 의견 sit above it; 의견 is 10 px left of the trip card, bottom-aligned, right of the left column; the left column ends at least 24 px above the bar; the chips are 8 px under the top buttons when those show; the report button reads '제보' on red; the card rows are compact (destination <= 34 px, 이어서 <= 32 px); above zoom 17 the turn arrow keeps its zoom-17 screen length; after the end the bar is the small pill again", fn: s181 },
+    { id: 'S202', name: "S202 a mobile spot on a Seoul city expressway carries the road's limit (v351, driver 제보 2026-12-14 on 강변북로 eastbound: the 서울경찰청 '청담대교→구리' mobile spot was 30, so the car at 80 km/h was told 30; every fixed camera on that stretch is 80): the two 강변북로 spots and the two 올림픽대로 spots are 80, and no mobile spot snapped to 강변북로·올림픽대로 has a limit under 60", fn: s202 },
+    { id: 'S201', name: "S201 a rest area the route cannot get into is not shown (v349, driver '내가 가는 방향에서는 휴게소를 갈 수 없는 상황도 있는데 그게 헷갈리네, 자꾸 나오니까'; 중부 → 하남분기점 → 서울외곽 판교 방향 joins after the 서하남행복드림쉼터 entry): with a block point (a road joining after the entry, data/rest.json blocks) on the route before the rest area it is left out; the same rest area on a route that does not pass the block point (or passes it the other way) stays; a block point on a road leaving before the entry (an IC exit, passed up to 1.5 km after the rest area) also drops it; with a known entry, the route must pass that entry the same way (a rest area on the left like one-building 함안휴게소 stays, an entry 80 m off the route drops it); with no entry known the old left-side rule stays; the real data carries blocks for 서하남행복드림쉼터", fn: s201 },
+    { id: 'S200', name: "S200 engine sound is a test-address extra (v342, driver '911 효과음 … 가끔 팝콘 터지게', '라우터 따로 빼서 테스트환경 주소 만들고'): the normal address never loads fx911.js (no script, no pill, no '엔진' button or card, no window.__fx911); the test address 911/ only forwards to ?fx=911 and fx911.js is there", fn: s200 },
     { id: 'S127', name: "S127 tester routes (v198, driver '어차피 다 테스터이고 익명이라서', '출발지 도착지 모두 남는 방향으로 … 원본은 30일 뒤에 자동으로 지우는걸로'): the one-line notice shows only when parked (nothing recorded while driving before it); the route is kept from start to end at 2–5 s, camera passes carry the card distance, every trip gets a new random id, no device or session id; pass statistics off marks the parts ps 0; the settings switch clears and stops it", fn: s127 },
   ];
 
@@ -4143,6 +4156,7 @@
     await waitFor(() => t.getMap(), 5000);
     try {
       await planAndStart(R);
+      await zoomSettle(17);   // v341: 앞 시험이 남긴 배율에 기대지 않는다 (16 이면 건물 화살표가 2개, 움직이는 중이면 아래 setZ(13) 이 버려졌다)
       const m = t.getMap();
       r.pin = !!document.querySelector('.destpin');
       r.dots = document.querySelectorAll('.destdot').length;
@@ -4525,6 +4539,69 @@
     const ok = r.found === '양방향휴게소,오른쪽휴게소' && /^양방향휴게소 50m \/ 다음 오른쪽 7\d0m$/.test(r.card1) && r.markers === 2 && r.place && r.blue && r.fits &&
       /^오른쪽휴게소 4\d0m$/.test(r.card2) && r.endHidden && r.localNone;
     return { pass: !!ok, detail: Object.keys(r).map((k) => k + '=' + r[k]).join(', ') };
+  }
+
+  // S202: 서울 도시고속도로 위 이동식 지점의 제한속도 (v351, 2026-12-14 강변북로 '청담대교→구리' 30 → 80)
+  async function s202() {
+    const t = T();
+    await waitFor(() => t.cams.loaded, 8000, 50);
+    const rows = t.cams.rows, base = t.cams.fixed || 0;
+    const at = (la, lo) => rows.find((c, i) => i >= base && Math.abs(c[0] - la) < 1e-6 && Math.abs(c[1] - lo) < 1e-6);
+    const want = [[37.534987, 127.096766], [37.51951, 126.994207], [37.536623, 126.904298], [37.511856, 127.003075]];
+    const got = want.map(([la, lo]) => { const c = at(la, lo); return c ? c[2] : null; });
+    const low = [];
+    for (let i = base; i < rows.length; i++) {
+      const c = rows[i];
+      if ((c.on === '강변북로' || c.on === '올림픽대로') && c[2] && c[2] < 60) low.push(c[0] + ',' + c[1] + ' ' + c.on + ' ' + c[2]);
+    }
+    const ok = got.every((v) => v === 80) && !low.length;
+    return { pass: ok, detail: 'limits ' + got.join('/') + (low.length ? ' · low: ' + low.join('; ') : ' · none under 60 on 강변북로·올림픽대로') };
+  }
+
+  // S201: 들어갈 수 없는 휴게소 빼기 (v349). 진입로 뒤에서 본선에 합쳐지는 길(막힘 점)을 경로가 같은 방향으로 지나면 그 휴게소는 없다
+  async function s201() {
+    const t = T(), r = {};
+    const mk = (R, blkAt, blkH, o) => {
+      o = o || {};
+      const at = (s, side, m) => dest(pointAt(R, s).p, side, m);
+      const h6 = pointAt(R, 350).h, h4 = pointAt(R, 200).h;
+      const A = at(350, (h6 + (o.left ? 270 : 90)) % 360, 120), E = o.entOff ? { p: dest(pointAt(R, 200).p, (h4 + 90) % 360, 80), h: h4 } : pointAt(R, 200),
+        B = blkAt == null ? null : pointAt(R, blkAt);
+      return { count: 1, items: [[A.lat, A.lng, '막힘시험휴게소', '부산', '테스트선']],
+        entries: [o.noEnt ? [] : [[round6(E.p.lat), round6(E.p.lng), Math.round(E.h)]]],
+        blocks: [B ? [[round6(B.p.lat), round6(B.p.lng), Math.round(blkH == null ? B.h : blkH)]] : []] };
+    };
+    const run = async (blkAt, blkH, o) => {
+      const R = buildNavRoute();
+      R.route.sections = [{ i: 0, n: 9, name: '테스트고속도로', speed: 90, cong: 1 }];
+      t.setRestData(mk(R, blkAt, blkH, o));
+      await planAndStart(R);
+      const a = pointAt(R, 20); feed(a.p, 25, a.h); t.renderNav();
+      const names = (t.ensureRouteRest() || []).map((x) => x.name).join(',') || '-';
+      const card = visible('#restCard') ? text('#restName') : 'hidden';
+      t.endNav(); softReset();
+      return names + '/' + card;
+    };
+    try {
+      r.blocked = await run(90);              // 경로가 막힘 점을 같은 방향으로 지난다
+      r.noBlock = await run(null);             // 막힘 점 없음
+      const R0 = buildNavRoute();
+      r.otherWay = await run(90, (pointAt(R0, 90).h + 180) % 360);   // 막힘 점이 반대 방향 길
+      r.leftWithEntry = await run(null, null, { left: true });            // 왼쪽 휴게소라도 진입로를 같은 방향으로 지나면 (함안휴게소처럼 한쪽 건물)
+      r.leftNoEntry = await run(null, null, { left: true, noEnt: true }); // 진입로를 모르면 예전처럼 왼쪽 = 반대 방향
+      r.entryMissed = await run(null, null, { entOff: true });            // 진입로가 경로에서 80m 떨어진 길 위 (IC 둘레 연결로 등)
+      r.exitAfter = await run(480);                                       // 휴게소 옆을 지난 뒤 나가는 길(IC) 위 막힘 점
+      const j = await (await realFetch(new URL('../data/rest.json', location.href).href, { cache: 'no-store' })).json();
+      const k = j.items.findIndex((x) => x[2] === '서하남행복드림쉼터휴게소');
+      r.realBlocks = k >= 0 && j.blocks ? (j.blocks[k] || []).length : -1;
+    } finally {
+      t.endNav(); softReset();
+      try { const j = await (await realFetch(new URL('../data/rest.json', location.href).href, { cache: 'no-store' })).json(); t.setRestData(j); } catch (e) { /* 다음 실행 때 */ }
+    }
+    const shown = '막힘시험휴게소/막힘시험휴게소';
+    const ok = r.blocked === '-/hidden' && r.noBlock === shown && r.otherWay === shown && r.realBlocks >= 1 &&
+      r.leftWithEntry === shown && r.leftNoEntry === '-/hidden' && r.entryMissed === '-/hidden' && r.exitAfter === '-/hidden';
+    return { pass: ok, detail: JSON.stringify(r) };
   }
 
   // S62: 네이버 '분기점 안내 코드' 표 전체로 맞춘 아이콘 (2026-11-14). 고가·지하차도 진입/옆길이 좌·우회전 화살표로 나오던 것,
@@ -5168,6 +5245,12 @@
       const undo = items.find((li) => /50/.test(li.textContent) && /숨김/.test(li.textContent));
       if (undo) undo.querySelector('button').click();
       r.f.afterUndo = t.camFlag(B, 234);
+      // v341 (운전자 '일반 사용자들이 설정에 보면 내가 신고한 내역 같은게 있는데 이것도 안보이게'): '내 신고' 묶음은 운영자 토큰이 있는 차에서만 보인다
+      const keepTok = t.store.get('adminToken'), grp = document.getElementById('mineGroup');
+      try {
+        t.store.set('adminToken', null); t.renderDevMenu(); r.f.pubHidden = !!grp && grp.hidden;
+        t.store.set('adminToken', 'T'.repeat(24)); t.renderDevMenu(); r.f.opShown = !!grp && !grp.hidden;
+      } finally { t.store.set('adminToken', keepTok || null); t.renderDevMenu(); }
       // (g) 예전 형식 옮기기: 앱을 다시 띄우지 않고 같은 규칙을 확인할 수 없으므로 저장 형식만 확인
       r.g = { v2: !!t.store.get('camNo2'), old: t.store.get('camNo') };
     } finally {
@@ -5177,7 +5260,7 @@
     }
     const ok = r.target === '30' && r.a.ignored && r.b.flag === 'doubt' && r.b.still && r.b.limit === '?' && r.b.dim && r.b.miss && r.b.sounds === 0 &&
       r.c === 'doubt' && r.d.one === 'doubt' && r.d.two === 'hide' && r.d.userNo && r.d.otherWay === null && r.e === null &&
-      r.f.box && r.f.n >= 2 && r.f.afterUndo === null && r.g.v2 && !r.g.old;
+      r.f.box && r.f.n >= 2 && r.f.afterUndo === null && r.f.pubHidden && r.f.opShown && r.g.v2 && !r.g.old;
     return { pass: !!ok, detail: JSON.stringify(r) };
   }
 
@@ -7066,7 +7149,7 @@
       c.label === '어린이보호구역 신호·과속단속' && c.zone === 2 && !c.blue &&
       d.label === '운전자 신고 신호·과속단속' && d.blue && d.short === '신고 지점' && d.voice === '신고된 단속 지점' &&
       e.label === '과속단속' && !e.blue &&
-      f.rows === 59 && f.checked === 59 && f.zone === 8 &&   // v309: 울산 처용로 북행 30 박스형 하나 더. v308: 서해대로 남서행 60 (인천항고가에서 내려온 뒤) 하나 더. v305: 청계동 안양판교로 서행 60 후면단속 하나 더. v302: 용인서울고속도로 북행 100 고정 하나 더. v297: keys verified 분당 북행 어린이 30 신호과속 하나 더. v282: pipeline 의 keys verified 8곳(어린이 30 둘). v280: 네이버 하루 점검 11-24~27 에서 19곳 더함(어린이 30 둘). v276: 아암대로 북행 60 박스형 더함. v210: keys 네이버 확인 — 구갈·삼가 남동 확인(네이버 자리로), 판교JC 하행 합류는 없음(뺌). v213: 비룡로 신호·과속 50 더함. v233: 동해대로 80 174° 더함
+      f.rows === 68 && f.checked === 68 && f.zone === 8 &&   // v351: 올림픽대로 서행 80 이동식, 도산대로 동행 50 이동식, 광명 60 박스형, 신정동 60 신호과속, 신월동 50 과속 — 다섯 더. v348: 팔당 6번 국도 서행 60 박스형, 서울양양고속도로 동행 100 과속, 북한강로 남행 50 이동식 둘 — 넷 더. v309: 울산 처용로 북행 30 박스형 하나 더. v308: 서해대로 남서행 60 (인천항고가에서 내려온 뒤) 하나 더. v305: 청계동 안양판교로 서행 60 후면단속 하나 더. v302: 용인서울고속도로 북행 100 고정 하나 더. v297: keys verified 분당 북행 어린이 30 신호과속 하나 더. v282: pipeline 의 keys verified 8곳(어린이 30 둘). v280: 네이버 하루 점검 11-24~27 에서 19곳 더함(어린이 30 둘). v276: 아암대로 북행 60 박스형 더함. v210: keys 네이버 확인 — 구갈·삼가 남동 확인(네이버 자리로), 판교JC 하행 합류는 없음(뺌). v213: 비룡로 신호·과속 50 더함. v233: 동해대로 80 174° 더함
       g.w15 === 9 && g.w17 === 14 && g.w18 === 16 && g.w165 === 12.5 && g.casing17 === 18 && g.dots === 3.4 && g.casingColor === '#141414' &&
       g.arrow17 && g.arrow17.inner === 14 && g.arrow17.shaft === 18;
     return { pass: !!ok, detail: JSON.stringify(r) };
@@ -7104,12 +7187,15 @@
       next: visible('#nextTurn') ? text('#nextDist') + '|' + (document.getElementById('nextTurn').classList.contains('goal') ? 'goal' : 'turn') : '',
       remain: text('#navRemain'), leg: (t.getMap()._legObjs || []).length, dots: document.querySelectorAll('.destdot').length,
       legLen: t.getMap()._leg ? Math.round(hav(t.getMap()._leg[0], t.getMap()._leg[1])) : 0 });
+    // v341: 배율을 시험이 직접 17 로 맞춘다 (zoomSettle). 예전엔 앞 시험이 남긴 배율에 기댔다 — 16 이 남으면 20m 화살표가 화살촉만 그려져(몸통 없음 → 2개)
+    //   전체 실행에서만 떨어지고 혼자 돌리면(처음부터 17) 통과했다
+    const z17 = () => zoomSettle(17);
     try {
       await waitFor(() => t.getMap(), 5000);
       // (a)(b) 마지막 좌회전 + 건물 북쪽 60m
       softReset();
       const A = mk(true, 0, 60);
-      await planAndStart(A);
+      await planAndStart(A); await z17();
       let p = pointAt(A, A.cum[5] + 60); feed(p.p, 10, p.h); t.renderNav();
       r.a = snap(); r.a.guides = t.nav.guides.map((g) => g.t).join(','); r.a.legM = t.nav.leg;
       t.endNav();
@@ -7117,7 +7203,7 @@
       for (const [k, brg] of [['left', 0], ['right', 180], ['ahead', 90]]) {
         softReset();
         const C = mk(false, brg, brg === 90 ? 20 : 50);
-        await planAndStart(C);
+        await planAndStart(C); await z17();
         p = pointAt(C, C.cum[5] + 300); feed(p.p, 10, p.h); t.renderNav();
         r[k] = snap(); r[k].side = t.nav.goalSide;
         t.endNav();
@@ -7126,7 +7212,7 @@
       softReset();
       const D = mk(false, 0, 60);
       D.dest = Object.assign({}, D.dest, { park: { name: '시험 주차장입구', lat: D.P[D.P.length - 1].lat, lng: D.P[D.P.length - 1].lng, d: 60 } });
-      await planAndStart(D);
+      await planAndStart(D); await z17();
       p = pointAt(D, D.cum[5] + 300); feed(p.p, 10, p.h); t.renderNav();
       r.park = snap(); r.park.legM = t.nav.leg;
       t.endNav();
@@ -9420,7 +9506,7 @@
       softReset();
     }
     const a = (r.a || {}).real || {}, b0 = (r.b || {}).nonight || {}, b1 = (r.b || {}).both || {}, c = (r.c || {}).both || {};
-    const ok = a.shown && a.shape === 'jxs_1020' && /^jxs_1020_day__.*_npp\.webp$/.test(a.src) &&
+    const ok = a.shown && a.shape === 'jxs_1020' && /^jxs_1020_[a-z0-9]+__.*_npp.webp$/.test(a.src) &&
       a.lanes === '서울,서울,서울,서울,일산안양,*구리성남,*구리성남' && /수도권제1순환/.test(a.b1) && !a.b2 && a.x1 >= 55 &&
       b0.shown && !/^jxs_/.test(b0.shape || '') &&
       b1.shown && b1.shape === 'jxs_303' && /^jxsd__t__1(_b)?\.webp$/.test(b1.src) && b1.lanes === '대전,대전,대전,대전,*수원신갈,*수원신갈' && /수원/.test(b1.b1) && !b1.b2 && b1.x1 >= 33 && b1.x1 <= 38 &&
@@ -9428,8 +9514,8 @@
     const d = (r.d || {}).real || {}, e = (r.e || {}).real || {}, f = (r.f || {}).real || {}, gg = (r.g || {}).real || {};
     const ok2 = d.shown && d.shape === 'jxs_1060' && /^jxs_1060_day__.*_nnp\.webp$/.test(d.src) && d.lanes === '서울,서울,서울,인천,인천,*원주' && /서울/.test(d.b2) &&
       e.shown && e.shape === 'jxs_1060' && /^jxs_1060_day__.*_ggn\.webp$/.test(e.src) && e.lanes === '서울,서울,서울,*인천,*인천,원주' &&
-      f.shown && f.shape === 'jxs_1020' && /^jxs_1020_day__.*_ggn\.webp$/.test(f.src) && f.lanes === '서울,서울,서울,서울,*일산안양,*일산안양,구리성남' &&
-      gg.shown && gg.shape === 'jxs_1020k' && /^jxs_1020k_day__.*_b\.webp$/.test(gg.src) && /^(\*서울,){3,4}일산안양,구리성남(,구리성남)?$/.test(gg.lanes) && !gg.b1 && /수도권제1순환/.test(gg.b2);
+      f.shown && f.shape === 'jxs_1020' && /^jxs_1020_[a-z0-9]+__.*_ggn.webp$/.test(f.src) && f.lanes === '서울,서울,서울,서울,*일산안양,*일산안양,구리성남' &&
+      gg.shown && gg.shape === 'jxs_1020k' && /^jxs_1020k_[a-z0-9]+__.*_b.webp$/.test(gg.src) && /^(\*서울,){3,4}일산안양,구리성남(,구리성남)?$/.test(gg.lanes) && !gg.b1 && /수도권제1순환/.test(gg.b2);
     const h = (r.h || {}).real || {}, ii = (r.i || {}).real || {};
     const ok3 = h.shown && h.shape === 'jxs_1021' && /^jxs_1021_day__.*_p\.webp$/.test(h.src) && h.lanes === '분당,판교,수지,*부산대전,*부산수원' &&
       /대전/.test(h.b1) && /신갈분기점/.test(h.b1) && /분당/.test(h.b2) && /수지/.test(h.b2) && ii.shape !== 'jxs_1021';
@@ -9553,7 +9639,7 @@
       !d.shown && d.kind === 'fork' &&
       f.shown && f.few && !f.jx2 && /^junc_fork_day/.test(f.src) &&
       gg.shown && gg.few && !gg.jx2 && /^junc_fork_day/.test(gg.src) &&
-      e.shown && e.jx2 === 'f22k' && !e.few;
+      e.shown && (e.jx2 === 'f22k' || e.jx2 === 'jxs_sh1') && !e.few;   // v327: 네이버를 따라 그린 곳마다 그림 jxs_sh1 (강동 2 + 하남 2)
     return { pass: !!ok, detail: JSON.stringify(r) };
   }
 
@@ -9947,7 +10033,21 @@
       // v308: 서해대로 남서행 60 과속 (인천항고가에서 내려와 합류, 네이버 900m 전부터 · 경로 이탈 세션 에뮬레이터 incheon_gogga 2026-11-30)
       [37.442024, 126.619821, 207, 60, '과속단속'],
       // v309: 울산 처용로 북행 30 박스형 (서버 대기 신고 확인 중 에뮬레이터 네이버 배지 486→46m, 2026-12-01)
-      [35.497959, 129.339259, 344, 30, '박스형']];
+      [35.497959, 129.339259, 344, 30, '박스형'],
+      // v348: 팔당 6번 국도(조안IC→팔당대교IC) 서행 60 박스형 — 공공자료 카메라는 약 100m 옆 다산로에 있어 6번 국도에서는 알리지 않았다 (에뮬레이터 네이버 배지 877→771→628→521→396m, 2026-12-13 운전자 '팔당쪽도')
+      [37.540554, 127.25663, 288, 60, '박스형'],
+      // v348: 서울양양고속도로 동행(미사→화도) 100 과속 — 공공자료에 없음 (에뮬레이터 네이버 배지 587→398→153→37m, 2026-12-13 운전자 전날 저녁 주행에서 알림 없이 지남)
+      [37.596335, 127.225714, 103, 100, '과속단속'],
+      // v348: 북한강로(남양주 조안) 남행 50 이동식 둘 — 공공자료·경기북부 이동식 목록에 없음 (에뮬레이터 네이버 배지 927→214m · 576→75m, 2026-12-13 운전자 주행에서 알림 없이 지남)
+      [37.578915, 127.327995, 203, 50, '이동식'],
+      [37.57349, 127.325097, 203, 50, '이동식'],
+      // v351: 올림픽대로 서행(올림픽대교 분기점 지나 광나루한강공원 옆) 80 이동식 — 서울 이동식 목록에 없음 (에뮬레이터 네이버 배지 941→821→459→339→241→113m, 2026-12-14 운전자 오후 주행에서 알림 없이 지남)
+      [37.53297, 127.10979, 197, 80, '이동식'],
+      // v351: 도산대로 동행 영동대로 교차로 앞 50 이동식 — 우리 목록의 영동대로 남행 이동식과 다른 길 (에뮬레이터 네이버 배지 418→192→77m, 2026-12-14 운전자 오후 주행)
+      [37.52489, 127.05298, 80, 50, '이동식'],
+      // v351: 같은 날 다른 시험 차 주행(광명·양천·강서)에서 네이버만 알린 셋 — 광명 안양천변 남행 60 박스형 (배지 874→753→632→511→391→265→162→33m),
+      // 신정동 서부트럭터미널사거리 앞 60 신호과속 (985→878→389→269→149m), 신월동 북행 50 과속 — 우리 남부순환로 카메라는 같은 교차로의 동행만 (1100→795→715→583→457→212m)
+      [37.489878, 126.869706, 172, 60, '박스형'], [37.508488, 126.840881, 60, 60, '신호과속'], [37.534299, 126.829495, 333, 50, '과속단속']];
     const mk = (pts) => {
       const path = pts.map((p) => [round6(p.lng), round6(p.lat)]);
       const P = path.map((x) => ({ lat: x[1], lng: x[0] }));
@@ -9993,7 +10093,7 @@
     } finally {
       await resetApp(); softReset();
     }
-    const ok = r.n === 31 && !r.miss.length && !r.bad.length && !r.back.length && r.lim60 && r.lim60[3183] === '60' && r.lim60[3102] === '60';
+    const ok = r.n === 40 && !r.miss.length && !r.bad.length && !r.back.length && r.lim60 && r.lim60[3183] === '60' && r.lim60[3102] === '60';
     return { pass: !!ok, detail: JSON.stringify(r) };
   }
 
@@ -11067,7 +11167,9 @@
       // (d) 새 버전이 열릴 때 지우는 목록
       const cut = Date.parse(t.CAM_FLAG_CLEAR['37.3539,127.10339']);
       t.camNoMap.set('37.3539,127.10339', [{ h: 0, t0: cut - 3000e3, t1: cut - 1800e3, days: ['2026-11-25'], lim: 110, name: '구간단속 끝' },
-        { h: 180, t0: cut + 60e3, t1: cut + 60e3, days: ['2026-11-25'], lim: 110, name: '구간단속 끝' }]);
+        // v341: 기준 시각 뒤의 신고는 '지금' 으로 넣는다. 예전엔 기준 1분 뒤(2026-11-25 10:01)라, 14일 보관 기한이 지난 2026-12-09 10:01 부터
+        //   앱이 (정상대로) 오래된 신고로 지워 이 시험이 떨어졌다
+        { h: 180, t0: Date.now(), t1: Date.now(), days: [new Date().getFullYear() + '-' + (new Date().getMonth() + 1) + '-' + new Date().getDate()], lim: 110, name: '구간단속 끝' }]);
       r.d = { removed: t.clearConfirmedFlags(), left: (t.camNoMap.get('37.3539,127.10339') || []).map((e) => e.h) };
     } finally {
       t.camState.target = null;
@@ -11177,6 +11279,22 @@
   // S127: (v198, 운전자 '어차피 다 테스터이고 익명이라서 누군지는 몰라 그래서 쓸 수 있음', 테스터 쪽지 동의, '출발지 도착지 모두 남는 방향으로 해 줘
   //       원본은 30일 뒤에 자동으로 지우는걸로') 테스터 주행 경로 — 처음 안내는 멈춰 있을 때만(운전 중엔 안 띄우고 기록도 안 함),
   //       출발부터 도착까지 2~5초 간격, 카메라 통과(경고 거리) 표시, 주행마다 새 무작위 번호, 기기·접속 번호 없음, 끄면 지움
+  // S200: 엔진 효과음은 시험 주소에서만 (v342). 평소 주소(이 시험도 fx 없이 연다)에서는 fx911.js 를 싣지 않는다 — 스크립트·알약·window.__fx911 모두 없음.
+  //   시험 주소 911/ 는 같은 앱을 ?fx=911 로 넘기기만 하고, fx911.js 는 받을 수 있다
+  async function s200() {
+    const r = { noFx: window.__fx911 === undefined, noScript: !document.querySelector('script[src*="fx911"]'), noPill: !document.getElementById('fx911Pill'),
+      noBtn: !document.getElementById('fx911Btn') && !document.getElementById('fx911Sheet'), param: new URLSearchParams(location.search).get('fx') };
+    try {
+      const page = await (await fetch(new URL('../911/index.html', location.href), { cache: 'no-store' })).text();
+      r.route = /p\.set\('fx', '911'\)/.test(page) && /location\.replace\('\.\.\/\?'/.test(page);
+      const js = await fetch(new URL('../fx911.js', location.href), { cache: 'no-store' });
+      r.file = js.ok && /window\.__fx911 = /.test(await js.text());
+      r.hook = /params\.get\('fx'\) === '911'/.test(await (await fetch(new URL('../app.js', location.href), { cache: 'no-store' })).text());
+    } catch (e) { r.err = String(e && e.message || e); }
+    const ok = r.noFx && r.noScript && r.noPill && r.noBtn && r.param === null && r.route && r.file && r.hook;
+    return { pass: !!ok, detail: JSON.stringify(r) };
+  }
+
   async function s127() {
     const t = T(), r = {}, rr = t.routeRec;
     const CAM = { lat: 37.44165, lng: 126.8467 };   // 광명로 60 신호·과속 남행 (S68, 23339)
@@ -12632,7 +12750,7 @@
     const cum = [0]; for (let k = 1; k < P.length; k++) cum.push(cum[k - 1] + hav(P[k - 1], P[k]));
     const R = { route: fx, P, cum, total: cum[cum.length - 1], dest: { name: '시험', addr: '', lat: P[P.length - 1].lat, lng: P[P.length - 1].lng } };
     await resetApp(); softReset(); await planAndStart(R);
-    const g = fx.guide.find((x) => String(x.s).indexOf(re) >= 0); if (!g) return 'no guide';
+    const g = typeof re === 'number' ? fx.guide[re] : fx.guide.find((x) => String(x.s).indexOf(re) >= 0); if (!g) return 'no guide';   // re 가 숫자면 그 번째 안내
     const sg = cum[Math.min(g.i, cum.length - 1)];
     for (let s = Math.max(0, sg - before - 900); s <= sg - before; s += 20) { const a = pointAt(R, s); feed(a.p, 20, a.h); }
     const a = pointAt(R, sg - before); feed(a.p, 20, a.h);

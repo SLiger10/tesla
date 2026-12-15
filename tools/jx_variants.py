@@ -38,7 +38,7 @@ for slot, f in re.findall(r'"((?:jx2|jxs)_[a-z0-9]+_(?:day|night))": "([^"]+)"',
     im = Image.open(src).convert('RGB')
     im.thumbnail((640, 640), Image.LANCZOS)
     combos = set()
-    if shape.startswith('jxs_') and jx_scene2.SHAPES[shape]['go'] == (0,):
+    if shape.startswith('jxs_') and jx_scene2.SHAPES[shape].get('go') == (0,):
         continue   # v298: 곳마다 그림의 본선 그대로(1020k)는 하늘색 한 가지 (build_ai_icons 의 '_b')
     if shape[0] == 's':
         for c in 'gpb':

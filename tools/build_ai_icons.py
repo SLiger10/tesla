@@ -89,7 +89,7 @@ def main():
             im.thumbnail((640, 640), Image.LANCZOS)
             im.save(path, 'WEBP', quality=86)
             shape = (slot[4:] if slot.startswith('jx2_') else slot).rsplit('_', 1)[0]
-            for c in ('b', 'p'):
+            for c in ('b', 'p') + (('w',) if shape in jx_scene2.WHITE_ROUTE else ()):   # v328 '_w' 흰빛 칠 (동산삼거리)
                 jx_scene2.recolor(im, shape, c).save(path[:-5] + '_' + c + '.webp', 'WEBP', quality=86)
             ok, why, go, ot = jx_scene2.check(src, shape)
             nb = night_bad(slot, path)

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>지도 클러스터 · 911 효과음 시험</title>
+<script>
+// 시험 주소: 같은 앱을 ?fx=911 로 연다 (엔진 효과음·팝콘은 이 주소로 들어왔을 때만). 뒤에 붙인 ?demo 같은 것은 그대로 넘긴다
+(function () {
+  var p = new URLSearchParams(location.search);
+  p.set('fx', '911');
+  location.replace('../?' + p.toString() + location.hash);
+})();
+</script>
+</head>
+<body><p><a href="../?fx=911">911 효과음 시험 화면 열기</a></p></body>
+</html>

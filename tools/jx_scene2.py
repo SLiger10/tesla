@@ -878,7 +878,7 @@ LANE_SV = {'b': (0.85, 1.32), 'p': (0.62, 1.3)}
 TOP = (HZ - 10) / H    # 이 위(하늘·표지판)는 색을 바꾸지 않는다
 
 
-_TRACED = ('jxs_ys1', 'jxs_1060', 'jxs_839', 'jxs_s538', 'jxs_s564', 'jxs_s151', 'jxs_tc1', 'jxs_tc2')   # v320 네이버를 따라 칠한 밑그림 (아래 jx_trace)
+_TRACED = ('jxs_ys1', 'jxs_1060', 'jxs_839', 'jxs_s538', 'jxs_s564', 'jxs_s151', 'jxs_tc1', 'jxs_tc2', 'jxs_1020k', 'jxs_1020', 'jxs_n222', 'jxs_1021', 'jxs_s339', 'jxs_303', 'jxs_s159', 'jxs_sh1', 'jxs_sg1', 'jxs_sp1', 'jxs_ds1', 'jxs_gd1', 'jxs_ss1', 'jxs_ss2', 'jxs_sj1', 'jxs_ys2', 'jxs_sb1', 'jxs_md1', 'jxs_jm1', 'jxs_ci1', 'jxs_bd1', 'jxs_wc3', 'jxs_ssj1', 'jxs_dso1', 'jxs_ss31', 'jxs_bdg1', 'jxs_ys31', 'jxs_nas1', 'jxs_yij1', 'jxs_yjb1', 'jxs_hes1', 'jxs_cri1', 'jxs_bdm1', 'jxs_gyn1', 'jxs_gyb1', 'jxs_cdb1', 'jxs_sjr1', 'jxs_heo1', 'jxs_hyh1', 'jxs_smk1', 'jxs_sdi1', 'jxs_bru1', 'jxs_brc1', 'jxs_sdh1', 'jxs_gks1', 'jxs_gyd1', 'jxs_gbk1', 'jxs_gle1', 'jxs_ghi1', 'jxs_pgi1', 'jxs_asb1', 'jxs_ktx1', 'jxs_cjb1', 'jxs_wga1', 'jxs_cjs1', 'jxs_nmi1', 'jxs_brs1', 'jxs_ssb1', 'jxs_jyr1', 'jxs_osn1', 'jxs_hjk1', 'jxs_nbs1', 'jxs_ssi1', 'jxs_ssw1', 'jxs_mda1', 'jxs_swb1', 'jxs_drw1', 'jxs_jys1')   # v320 네이버를 따라 칠한 밑그림 (아래 jx_trace)
 SKIP = ()   # v318: 색을 바꾸지 않는 칸 (보이는 띠 비율 x0, y0, x1, y1) — 지평선이 그림 위로 올라간 구도에서 표지판이 TOP 아래로 내려온다 (s564 밤 표지가 분홍)
 
 
@@ -897,7 +897,17 @@ def _paint(a):
     return _skip(p)
 
 
+WHITE_ROUTE = ('jxs_ds1',)   # v328: 네이버가 경로 차로를 흰빛 회색으로 칠하는 곳 — 이 곳만 '_w' 그림도 만든다
+
+
 def _apply(hsv, mask, c, rgb):
+    if c == 'w':
+        # v328 동산삼거리: 초록 칠 → 흰빛 회색 (네이버 약 225~245, 흰 선·화살표 255 보다 조금 어둡게)
+        hsv[..., 1][mask] = 0   # 무채색 (채도를 조금 남기면 민트빛이 돌았다)
+        v = hsv[..., 2].astype(float)
+        v[mask] = np.minimum(244, 178 + v[mask] * 0.3)
+        hsv[..., 2] = v.astype(np.uint8)
+        return
     if c == 'n':
         # 경로가 아닌 차로(버스전용차로)로: 초록 칠을 아스팔트 회색으로 (밝기는 낮춘다)
         rgb[mask] = (np.array([78, 83, 91]) * (0.65 + 0.35 * hsv[..., 2][mask, None] / 255.0)).astype(np.uint8)
@@ -1121,6 +1131,8 @@ route_region = _wrap(route_region, _t_route)
 lane_region = _wrap(lane_region, _t_lane)
 _check0 = check
 check = lambda path, name: (_t_check if name in _T.TRACE else _check0)(path, name)   # noqa: E731
+for _n in ('jxs_sh1', 'jxs_sg1', 'jxs_sp1', 'jxs_ds1', 'jxs_gd1', 'jxs_ss1', 'jxs_ss2', 'jxs_sj1', 'jxs_ys2', 'jxs_sb1', 'jxs_md1', 'jxs_jm1', 'jxs_ci1', 'jxs_bd1', 'jxs_wc3', 'jxs_ssj1', 'jxs_dso1', 'jxs_ss31', 'jxs_bdg1', 'jxs_ys31', 'jxs_nas1', 'jxs_yij1', 'jxs_yjb1', 'jxs_hes1', 'jxs_cri1', 'jxs_bdm1', 'jxs_gyn1', 'jxs_gyb1', 'jxs_cdb1', 'jxs_sjr1', 'jxs_heo1', 'jxs_hyh1', 'jxs_smk1', 'jxs_sdi1', 'jxs_bru1', 'jxs_brc1', 'jxs_sdh1', 'jxs_gks1', 'jxs_gyd1', 'jxs_gbk1', 'jxs_gle1', 'jxs_ghi1', 'jxs_pgi1', 'jxs_asb1', 'jxs_ktx1', 'jxs_cjb1', 'jxs_wga1', 'jxs_cjs1', 'jxs_nmi1', 'jxs_brs1', 'jxs_ssb1', 'jxs_jyr1', 'jxs_osn1', 'jxs_hjk1', 'jxs_nbs1', 'jxs_ssi1', 'jxs_ssw1', 'jxs_mda1', 'jxs_swb1', 'jxs_drw1', 'jxs_jys1'):   # v327 따라 칠하기만 하는 곳 (예전 원근 모형 없음)
+    SHAPES.setdefault(_n, {})
 for _n, _t in _T.TRACE.items():
     GO_N[_n] = len(_t.get('go') or [0])
     SHAPES[_n].update(recolor_grow=0.02, recolor_dx=0.0)   # 예전 밑그림에 맞춘 넓은 칠 찾기는 쓰지 않는다 (차로 자리가 네이버 칠 그대로)
