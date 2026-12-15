@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-351'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-351s1'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -7180,8 +7180,13 @@
     const r = k && act.match(new RegExp('^(?:(왼쪽|오른쪽)\\s+)?' + k[1] + '\\s+진입$'));
     if (r) { act = (r[1] ? r[1] + ' ' : '') + place + ' 진입'; place = ''; }
     const d = dirNames(m[2]);
-    return (place ? place + '에서 ' : '') + act + (d.length ? ' · ' + d.join(', ') + '\u00a0방면' : '');   // '방면' 한 낱말만 다음 줄로 떨어지지 않게
+    // 운전자 2026-12-15 '금빛수로5교사거리에서 좌회전 · 운양역 방면 — 글이 어색해, 금빛수로5교 사거리에서 운양역 방면으로 좌회전이 맞지 않나':
+    //   예전엔 잘려도 동작이 남게 방면을 뒤에 붙였다. 이제 안내 문구가 여러 줄로 다 보이므로 말하듯 '어디에서 어디 방면으로 동작' 순서로
+    guideText.act = act;   // 화면에서 동작 말('오른쪽 출구')을 한 줄에 묶을 때 쓴다
+    return (place ? placeSpace(place) + '에서 ' : '') + (d.length ? d.join(', ') + '\u00a0방면으로 ' : '') + act;   // '방면으로' 만 다음 줄로 떨어지지 않게
   }
+  // 긴 지점 이름의 '…사거리·삼거리·오거리'는 띄어 쓴다 ('금빛수로5교사거리' → '금빛수로5교 사거리'). 짧은 이름('운양사거리')은 그대로
+  const placeSpace = (p) => String(p).replace(/(\S{4,})(사거리|삼거리|오거리)$/, '$1 $2');
   // 통행료 글: '통행료 800원' → '800원', 0원은 '무료'
   const fareText = (f) => { const x = String(f || '').replace(/^통행료\s*/, ''); return /^0\s*원$/.test(x) ? '무료' : x; };
   function tollParts(g) {
@@ -10550,7 +10555,11 @@
       const d = dm ? dirNames(dm[1]) : [];
       $('#turnText').textContent = d.length ? d.join(', ') + ' 방면' : (m ? m[1] : tunnelStep ? '지하차도' : '고가차도') + '까지';
     } else {
-      $('#turnText').textContent = (g ? guideText(guideSentence(g), mainStraight(g)) : nav.dest.name) + (toGoal && SIDE_WORD[nav.goalSide] ? ' · ' + SIDE_WORD[nav.goalSide] : '');
+      guideText.act = '';
+      const tx = (g ? guideText(guideSentence(g), mainStraight(g)) : nav.dest.name), act = g ? guideText.act : '', tail = toGoal && SIDE_WORD[nav.goalSide] ? ' · ' + SIDE_WORD[nav.goalSide] : '';
+      // 운전자 2026-12-15: 문구가 여러 줄이 될 때 '오른쪽 / 출구'처럼 동작 말이 갈라지지 않게 짧은 동작 말은 한 덩어리로 (글 자체는 그대로)
+      if (act && act.length <= 9 && /\s/.test(act) && tx.endsWith(act)) $('#turnText').innerHTML = esc(tx.slice(0, -act.length)) + '<span class="tt-act">' + esc(act) + '</span>' + esc(tail);
+      else $('#turnText').textContent = tx + tail;
     }
     // v248 '비보호' 표: 안내 줄 오른쪽 위 (운전자 '우리는 비보호를 여기다가 써줘도 좋을 거 같아'). 표가 있으면 글에서는 '비보호'를 뺀다 ('좌회전 · 양재대로 방면')
     const unprot = !!g && !restMain && !tnMain && /비보호/.test(String(g.s || ''));

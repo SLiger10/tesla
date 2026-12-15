@@ -2685,7 +2685,7 @@
     const t = T();
     const vj = await (await realFetch(rootDir + 'version.json', { cache: 'no-store' })).json();
     const html = await (await realFetch(rootDir + 'index.html', { cache: 'no-store' })).text();
-    const m = html.match(/app\.js\?v=([0-9.\-]+)/);
+    const m = html.match(/app\.js\?v=([0-9a-z.\-]+)/);
     const same = vj.v === t.version && m && m[1] === t.version;
     const bump = (v) => v.replace(/(\d+)$/, (x) => String(+x + 1));
     const older = t.version.replace(/(\d+)$/, (x) => String(Math.max(0, +x - 1)));
@@ -2696,8 +2696,9 @@
     r.same = await t.checkForUpdate('test', { dry: true, latest: t.version });
     r.older = await t.checkForUpdate('test', { dry: true, latest: older });
     // 숫자로 비교 (글자 순서 아님): 지금이 두 자리면 -100 > -16. 세 자리 이상(v100~)이면 위 'older'(99 < 100)가 같은 함정을 본다
-    const nv = +(t.version.match(/-(\d+)$/) || [0, 0])[1];
-    r.numeric = await t.checkForUpdate('test', { dry: true, latest: t.version.replace(/-(\d+)$/, '-' + (nv < 100 ? 100 : nv * 10)) });
+    // 포크는 '-351s1' 처럼 꼬리(s번호)가 붙는다: 숫자 부분만 키운다
+    const nv = +(t.version.match(/-(\d+)(?:s\d+)?$/) || [0, 0])[1];
+    r.numeric = await t.checkForUpdate('test', { dry: true, latest: t.version.replace(/-(\d+)(?:s\d+)?$/, '-' + (nv < 100 ? 100 : nv * 10)) });
     t.state.speedKmh = 40;
     r.moving = await t.checkForUpdate('test', { dry: true, latest: bump(t.version) });
     t.state.speedKmh = 0;
@@ -4242,7 +4243,7 @@
     }
     const a = r.singal, b = r.pangyo;
     // v253 (jx 비교표 1번): 차로 단면이 없는 본선 그대로(이 합성 길)는 네이버처럼 분기점 그림 칸이 없다 — 글·아이콘은 그대로 '직진'
-    const ok = !!a && !!b && a.kind === 's' && a.text === '신갈분기점에서 직진 · 서울 방면' && !a.junc && a.scene === '' &&
+    const ok = !!a && !!b && a.kind === 's' && a.text.replace(/\u00a0/g, ' ') === '신갈분기점에서 서울 방면으로 직진' && !a.junc && a.scene === '' &&
       b.kind === 'kr' && /오른쪽 방향/.test(b.text) && b.junc && !b.main && !b.straightSign &&
       /\bti-s\b/.test(a.icon) && b.icon === 'sr';   // v290 (운전자 '원래 저렇게 안보여줬잖아'): 본선 그대로는 그냥 ↑ (v143 의 ml 을 거둠)
     return { pass: ok, detail: JSON.stringify(r) };
@@ -10832,7 +10833,7 @@
       await resetApp(); softReset();
     }
     const a = r.a || {}, bq = r.b || {};
-    const ok = a.shown && a.text === '비보호' && /^좌회전/.test(a.turn) && !/비보호/.test(a.turn) && a.right >= 0 && a.right <= 20 && a.top >= 0 && a.top <= 16 && a.noOverlap &&
+    const ok = a.shown && a.text === '비보호' && /좌회전$/.test(a.turn) && !/비보호/.test(a.turn) && a.right >= 0 && a.right <= 20 && a.top >= 0 && a.top <= 16 && a.noOverlap &&
       r.after && !r.after.shown &&
       bq.sizes === '30x30 30x30 30x30' && bq.gap === 3 && bq.cellBg !== 'rgba(0, 0, 0, 0)' && bq.tipBg === 'rgba(0, 0, 0, 0)';
     return { pass: !!ok, detail: JSON.stringify(r) };
@@ -12262,7 +12263,7 @@
     const a = r.a || {}, c = r.c || {};
     // v263 (운전자 '3.4km 남았는데 이어서 줄은 필요 없다'): 지금 안내가 1km 넘게 남으면 그다음 칸은 카드 오른쪽 칩 — 1.2km 앞에서는 카드에 없고
     //   1km 안으로 들어오면 카드에 나타난다. 남은 거리 줄(navmeta)은 아래 가운데 띠로 옮겨 카드 줄 순서에 없다
-    const ok = a.order === 'navdest>turn>tunnelRow>restCard' && /^1\.2km 이배재사거리에서 좌회전/.test(a.main) &&
+    const ok = a.order === 'navdest>turn>tunnelRow>restCard' && /^1\.2km 이배재사거리에서 (성남시청\s방면으로 )?좌회전/.test(a.main) &&
       /^3[6-8]0m 이배재터널 출구까지$/.test(a.tunnel) && /^테스트휴게소 1\.[23]km$/.test(a.rest) && a.next === '230m 오른쪽 방향' /* v246: 300m 안에 이어지는 회전은 '이어서' 줄 (동작 이름) */ &&
       r.b.length === 3 && r.b[0] === 'navdest>turn>tunnelRow>restCard' && r.b[1] === 'navdest>turn>tunnelRow>restCard>nextTurn' && r.b[2] === 'navdest>turn>restCard>nextTurn' &&
       c.order === 'navdest>turn>nextTurn>restCard' && /^3[6-8]0m 이배재터널 출구까지$/.test(c.main) && /^8[2-4]0m 터널 지나$/.test(c.next) &&

@@ -2126,7 +2126,10 @@
      분기 그림 때(jx-time)는 네이버식: 안내 카드 한 줄 + 바로 밑 그림, 그다음 안내·휴게소·하이패스는 칩, 속도·단속은 오른쪽 배지, 신고 버튼 숨김.
      어느 때든 넘치면 fo-* 차례로 접는다 (app.js fitColumn) */
   #app.tesla.jx-time .navdest, #app.tesla.fo-dest .navdest { display: none; }
-  #app.tesla.jx-time #turnText { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* 운전자 2026-12-15 '위례IC에서 오른쪽 출구 · 위례신… 이렇게 잘려, 길면 밑으로 줄을 내려 다 보이게 (박스 크기는 딱 좋아)': 그림 때도 한 줄로 자르지 않고
+     세 줄까지 (방면을 앞에 두는 문장이라 '…방면으로 오른쪽 출구'의 동작까지 보이게) */
+  #app.tesla.jx-time #turnText { -webkit-line-clamp: 3; }
+  .turntext .tt-act { white-space: nowrap; }
   #app.tesla.jx-time #laneRow, #app.tesla.jx-time #colorRow, #app.tesla.jx-time #nextTurn, #app.tesla.jx-time #restCard { display: none !important; }
   /* v286: '제보'는 왼쪽 아래 모서리 버튼 — 분기 그림 때도 접지 않는다 (예전: 그림 때·fo-report 때 숨김) */
   #app.tesla.jx-time #tollCard, #app.tesla.fo-toll #tollCard { display: none !important; }
@@ -2822,8 +2825,8 @@
 </div>
 
 <!-- 버전을 붙여 새 index.html 이 예전 app.js(브라우저 캐시)와 섞여 로딩되지 않게 한다. 배포 때마다 올린다. -->
-<script src="icons.js?v=2026.11.16-351"></script>
-<script src="img/ai/picks.js?v=2026.11.16-351"></script>
-<script src="app.js?v=2026.11.16-351"></script>
+<script src="icons.js?v=2026.11.16-351s1"></script>
+<script src="img/ai/picks.js?v=2026.11.16-351s1"></script>
+<script src="app.js?v=2026.11.16-351s1"></script>
 </body>
 </html>
