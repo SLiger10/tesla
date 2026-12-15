@@ -310,6 +310,10 @@ try:
     MFIX = json.load(open(os.path.join(ROOT, 'tools', 'mobile_coords_fix.json'), encoding='utf-8'))['fix']
 except (OSError, ValueError, KeyError):
     MFIX = {}
+try:
+    MLIM = json.load(open(os.path.join(ROOT, 'tools', 'mobile_coords_fix.json'), encoding='utf-8')).get('limit', [])
+except (OSError, ValueError):
+    MLIM = []
 _mfixed = 0
 for p_ in pts:
     f_ = MFIX.get(p_['src'] + '|' + p_['id'])
@@ -396,6 +400,11 @@ def add_row(p_, limit, hwy, ends):
     hd = p_.get('heading') if p_.get('heading') is not None else compass_heading(p_['text'])
     if hd is not None and not one:
         headings[str(len(rows))] = int(round(hd)) % 360
+    # v351: 서울 PDF 의 제한속도가 길과 맞지 않는 지점 (tools/mobile_coords_fix.json limit). 2026-12-14 강변북로 '청담대교→구리'
+    # 이동식이 30 이라 80 으로 달리는 차에 30 을 알렸다(운전자 제보). 같은 길 고정 카메라는 모두 80
+    for lf in MLIM:
+        if abs(p_['lat'] - lf['lat']) < 3e-5 and abs(p_['lng'] - lf['lng']) < 3e-5 and int(limit) == lf['was']:
+            limit = lf['limit']
     row = [round(p_['lat'], 6), round(p_['lng'], 6), int(limit), 1 if p_['booth'] else 8, 0, 0, 2 if p_['school'] else 0, -1,
            1 if hwy else 4, 1 if one or (hd is not None) else 3, 2 if p_['booth'] else 0]
     if one:

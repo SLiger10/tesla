@@ -3007,6 +3007,7 @@
     { id: 'S179', name: "S179 cameras only Naver had in the daily Naver checks of 2026-11-24..27 (v280): the 19 spots in data/driver_spots.json (Naver-checked; rear, box and child flags as Naver's badge), plus v282's 8 from the pipeline's verified lines, alert along a straight route in their direction with Naver's limit and kind band (박스형 · 후면단속 · 신호과속 · 과속단속) by 520 m before, not the other way; 광주 필문대로 southbound #3183 and #3102 alert 60 (police data 50)", fn: s179 },
     { id: 'S180', name: "S180 a reroute or traffic answer that starts where the car is not is held, not shown (v280, driver: '고속화 도로 그 밑에 일반도로 … 엉뚱하게 없는 네비가 잡히다가 사라지거든'; /events: all 40 logged reroutes came from a route the car had never been on): (a) a reroute answer starting on a parallel road 40 m away never shows its guidance or '새 경로로 안내합니다', is dropped when the car does not get on it, and the next answer (the car's own road) is used at once; (b) a traffic answer starting 100 m ahead on a road 35 m to the side (passed v181's 'behind the start' check) is dropped, the current route stays, no reroute; (c) a reroute answer 40 m ahead on the same road is used at once as before; (d) an answer on a road 30 m to the side is used once the car moves onto that road", fn: s180 },
     { id: 'S181', name: "S181 docked bottom bar and the v282 layout (driver photos 2026-11-28: '간격을 좀 띄어주고', '가운데 떠있는걸 독바처럼 좀 내리는게', '잘못된 정보 신고를 제보로 빨간색', '의견을 오른쪽으로', '얘 UI가 너무 공간을 크게 차지', turn arrow '확대를 해도 이정도 느낌으로만'): while guiding at 804x638 the bottom bar spans the full width at the very bottom (40 px, numbers, place, 안내 종료 in one row); the map credit, trip card, GPS and 의견 sit above it; 의견 is 10 px left of the trip card, bottom-aligned, right of the left column; the left column ends at least 24 px above the bar; the chips are 8 px under the top buttons when those show; the report button reads '제보' on red; the card rows are compact (destination <= 34 px, 이어서 <= 32 px); above zoom 17 the turn arrow keeps its zoom-17 screen length; after the end the bar is the small pill again", fn: s181 },
+    { id: 'S202', name: "S202 a mobile spot on a Seoul city expressway carries the road's limit (v351, driver 제보 2026-12-14 on 강변북로 eastbound: the 서울경찰청 '청담대교→구리' mobile spot was 30, so the car at 80 km/h was told 30; every fixed camera on that stretch is 80): the two 강변북로 spots and the two 올림픽대로 spots are 80, and no mobile spot snapped to 강변북로·올림픽대로 has a limit under 60", fn: s202 },
     { id: 'S201', name: "S201 a rest area the route cannot get into is not shown (v349, driver '내가 가는 방향에서는 휴게소를 갈 수 없는 상황도 있는데 그게 헷갈리네, 자꾸 나오니까'; 중부 → 하남분기점 → 서울외곽 판교 방향 joins after the 서하남행복드림쉼터 entry): with a block point (a road joining after the entry, data/rest.json blocks) on the route before the rest area it is left out; the same rest area on a route that does not pass the block point (or passes it the other way) stays; a block point on a road leaving before the entry (an IC exit, passed up to 1.5 km after the rest area) also drops it; with a known entry, the route must pass that entry the same way (a rest area on the left like one-building 함안휴게소 stays, an entry 80 m off the route drops it); with no entry known the old left-side rule stays; the real data carries blocks for 서하남행복드림쉼터", fn: s201 },
     { id: 'S200', name: "S200 engine sound is a test-address extra (v342, driver '911 효과음 … 가끔 팝콘 터지게', '라우터 따로 빼서 테스트환경 주소 만들고'): the normal address never loads fx911.js (no script, no pill, no '엔진' button or card, no window.__fx911); the test address 911/ only forwards to ?fx=911 and fx911.js is there", fn: s200 },
     { id: 'S127', name: "S127 tester routes (v198, driver '어차피 다 테스터이고 익명이라서', '출발지 도착지 모두 남는 방향으로 … 원본은 30일 뒤에 자동으로 지우는걸로'): the one-line notice shows only when parked (nothing recorded while driving before it); the route is kept from start to end at 2–5 s, camera passes carry the card distance, every trip gets a new random id, no device or session id; pass statistics off marks the parts ps 0; the settings switch clears and stops it", fn: s127 },
@@ -4514,6 +4515,23 @@
     const ok = r.found === '양방향휴게소,오른쪽휴게소' && /^양방향휴게소 50m \/ 다음 오른쪽 7\d0m$/.test(r.card1) && r.markers === 2 && r.place && r.blue && r.fits &&
       /^오른쪽휴게소 4\d0m$/.test(r.card2) && r.endHidden && r.localNone;
     return { pass: !!ok, detail: Object.keys(r).map((k) => k + '=' + r[k]).join(', ') };
+  }
+
+  // S202: 서울 도시고속도로 위 이동식 지점의 제한속도 (v351, 2026-12-14 강변북로 '청담대교→구리' 30 → 80)
+  async function s202() {
+    const t = T();
+    await waitFor(() => t.cams.loaded, 8000, 50);
+    const rows = t.cams.rows, base = t.cams.fixed || 0;
+    const at = (la, lo) => rows.find((c, i) => i >= base && Math.abs(c[0] - la) < 1e-6 && Math.abs(c[1] - lo) < 1e-6);
+    const want = [[37.534987, 127.096766], [37.51951, 126.994207], [37.536623, 126.904298], [37.511856, 127.003075]];
+    const got = want.map(([la, lo]) => { const c = at(la, lo); return c ? c[2] : null; });
+    const low = [];
+    for (let i = base; i < rows.length; i++) {
+      const c = rows[i];
+      if ((c.on === '강변북로' || c.on === '올림픽대로') && c[2] && c[2] < 60) low.push(c[0] + ',' + c[1] + ' ' + c.on + ' ' + c[2]);
+    }
+    const ok = got.every((v) => v === 80) && !low.length;
+    return { pass: ok, detail: 'limits ' + got.join('/') + (low.length ? ' · low: ' + low.join('; ') : ' · none under 60 on 강변북로·올림픽대로') };
   }
 
   // S201: 들어갈 수 없는 휴게소 빼기 (v349). 진입로 뒤에서 본선에 합쳐지는 길(막힘 점)을 경로가 같은 방향으로 지나면 그 휴게소는 없다
@@ -7107,7 +7125,7 @@
       c.label === '어린이보호구역 신호·과속단속' && c.zone === 2 && !c.blue &&
       d.label === '운전자 신고 신호·과속단속' && d.blue && d.short === '신고 지점' && d.voice === '신고된 단속 지점' &&
       e.label === '과속단속' && !e.blue &&
-      f.rows === 63 && f.checked === 63 && f.zone === 8 &&   // v348: 팔당 6번 국도 서행 60 박스형, 서울양양고속도로 동행 100 과속, 북한강로 남행 50 이동식 둘 — 넷 더. v309: 울산 처용로 북행 30 박스형 하나 더. v308: 서해대로 남서행 60 (인천항고가에서 내려온 뒤) 하나 더. v305: 청계동 안양판교로 서행 60 후면단속 하나 더. v302: 용인서울고속도로 북행 100 고정 하나 더. v297: keys verified 분당 북행 어린이 30 신호과속 하나 더. v282: pipeline 의 keys verified 8곳(어린이 30 둘). v280: 네이버 하루 점검 11-24~27 에서 19곳 더함(어린이 30 둘). v276: 아암대로 북행 60 박스형 더함. v210: keys 네이버 확인 — 구갈·삼가 남동 확인(네이버 자리로), 판교JC 하행 합류는 없음(뺌). v213: 비룡로 신호·과속 50 더함. v233: 동해대로 80 174° 더함
+      f.rows === 68 && f.checked === 68 && f.zone === 8 &&   // v351: 올림픽대로 서행 80 이동식, 도산대로 동행 50 이동식, 광명 60 박스형, 신정동 60 신호과속, 신월동 50 과속 — 다섯 더. v348: 팔당 6번 국도 서행 60 박스형, 서울양양고속도로 동행 100 과속, 북한강로 남행 50 이동식 둘 — 넷 더. v309: 울산 처용로 북행 30 박스형 하나 더. v308: 서해대로 남서행 60 (인천항고가에서 내려온 뒤) 하나 더. v305: 청계동 안양판교로 서행 60 후면단속 하나 더. v302: 용인서울고속도로 북행 100 고정 하나 더. v297: keys verified 분당 북행 어린이 30 신호과속 하나 더. v282: pipeline 의 keys verified 8곳(어린이 30 둘). v280: 네이버 하루 점검 11-24~27 에서 19곳 더함(어린이 30 둘). v276: 아암대로 북행 60 박스형 더함. v210: keys 네이버 확인 — 구갈·삼가 남동 확인(네이버 자리로), 판교JC 하행 합류는 없음(뺌). v213: 비룡로 신호·과속 50 더함. v233: 동해대로 80 174° 더함
       g.w15 === 9 && g.w17 === 14 && g.w18 === 16 && g.w165 === 12.5 && g.casing17 === 18 && g.dots === 3.4 && g.casingColor === '#141414' &&
       g.arrow17 && g.arrow17.inner === 14 && g.arrow17.shaft === 18;
     return { pass: !!ok, detail: JSON.stringify(r) };
@@ -9998,7 +10016,14 @@
       [37.596335, 127.225714, 103, 100, '과속단속'],
       // v348: 북한강로(남양주 조안) 남행 50 이동식 둘 — 공공자료·경기북부 이동식 목록에 없음 (에뮬레이터 네이버 배지 927→214m · 576→75m, 2026-12-13 운전자 주행에서 알림 없이 지남)
       [37.578915, 127.327995, 203, 50, '이동식'],
-      [37.57349, 127.325097, 203, 50, '이동식']];
+      [37.57349, 127.325097, 203, 50, '이동식'],
+      // v351: 올림픽대로 서행(올림픽대교 분기점 지나 광나루한강공원 옆) 80 이동식 — 서울 이동식 목록에 없음 (에뮬레이터 네이버 배지 941→821→459→339→241→113m, 2026-12-14 운전자 오후 주행에서 알림 없이 지남)
+      [37.53297, 127.10979, 197, 80, '이동식'],
+      // v351: 도산대로 동행 영동대로 교차로 앞 50 이동식 — 우리 목록의 영동대로 남행 이동식과 다른 길 (에뮬레이터 네이버 배지 418→192→77m, 2026-12-14 운전자 오후 주행)
+      [37.52489, 127.05298, 80, 50, '이동식'],
+      // v351: 같은 날 다른 시험 차 주행(광명·양천·강서)에서 네이버만 알린 셋 — 광명 안양천변 남행 60 박스형 (배지 874→753→632→511→391→265→162→33m),
+      // 신정동 서부트럭터미널사거리 앞 60 신호과속 (985→878→389→269→149m), 신월동 북행 50 과속 — 우리 남부순환로 카메라는 같은 교차로의 동행만 (1100→795→715→583→457→212m)
+      [37.489878, 126.869706, 172, 60, '박스형'], [37.508488, 126.840881, 60, 60, '신호과속'], [37.534299, 126.829495, 333, 50, '과속단속']];
     const mk = (pts) => {
       const path = pts.map((p) => [round6(p.lng), round6(p.lat)]);
       const P = path.map((x) => ({ lat: x[1], lng: x[0] }));
@@ -10044,7 +10069,7 @@
     } finally {
       await resetApp(); softReset();
     }
-    const ok = r.n === 35 && !r.miss.length && !r.bad.length && !r.back.length && r.lim60 && r.lim60[3183] === '60' && r.lim60[3102] === '60';
+    const ok = r.n === 40 && !r.miss.length && !r.bad.length && !r.back.length && r.lim60 && r.lim60[3183] === '60' && r.lim60[3102] === '60';
     return { pass: !!ok, detail: JSON.stringify(r) };
   }
 
