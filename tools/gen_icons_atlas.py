@@ -1651,6 +1651,50 @@ JXT_SPOT = {
              'straight ahead into the distance. Right of the green lane another grey lane behind a thick white dashed line, then a '
              'solid YELLOW edge line with yellow hatching, a grey kerb, grass and a stream. One large blank sign board above the '
              'road. ', _BLUE_B),
+    # v356 서울 투어 첫 회 다섯째 묶음
+    'gkp1': ('An expressway slip road in grassy embankments, seen from slightly above. On the LEFT ONE wide grey lane with a '
+             'white straight arrow curves away to the LEFT and uphill between grass banks, with thick white edge lines and metal '
+             'guard rails; further left another road with white dashed lines. In the middle a small white-hatched gore. On the '
+             'RIGHT ONE green lane with a white arrow whose head bends right leaves the road and curves away to the RIGHT, with '
+             'thick white edge lines, a second dark lane on its outer side and a metal guard rail over grass. Across the middle '
+             'distance a cross road with a yellow-hatched area and a short yellow kerb line, and a grey concrete wall with a dark '
+             'opening at the top right. One large blank sign board above the road. ', _GREEN_B),
+    'ngy1': ('A city expressway exit in open flat grassland, seen from slightly above. On the LEFT, behind a grey concrete '
+             'barrier, the opposite carriageway with white dashed lines. A solid YELLOW line, then TWO grey lanes going straight '
+             'ahead with a white dashed line between them and white straight arrows slanting right. Right of them a small '
+             'white-hatched gore beside a grey concrete kerb. On the RIGHT TWO green lanes side by side, each with a white '
+             'straight arrow, separated by a white dashed line on a narrow dark strip, leave the road and bend away to the RIGHT '
+             'behind a low grey concrete wall, with a white edge line and a dark shoulder on the outside. Wide flat green lawns on '
+             'both sides. Two blank sign boards side by side above the road. ', _GREEN_B),
+    'yjs1': ('A wide city expressway at a large interchange, seen from slightly above. On the LEFT, lower down, a broad motorway '
+             'with many lanes and white dashed lines running alongside, with a concrete overbridge and distant apartment blocks. '
+             'THREE green lanes side by side, each with a white straight arrow, separated by white dashed lines on narrow dark '
+             'strips, run straight ahead up the middle to the horizon. Right of them ONE grey lane with a white arrow bending '
+             'right behind a white dashed line, then a solid white line and ONE more grey lane with a white arrow slanting left; '
+             'these two curve away to the RIGHT past a white stop line, a zebra crossing and a solid YELLOW kerb line around a '
+             'grey paved island. Grass and trees on the right, a tall office tower in the distance. One large blank sign board '
+             'above the road. ', _GREEN_B),
+    'dbe1': ('A city road curving to the right toward an underpass, seen from slightly above. On the LEFT the opposite lanes with '
+             'white dashed lines behind a metal guard rail on a yellow-hatched strip with a solid YELLOW line. ONE green lane on '
+             'the left with a white straight arrow slanting right sweeps in a long curve to the RIGHT and runs far into the '
+             'distance, narrowing. Right of it a long thin white-hatched gore, then TWO grey lanes with a white dashed line '
+             'between them and white straight arrows that curve the same way. On the right a solid YELLOW edge line, a grey '
+             'paved verge and a tall grey noise barrier wall. Distant apartment blocks, a low building and a wooded hill at the '
+             'top left. One large blank sign board above the road. ', _GREEN_B),
+    'ghj1': ('A very wide city road crossing a large junction, seen from slightly above. On the LEFT many opposite lanes with '
+             'white dashed lines, a grey elevated road deck on piers and a grass field. Across the road in the foreground a row of '
+             'white chequered blocks and a thin white box outline of the junction. ONE grey lane on the far left with a white '
+             'arrow curving left, then ONE green lane with a white straight arrow that runs straight across the junction and on '
+             'into the distance, bending slightly right as it narrows. Right of it TWO grey lanes with white straight arrows and '
+             'white dashed lines. On the right short YELLOW dashes, a curved yellow kerb line, a grey sidewalk with a reddish '
+             'paved strip, trees and apartment towers. One large blank sign board above the road. ', _BLUE_B),
+    'wbt1': ('A city street junction below an elevated road, seen from slightly above. On the LEFT a side street with a zebra '
+             'crossing, white-hatched islands and grey city buildings with steps. A thin white stop line crosses the road. ONE '
+             'grey lane on the left with a white straight arrow slanting right goes straight ahead. On the RIGHT TWO green lanes '
+             'side by side, each with a white straight arrow, separated by a white line on a narrow dark strip, bend away to the '
+             'RIGHT and climb toward the elevated road, with a solid YELLOW line on their outer side, a black-and-yellow striped '
+             'barrier end and a grey sidewalk. Buildings and the grey deck of the elevated road across the top. Two blank sign '
+             'boards side by side above the road. ', _GREEN_B),
 }
 for _id, (_g, _bc) in JXT_SPOT.items():
     JXS['jxs_%s_day' % _id] = (('ref/jxs_%s.png' % _id,), JXT_EDIT % (_g, _bc), JX_DAY)
@@ -1758,6 +1802,7 @@ NIGHT_FROM_DAY = {
     'wre1': 'jxs_wre1_day__flare26t__2.png', 'wg11': 'jxs_wg11_day__flare26t__3.png', 'wrr1': 'jxs_wrr1_day__flare26t__1.png', 'jrg1': 'jxs_jrg1_day__sunburst26t__2.png',   # v354
     'yhg1': 'jxs_yhg1_day__sunburst26t__2.png', 'mwh1': 'jxs_mwh1_day__sunburst26t__1.png', 'yhk1': 'jxs_yhk1_day__sunburst26t__1.png', 'kws1': 'jxs_kws1_day__flare26t__2.png',
     'dbg1': 'jxs_dbg1_day__flare26t__2.png', 'hjs1': 'jxs_hjs1_day__flare26t__1.png', 'yhp1': 'jxs_yhp1_day__flare26t__1.png', 'sbu1': 'jxs_sbu1_day__flare26t__2.png', 'csg1': 'jxs_csg1_day__sunburst26t__3.png',   # v355
+    'gkp1': 'jxs_gkp1_day__sunburst26t__1.png', 'ngy1': 'jxs_ngy1_day__sunburst26t__1.png', 'yjs1': 'jxs_yjs1_day__flare26t__1.png', 'dbe1': 'jxs_dbe1_day__flare26t__3.png', 'ghj1': 'jxs_ghj1_day__sunburst26t__3.png', 'wbt1': 'jxs_wbt1_day__sunburst26t__3.png',   # v356
 }
 _NIGHTD = (_NIGHT_HEAD + 'Redraw THIS EXACT picture as the same scene at night. Keep everything else identical: the camera, every lane and lane '
            'line, the coloured lane paint, every white road arrow exactly as drawn, the gore hatching, kerbs, grass, guardrails, walls, the gantry and '
