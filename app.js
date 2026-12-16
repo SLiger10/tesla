@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-362s14'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-362s15'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -2157,6 +2157,18 @@
     } catch (e) { /* 다음 새로고침 때 */ }
   }
   applyMapRes(false);
+  // GL 지도 가볍게: 글자·아이콘이 서서히 나타나는 효과(0.3초 동안 계속 다시 그림)를 끄고,
+  // 지원하면 한 단계 낮은 줌 조각을 미리 받는 것(prefetch)도 끈다. 지도마다 한 번만
+  let glTunedFor = null;
+  function tuneGl() {
+    try {
+      const mb = mapA && mapA.gl && mapA.map && mapA.map._mapbox;
+      if (!mb || glTunedFor === mb) return;
+      glTunedFor = mb;
+      if ('_fadeDuration' in mb) mb._fadeDuration = 0;
+      if (typeof mb.setPrefetchZoomDelta === 'function') mb.setPrefetchZoomDelta(0);
+    } catch (e) { /* 그대로 */ }
+  }
   async function bootMap() {
     // 길안내 서버에서 받는다 (v172: 설정의 키 칸은 없앴다)
     const key = await fetchMapKey();
@@ -11141,7 +11153,10 @@
   // 예전에는 시속 60km 아래와 회전 300m 앞에서 18 로 당겼다. 이제 18 은 목적지까지 남은 길 300m 안에서만
   const zoomCtl = { last: 0, manualUntil: 0, stillSince: 0, setZ: null, setAt: 0 };
   const ZOOM_ARRIVE_M = 300;
-  const speedZoom = (v) => (v <= 100 ? 17 : 16);
+  // 2026-12-17 측정(시속 100, 줌 17, 기울기 40°): 지도 조각을 초당 300개 넘게 받아 화면이 8장/초까지 떨어졌다.
+  // 줌 16 은 조각 하나가 4배 넓어 새로 받는 조각이 크게 준다. 그래서 시속 80 부터 16 으로 본다
+  const ZOOM_FAST_KMH = 80;
+  const speedZoom = (v) => (v < ZOOM_FAST_KMH ? 17 : 16);
   function autoZoom(f) {
     const v = state.speedKmh;
     if (v >= 5) zoomCtl.stillSince = 0;
@@ -11159,7 +11174,7 @@
     else if (v >= 5) {
       z = speedZoom(v);
       // 경계 속도 근처에서는 줌이 오락가락하지 않게 지금 단계를 유지
-      const edge = Math.min(z, cur) === 16 ? 100 : 60;
+      const edge = Math.min(z, cur) === 16 ? ZOOM_FAST_KMH : 60;
       if (cur >= 16 && cur <= 18 && Math.abs(z - cur) === 1 && Math.abs(v - edge) < 4) z = cur;
     } else if (f.t - zoomCtl.stillSince >= 10000) z = 17; // 10초 넘게 서 있으면
     else return;
@@ -12469,6 +12484,7 @@
   }
 
   function tickClock(nowArg) {
+    tuneGl();
     if (!perfM.on) return tickClockIn(nowArg);
     perfEv('tick');
     const a = performance.now();
