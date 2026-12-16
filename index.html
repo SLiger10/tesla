@@ -2754,6 +2754,13 @@
       <label class="tgl"><span>진행 방향이 위로</span><input type="checkbox" id="optHup"><i aria-hidden="true"></i></label>
       <label class="tgl"><span>실시간 교통</span><input type="checkbox" id="optTraffic"><i aria-hidden="true"></i></label>
       <label class="tgl"><span>벡터 지도</span><input type="checkbox" id="optGl"><i aria-hidden="true"></i></label>
+      <label class="lbl" for="optRes">지도 그리기 해상도</label>
+      <select id="optRes">
+        <option value="1">부드럽게 (움직임 우선)</option>
+        <option value="1.4">보통</option>
+        <option value="0">선명하게 (화면 그대로)</option>
+      </select>
+      <p class="hint">테슬라 화면은 지도를 화면 점의 약 4배로 그려 무거워요. 낮출수록 글자가 조금 덜 또렷한 대신 지도가 부드럽게 움직여요.</p>
       <label class="tgl"><span>멈추면 북쪽 위로</span><input type="checkbox" id="optStopNorth"><i aria-hidden="true"></i></label>
       <label class="tgl"><span>3D 기울기</span><input type="checkbox" id="optTilt"><i aria-hidden="true"></i></label>
       <div class="opt-sub">자동차 아이콘</div>
@@ -2844,8 +2851,8 @@
 </div>
 
 <!-- 버전을 붙여 새 index.html 이 예전 app.js(브라우저 캐시)와 섞여 로딩되지 않게 한다. 배포 때마다 올린다. -->
-<script src="icons.js?v=2026.11.16-362s11"></script>
-<script src="img/ai/picks.js?v=2026.11.16-362s11"></script>
-<script src="app.js?v=2026.11.16-362s11"></script>
+<script src="icons.js?v=2026.11.16-362s12"></script>
+<script src="img/ai/picks.js?v=2026.11.16-362s12"></script>
+<script src="app.js?v=2026.11.16-362s12"></script>
 </body>
 </html>

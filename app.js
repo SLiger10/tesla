@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-362s11'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-362s12'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -2142,6 +2142,21 @@
   }
   try { performance.setResourceTimingBufferSize(2000); } catch (e) { /* 지원 안 함 */ } // GL 스타일 주소를 찾을 때 쓴다
 
+  // 운전자 2026-12-16 측정 사진 (화면 6장/초, 캔버스 1987x1752 · 기기 배율 1.96): 테슬라 화면은 기기 배율이 약 2라 GL 지도가 화면 점의
+  //   4배를 그렸다 — 한 장에 150~300ms. 지도가 쓰는 배율(window.devicePixelRatio)을 낮춰 그리는 점 수를 줄인다 (기본 1 = 약 1/4)
+  const REAL_DPR = window.devicePixelRatio || 1;
+  function mapResCap() { const v = store.get('mapRes'); return v == null ? 1 : +v; }   // 0 = 화면 그대로
+  function applyMapRes(redraw) {
+    const cap = mapResCap(), use = cap > 0 ? Math.min(REAL_DPR, cap) : REAL_DPR;
+    try { Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => use }); } catch (e) { /* 못 바꾸면 그대로 */ }
+    if (!redraw) return;
+    try {
+      const mb = mapA && mapA.gl && mapA.map && mapA.map._mapbox;
+      if (mb && typeof mb.setPixelRatio === 'function') mb.setPixelRatio(use);
+      else if (mb && mb.resize) mb.resize();
+    } catch (e) { /* 다음 새로고침 때 */ }
+  }
+  applyMapRes(false);
   async function bootMap() {
     // 길안내 서버에서 받는다 (v172: 설정의 키 칸은 없앴다)
     const key = await fetchMapKey();
@@ -11376,7 +11391,7 @@
       try { const c = mb && mb.getCanvas && mb.getCanvas(); if (c) { cv = c.width + 'x' + c.height; const fs = getComputedStyle(c).filter; if (fs && fs !== 'none') flt = ' · 캔버스 필터'; } } catch (e) { /* 없음 */ }
       let z = '-', tl = '-'; try { z = mapA.getZoom().toFixed(1); tl = mb && mb.getPitch ? Math.round(mb.getPitch()) + '°' : '-'; } catch (e) { /* 없음 */ }
       const extra = '\n위치처리 ' + avg(fx) + 'ms (최대 ' + mx(fx) + ') · 1초마다 ' + avg(tk) + 'ms (최대 ' + mx(tk) + ') · 경로자르기 ' + avg(tr) + 'ms ×' + tr.length +
-        '\n지도 그림 ' + rn + '번/초 · 캔버스 ' + cv + ' · 배율 ' + (window.devicePixelRatio || 1) + ' · 줌 ' + z + ' · 기울기 ' + tl + (prefs.traffic ? ' · 교통' : '') + flt;
+        '\n지도 그림 ' + rn + '번/초 · 캔버스 ' + cv + ' · 배율 ' + (+(window.devicePixelRatio || 1).toFixed(2)) + '/' + (+REAL_DPR.toFixed(2)) + ' · 줌 ' + z + ' · 기울기 ' + tl + (prefs.traffic ? ' · 교통' : '') + flt;
       perfM.box.textContent = '화면 ' + fps + '장/초 · 늦은 화면 ' + slow + '% · 최악 ' + worst + 'ms\n앱 ' + jsAvg + 'ms (최대 ' + jsMax + ') · 긴 작업 ' + perfM.lt.length + '번/10초 (최대 ' + ltMax + 'ms)\n지도 ' + (mapA && mapA.gl ? 'GL' : '그림') + ' · 지도 표시 ' + marks + '개 · ' + (document.getElementById('app').classList.contains('moving') ? '달리는 중' : '멈춤') + extra;
     }, 1000);
   }
@@ -14218,6 +14233,7 @@
     $('#optGl').checked = prefs.gl;
     renderCarIcons();
     $('#optNight').value = nightMode();
+    $('#optRes').value = String(mapResCap());
     $('#optTilt').checked = prefs.tilt;
     $('#optTilt').disabled = !prefs.headingUp;
     $('#optRoute').value = prefs.routeOpt;
@@ -14488,6 +14504,7 @@
     prefs.stopNorth = e.target.checked; store.set('stopNorth', prefs.stopNorth ? null : '0');
     if (state.fix) checkStopNorth(state.fix.t);
   };
+  $('#optRes').onchange = (e) => { store.set('mapRes', e.target.value === '1' ? null : e.target.value); applyMapRes(true); };
   $('#optGl').onchange = async (e) => {
     prefs.gl = e.target.checked; store.set('gl', prefs.gl ? null : '0');
     // 지도를 새로 만든다 (경로·카메라는 다시 그린다)
