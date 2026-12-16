@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-362s12'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-362s13'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -4731,8 +4731,18 @@
       // 2026-12-16: 기준 거리 = 안내를 시작한 거리 — '다음 단속'으로 먼저 보였으면 그 거리(3km 까지), 아니면 카드가 처음 뜬 거리
       //   2026-12-16 다시 ('과속 안내 시작했는데 막대가 이미 1/3 차 있어'): 기준은 이 카메라 카드가 처음 뜬 순간 화면에 보인 남은 거리 — 뜰 때 비어 있고
       //   남은 거리에 비례해 차서 카메라 자리에서 꽉 찬다 (같은 카메라를 놓쳤다 다시 잡아도 처음 거리를 이어 쓴다)
-      if (!tg.after && Number.isFinite(sd) && !camCardD.has(tg.i)) { if (camCardD.size > 300) camCardD.clear(); camCardD.set(tg.i, sd); }
-      const span = Math.max(camCardD.get(tg.i) || sd, 30);
+      //   2026-12-16 또 ('2km 에서 카드가 떴는데 800m 에서도 막대가 거의 안 차'): 같은 자리에 카메라 자료가 둘(직접 넣은 박스형 지점 + 원래 자료)이면
+      //   중간에 다른 번호로 바뀌며 기준이 그때 거리로 새로 잡혔다. 150m 안의 같은 자리는 처음 뜬 거리를 이어 쓰고, 보인 거리 중 가장 먼 것을 기준으로
+      if (!tg.after && Number.isFinite(sd)) {
+        const p = camPt(tg.c);
+        let base = camCardD.get(tg.i);
+        if (base == null) {
+          for (const [, v] of camCardD) if (v.p && haversine(v.p, p) < 150 && Date.now() - v.t < 600000) base = Math.max(base || 0, v.d);
+          if (camCardD.size > 300) camCardD.clear();
+        } else base = base.d;
+        camCardD.set(tg.i, { d: Math.max(base || 0, sd), p, t: Date.now() });
+      }
+      const span = Math.max((camCardD.get(tg.i) || { d: sd }).d, 30);
       $('#camBar').style.width = tg.after ? '100%' : Math.max(0, Math.min(100, (1 - sd / span) * 100)) + '%';
       card.classList.toggle('over', speedCam && !doubt && camLive(tg) && isOver(tg.c[2]) && sd < 600);
       card.classList.toggle('signal', !speedCam);
@@ -4777,9 +4787,16 @@
   // q 를 빼도 서랍에 남는 것이 있는지 (내 속도·보호구역 표지는 단속 카드에 딸려 함께 빠진다)
   const drawerKeeps = (q) => ['#laneRow', '#juncCard', '#secCard', '#tollCard'].some((x) => x !== q && !$(x).hidden) ||
     (q !== '#camCard' && !$('#camCard').hidden);
+  // 2026-12-16 '좀 더 부드럽게' (측정: 위치 한 번에 27ms): 서랍이 열려야 하는지 보는 칸 스타일 읽기(getComputedStyle)가 위치마다 세 번씩
+  //   화면 계산을 그 자리에서 다시 시켰다 — 한 화면에 한 번만 (다음 그리기 직전에) 본다
   function syncDrawer() {
-    const dr = $('#camDrawer');
     orderAlerts();   // v158: 서랍 칸·작은 칸을 가까운 순서로
+    if (testPage) { syncDrawerNow(); return; }
+    if (drawer.raf) return;
+    drawer.raf = requestAnimationFrame(() => { drawer.raf = 0; syncDrawerNow(); });
+  }
+  function syncDrawerNow() {
+    const dr = $('#camDrawer');
     if (drawer.closing) return;
     const any = DRAWER_ITEMS.some(drawerShows);   // v275: 접혀서 CSS 로 숨은 칸(분기 그림 때 단속 카드 등)은 빼고
     if (any === dr.classList.contains('open')) return;
@@ -10600,9 +10617,19 @@
   function renderLaneTip(g) { if (mapA && mapA.setLaneTip) mapA.setLaneTip(laneTipFor(g)); }
   // 테슬라 모드에서 단속 경고 묶음을 길안내 패널(없으면 검색 버튼) 바로 밑에 붙이고,
   // 위쪽 버튼(야간·전체화면·설정)은 그 패널(또는 검색 버튼) 바로 오른쪽에 붙인다
+  // 2026-12-16 (측정: 위치마다 placeAlerts 의 크기 재기가 가장 컸다): 보이는 칸·글자 모양·화면 크기가 그대로면 1.5초 동안 다시 재지 않는다
+  const placeMemo = { sig: '', t: 0 };
+  // 카드가 떠오르거나(rise) 서랍이 내려오는 움직임 도중에 잰 자리를 1.5초 동안 붙들지 않게, 움직임이 끝나면 다시 잰다
+  ['animationend', 'transitionend'].forEach((ev) => document.addEventListener(ev, (e) => {
+    if (!e.target || !e.target.closest || !e.target.closest('#navPanel, .alerts, #navChips')) return;
+    placeMemo.sig = ''; placeAlerts();
+  }, true));
   function placeAlerts() {
     const app = $('#app');
     if (!app.classList.contains('tesla')) return;
+    const psig = layoutSig() + '|' + app.className, pnow = Date.now();
+    if (psig === placeMemo.sig && pnow - placeMemo.t < 1500) return;
+    placeMemo.sig = psig; placeMemo.t = pnow;
     const base = app.getBoundingClientRect();
     const setVar = (k, px) => { const v = Math.round(px) + 'px'; if (app.style.getPropertyValue(k) !== v) app.style.setProperty(k, v); };
     const np = $('#navPanel'), sb = $('#searchBtn');
@@ -11392,7 +11419,9 @@
       let z = '-', tl = '-'; try { z = mapA.getZoom().toFixed(1); tl = mb && mb.getPitch ? Math.round(mb.getPitch()) + '°' : '-'; } catch (e) { /* 없음 */ }
       const extra = '\n위치처리 ' + avg(fx) + 'ms (최대 ' + mx(fx) + ') · 1초마다 ' + avg(tk) + 'ms (최대 ' + mx(tk) + ') · 경로자르기 ' + avg(tr) + 'ms ×' + tr.length +
         '\n지도 그림 ' + rn + '번/초 · 캔버스 ' + cv + ' · 배율 ' + (+(window.devicePixelRatio || 1).toFixed(2)) + '/' + (+REAL_DPR.toFixed(2)) + ' · 줌 ' + z + ' · 기울기 ' + tl + (prefs.traffic ? ' · 교통' : '') + flt;
-      perfM.box.textContent = '화면 ' + fps + '장/초 · 늦은 화면 ' + slow + '% · 최악 ' + worst + 'ms\n앱 ' + jsAvg + 'ms (최대 ' + jsMax + ') · 긴 작업 ' + perfM.lt.length + '번/10초 (최대 ' + ltMax + 'ms)\n지도 ' + (mapA && mapA.gl ? 'GL' : '그림') + ' · 지도 표시 ' + marks + '개 · ' + (document.getElementById('app').classList.contains('moving') ? '달리는 중' : '멈춤') + extra;
+      let tile = '';
+      if (!(mapA && mapA.gl)) { const im = document.querySelector('#map .mapcanvas img[src^="http"]'); if (im) { try { const u = new URL(im.src); tile = '\n타일 ' + u.host + u.pathname.split('/').slice(0, 3).join('/') + (getComputedStyle(im).filter !== 'none' ? ' (어둡게 됨)' : ''); } catch (e) { /* 없음 */ } } }
+      perfM.box.textContent = '화면 ' + fps + '장/초 · 늦은 화면 ' + slow + '% · 최악 ' + worst + 'ms\n앱 ' + jsAvg + 'ms (최대 ' + jsMax + ') · 긴 작업 ' + perfM.lt.length + '번/10초 (최대 ' + ltMax + 'ms)\n지도 ' + (mapA && mapA.gl ? 'GL' : '그림') + ' · 지도 표시 ' + marks + '개 · ' + (document.getElementById('app').classList.contains('moving') ? '달리는 중' : '멈춤') + extra + tile;
     }, 1000);
   }
   function motionFrame(now) {
