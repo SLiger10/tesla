@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-362s8'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-362s9'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -10660,6 +10660,7 @@
     renderToll();
     renderJunction();
     setJxTime();   // v275: 분기 그림이 뜬 동안은 네이버식 배치 (그다음 안내·휴게소를 칩으로 돌리기 전에 정한다)
+    roadPillNow();   // 2026-12-16: 아래 띠에 지금 달리는 도로 (경로 구간 이름, 고속도로는 초록 배지)
     renderNavPanel();
     orderAlerts();
     placeAlerts(); // 안내 패널 높이가 바뀌면 그 밑의 단속 경고도 따라 움직인다
@@ -11200,7 +11201,7 @@
       road.fails = 0;
       road.name = j.road || '';
       road.area = j.area || '';
-      renderRoadPill(j.road || '', j.area || '');
+      roadPillNow();
     } catch (e) {
       road.fails++;
     } finally {
@@ -11210,13 +11211,26 @@
 
   // ---------- 위치 처리 ----------
   // 아래 가운데 지금 위치 띠 (2026-11-15 요청: 글자를 크게 안 보여 줘도 됨, 잘리면 '…' 대신 천천히 밀어서 보여 주기)
-  function renderRoadPill(name, area) {
+  // 운전자 2026-12-16 '지금 무슨 고속도로인지 모르겠어, 그 도로를 좀 표시해 줘 (… 하단 몇 시 도착 오른쪽에 넣어도 되고)':
+  //   주소 찾기(reverse)는 고속도로 위에서 도로 이름을 못 준다. 길안내 중 경로 위면 네이버 경로의 구간 이름(경부고속도로 등)을 아래 띠에 띄우고,
+  //   고속도로·도시고속도로는 초록 배지로. 구간 이름이 없는 곳(동네 길)은 예전처럼 주소 찾기의 도로 이름
+  function navRoadNow() {
+    if (!nav.active || !nav.pts || !nav.onRoute || !nav.route) return '';
+    const i = nav.seg || 0;
+    return routeRoadAt(i) || routeRoadBetween(i) || '';
+  }
+  function roadPillNow() {
+    const rn = navRoadNow();
+    if (rn) renderRoadPill(rn, '', /고속도로|고속국도|도시고속|고속화|순환로|외곽순환/.test(rn));
+    else renderRoadPill(road.name || '', road.area || '');
+  }
+  function renderRoadPill(name, area, hw) {
     const el = $('#roadName');
-    const key = name + '|' + area;
+    const key = name + '|' + area + '|' + !!hw;
     if (el.dataset.k === key) return;
     el.dataset.k = key;
     if (!name && !area) { el.innerHTML = ''; if (!$('#backMe').hidden) placeBackMe(); return; }
-    el.innerHTML = '<span class="rn-clip"><span class="rn-in">' + esc(name) + (area ? '<small>' + esc(area) + '</small>' : '') + '</span></span>';
+    el.innerHTML = '<span class="rn-clip"><span class="rn-in">' + (hw ? '<i class="rn-hw">' + esc(name) + '</i>' : esc(name)) + (area ? '<small>' + esc(area) + '</small>' : '') + '</span></span>';
     const clip = el.firstChild, inner = clip.firstChild;
     const over = inner.offsetWidth - clip.clientWidth;
     el.classList.toggle('slide', over > 4);

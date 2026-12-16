@@ -767,6 +767,10 @@
   /* 지금 위치 띠 안쪽: 잘리면 '…' 대신 천천히 왼쪽으로 밀었다가 돌아온다 (renderRoadPill) */
   .road .rn-clip { display: block; overflow: hidden; white-space: nowrap; }
   .road .rn-in { display: inline-block; white-space: nowrap; }
+  /* 2026-12-16 운전자 '지금 무슨 고속도로인지 모르겠어': 고속도로·도시고속도로 이름은 초록 표지판 배지 */
+  .road .rn-hw { font-style: normal; display: inline-block; background: #0a7d3c; color: #fff; font-weight: 800; padding: 1px 9px 2px; border-radius: 6px;
+    box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .55); text-shadow: none; }
+  #app.tesla.docked .navbar.on .road .rn-hw { font-size: 15px; }
   .road.slide .rn-clip { text-align: left; -webkit-mask-image: linear-gradient(90deg, #000 92%, transparent); mask-image: linear-gradient(90deg, #000 92%, transparent); }
   .road.slide .rn-in { animation: rnSlide 9s ease-in-out infinite; }
   @keyframes rnSlide { 0%, 18% { transform: translateX(0); } 62%, 80% { transform: translateX(var(--rn-shift, 0)); } 100% { transform: translateX(0); } }
@@ -2838,8 +2842,8 @@
 </div>
 
 <!-- 버전을 붙여 새 index.html 이 예전 app.js(브라우저 캐시)와 섞여 로딩되지 않게 한다. 배포 때마다 올린다. -->
-<script src="icons.js?v=2026.11.16-362s8"></script>
-<script src="img/ai/picks.js?v=2026.11.16-362s8"></script>
-<script src="app.js?v=2026.11.16-362s8"></script>
+<script src="icons.js?v=2026.11.16-362s9"></script>
+<script src="img/ai/picks.js?v=2026.11.16-362s9"></script>
+<script src="app.js?v=2026.11.16-362s9"></script>
 </body>
 </html>
