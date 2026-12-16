@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-362s16'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-362s17'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -2149,8 +2149,8 @@
   // 운전자 2026-12-16 측정 사진 (화면 6장/초, 캔버스 1987x1752 · 기기 배율 1.96): 테슬라 화면은 기기 배율이 약 2라 GL 지도가 화면 점의
   //   4배를 그렸다 — 한 장에 150~300ms. 지도가 쓰는 배율(window.devicePixelRatio)을 낮춰 그리는 점 수를 줄인다 (기본 1 = 약 1/4)
   const REAL_DPR = window.devicePixelRatio || 1;
-  // 2026-12-17 운전자 '해상도 하나 더 낮춰봐줘': 기본을 1 → 0.8 로
-  function mapResCap() { const v = store.get('mapRes'); return v == null ? 0.8 : +v; }   // 0 = 화면 그대로
+  // 2026-12-17 0.8 을 기본으로 해 봤으나 운전자 '해상도 넘 떨어진다': 기본은 1 그대로, 0.8 은 고를 수만 있게
+  function mapResCap() { const v = store.get('mapRes'); return v == null ? 1 : +v; }   // 0 = 화면 그대로
   function applyMapRes(redraw) {
     const cap = mapResCap(), use = cap > 0 ? Math.min(REAL_DPR, cap) : REAL_DPR;
     try { Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => use }); } catch (e) { /* 못 바꾸면 그대로 */ }
@@ -14570,7 +14570,7 @@
     prefs.stopNorth = e.target.checked; store.set('stopNorth', prefs.stopNorth ? null : '0');
     if (state.fix) checkStopNorth(state.fix.t);
   };
-  $('#optRes').onchange = (e) => { store.set('mapRes', e.target.value === '0.8' ? null : e.target.value); applyMapRes(true); };
+  $('#optRes').onchange = (e) => { store.set('mapRes', e.target.value === '1' ? null : e.target.value); applyMapRes(true); };
   $('#optGl').onchange = async (e) => {
     prefs.gl = e.target.checked; store.set('gl', prefs.gl ? null : '0');
     // 지도를 새로 만든다 (경로·카메라는 다시 그린다)
