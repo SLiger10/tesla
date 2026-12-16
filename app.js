@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-362s15'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-362s16'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -1896,6 +1896,10 @@
   // 큰 정사각형으로 키우고 CSS transform 으로 돌리고 기울인다. 크기는 어느 각도에서도 화면을 덮도록 계산.
   const VIEW_TILT = 22, VIEW_PERSP = 1400, VIEW_PIVOT = 0.7, VIEW_MARGIN = 32;
   const GL_TILT = 40; // GL 지도 기울기 (도)
+  // 2026-12-17 운전자 '기울기 줄여주고': 빨리 달릴 때(시속 80 이상, 70 아래로 내려오면 되돌림)는 25° 로 덜 기울여
+  // 멀리까지 덜 그린다 (받는 지도 조각이 준다)
+  const GL_TILT_FAST = 25, TILT_FAST_ON = 80, TILT_FAST_OFF = 70;
+  let tiltFast = false;
   // GL 지도 회전·기울기를 매 프레임 조금씩 목표로 (1초에 한 번 오는 방향이 툭툭 끊기지 않게)
   const glView = { rot: 0, tilt: 0, tRot: 0, tTilt: 0, raf: 0, last: 0 };
   function glAim(rot, tilt) {
@@ -1965,7 +1969,7 @@
     if (drive && gl) {
       // GL: 캔버스는 돌리지 않고 아래로 길게(가운데 = 화면 70% 높이, 차 위치) 두고 지도 자체를 돌리고 기울인다
       cy = Math.round(h * VIEW_PIVOT);
-      tilt = prefs.tilt ? GL_TILT : 0;
+      tilt = prefs.tilt ? (tiltFast ? GL_TILT_FAST : GL_TILT) : 0;
     } else if (drive) {
       cy = Math.round(h * VIEW_PIVOT);
       tilt = prefs.tilt ? VIEW_TILT : 0;
@@ -2145,7 +2149,8 @@
   // 운전자 2026-12-16 측정 사진 (화면 6장/초, 캔버스 1987x1752 · 기기 배율 1.96): 테슬라 화면은 기기 배율이 약 2라 GL 지도가 화면 점의
   //   4배를 그렸다 — 한 장에 150~300ms. 지도가 쓰는 배율(window.devicePixelRatio)을 낮춰 그리는 점 수를 줄인다 (기본 1 = 약 1/4)
   const REAL_DPR = window.devicePixelRatio || 1;
-  function mapResCap() { const v = store.get('mapRes'); return v == null ? 1 : +v; }   // 0 = 화면 그대로
+  // 2026-12-17 운전자 '해상도 하나 더 낮춰봐줘': 기본을 1 → 0.8 로
+  function mapResCap() { const v = store.get('mapRes'); return v == null ? 0.8 : +v; }   // 0 = 화면 그대로
   function applyMapRes(redraw) {
     const cap = mapResCap(), use = cap > 0 ? Math.min(REAL_DPR, cap) : REAL_DPR;
     try { Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => use }); } catch (e) { /* 못 바꾸면 그대로 */ }
@@ -11159,6 +11164,8 @@
   const speedZoom = (v) => (v < ZOOM_FAST_KMH ? 17 : 16);
   function autoZoom(f) {
     const v = state.speedKmh;
+    const tf = tiltFast ? v >= TILT_FAST_OFF : v >= TILT_FAST_ON;
+    if (tf !== tiltFast) { tiltFast = tf; if (glOn()) layoutView(); }
     if (v >= 5) zoomCtl.stillSince = 0;
     else if (!zoomCtl.stillSince) zoomCtl.stillSince = f.t;
     if (!state.following || !mapA || nav.preview || f.t < zoomCtl.manualUntil) return;
@@ -14563,7 +14570,7 @@
     prefs.stopNorth = e.target.checked; store.set('stopNorth', prefs.stopNorth ? null : '0');
     if (state.fix) checkStopNorth(state.fix.t);
   };
-  $('#optRes').onchange = (e) => { store.set('mapRes', e.target.value === '1' ? null : e.target.value); applyMapRes(true); };
+  $('#optRes').onchange = (e) => { store.set('mapRes', e.target.value === '0.8' ? null : e.target.value); applyMapRes(true); };
   $('#optGl').onchange = async (e) => {
     prefs.gl = e.target.checked; store.set('gl', prefs.gl ? null : '0');
     // 지도를 새로 만든다 (경로·카메라는 다시 그린다)
