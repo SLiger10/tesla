@@ -2106,14 +2106,15 @@
     display: inline-block; max-width: 100%; color: #fff !important; background: #121418 !important; border-radius: 6px; padding: 1px 8px 2px;
     font-size: 14px; line-height: 1.35; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22);
   }
-  /* 멀리 있는 안내 칩: 안내 카드 오른쪽 옆 (위쪽 버튼 줄 밑) */
+  /* 멀리 있는 안내 칩: 안내 카드 바로 밑에 가로로 (2026-12-16 운전자 '현재 길안내 카드 아래에, 그게 더 잘 보여') */
   .navchips { display: none; }
   #app.tesla .navchips:not([hidden]) {
-    position: absolute; left: var(--chip-left, 340px); top: var(--chip-top, 14px); z-index: 1040; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none;
-    transition: transform .2s ease;
+    position: absolute; left: var(--chip-left, 14px); top: var(--chip-top, 14px); z-index: 1040; display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; pointer-events: none;
+    max-width: var(--chip-w, 446px);
   }
-  /* v282 (운전자 '여기 간격을 좀 띄어주고'): 위쪽 버튼(40px)이 보이는 동안 칩은 버튼 밑 8px — 예전 40px 은 버튼 밑에 딱 붙었다 */
-  #app.tesla #map:not(.chrome-hidden) .navchips { transform: translateY(48px); }
+  /* 분기 그림 때는 예전처럼 카드 오른쪽 옆 세로 줄, 위쪽 버튼이 보이면 그 밑 8px (v282) */
+  #app.tesla.jx-time .navchips:not([hidden]) { flex-direction: column; align-items: flex-start; max-width: none; transition: transform .2s ease; }
+  #app.tesla.jx-time #map:not(.chrome-hidden) .navchips { transform: translateY(48px); }
   .nchip.in { animation: nchipIn .22s ease-out; }   /* v269: 처음 나타날 때 한 번만 (글자만 바뀔 때 다시 돌지 않게) */
   @keyframes nchipIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
   /* v273 (운전자 '이거는 좀 더 키워줘도 돼' — 휴게소 칩): 휴게소·다음 안내 칩 1.4배 (글자 14 → 20px, 그림 20 → 28px) */
@@ -2833,8 +2834,8 @@
 </div>
 
 <!-- 버전을 붙여 새 index.html 이 예전 app.js(브라우저 캐시)와 섞여 로딩되지 않게 한다. 배포 때마다 올린다. -->
-<script src="icons.js?v=2026.11.16-362s5"></script>
-<script src="img/ai/picks.js?v=2026.11.16-362s5"></script>
-<script src="app.js?v=2026.11.16-362s5"></script>
+<script src="icons.js?v=2026.11.16-362s6"></script>
+<script src="img/ai/picks.js?v=2026.11.16-362s6"></script>
+<script src="app.js?v=2026.11.16-362s6"></script>
 </body>
 </html>

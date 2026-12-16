@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-362s5'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-362s6'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -10586,7 +10586,11 @@
     // 단속 서랍은 패널 바로 밑에 붙는다. 그 밑의 다음 단속 등은 서랍 아래 여백(14px)+간격(8px)만큼 떨어진다
     // v300 (운전자 '목적지 설정 안 하고 과속단속이나 안내가 나왔을 때 … 평소에는 위로 보이다가 터치하면서 목적지 검색이 나오면 슬라이드로 밑으로'):
     //   길안내가 아니면 경고 묶음은 맨 위(검색 버튼 자리)에 두고, 터치로 검색 버튼이 보이는 동안만 CSS 가 그 밑으로 미끄러뜨린다(al-free · chrome-on)
-    setVar('--tl-top', !np.hidden ? np.getBoundingClientRect().bottom - base.top : 14);
+    // 운전자 2026-12-16 (사진: 다음 안내 '24km'·휴게소 칩이 카드 오른쪽 옆): '현재 길안내 카드 아래에 해줘, 그게 더 잘 보여' —
+    //   칩은 카드 바로 밑에 가로로 놓고, 그 밑 단속·하이패스 칸은 칩 높이만큼 내려간다
+    //   분기 그림 때(jx-time)는 그림이 카드 바로 밑이어야 하고 칸이 빠듯해 예전처럼 카드 오른쪽 옆
+    const ch = $('#navChips'), under = !app.classList.contains('jx-time'), chipH = under && !np.hidden && !ch.hidden ? ch.offsetHeight + 16 : 0;
+    setVar('--tl-top', !np.hidden ? np.getBoundingClientRect().bottom - base.top + chipH : 14);
     app.classList.toggle('al-free', np.hidden);
     const anchor = !np.hidden ? np : !sb.hidden ? sb : null;
     if (anchor) {
@@ -10594,10 +10598,11 @@
       setVar('--tc-left', r.right - base.left + 8);
       setVar('--tc-top', r.top - base.top);
     }
-    if (!np.hidden) {   // v263 칩: 카드 오른쪽 8px, 위쪽 버튼 줄(30px) 밑
+    if (!np.hidden) {   // 칩: 카드 바로 밑 8px (2026-12-16 전에는 카드 오른쪽 옆)
       const r = np.getBoundingClientRect();
-      setVar('--chip-left', r.right - base.left + 8);
-      setVar('--chip-top', r.top - base.top);
+      setVar('--chip-left', under ? r.left - base.left : r.right - base.left + 8);
+      setVar('--chip-top', under ? r.bottom - base.top + 8 : r.top - base.top);
+      setVar('--chip-w', r.width);
       // 아래 띠(남은 거리·도착·안내 종료): 왼쪽 칸(안내 카드·서랍)과 오른쪽 아래 주행 기록 카드 사이 가운데 — 서랍이 길어도(분기점 그림 + 하이패스) 겹치지 않게
       const tr = $('.trip'), trl = tr && tr.offsetWidth ? tr.getBoundingClientRect().left - base.left : base.width;
       const L = r.right - base.left + 10, R = trl - 10;
@@ -10664,6 +10669,7 @@
     const app = $('#app'), al = $('.alerts'), np = $('#navPanel');
     let h = '';
     for (const e of al.querySelectorAll('[id]')) h += e.hidden ? '0' : '1';
+    h += $('#navChips').hidden ? '0' : '1';
     return app.className.replace(/\bfo-\w+/g, '') + '|' + innerWidth + 'x' + innerHeight + '|' + h + '|' +
       (np.hidden ? '' : np.textContent.replace(/\d/g, '0')) + '|' + al.textContent.replace(/\d/g, '0') + '|' + $('#camDrawer').className;
   }
@@ -10747,7 +10753,9 @@
     const list = lay.chipBase.concat(tc ? [tc] : []).map((c, i) => [c, i])
       .sort((a, b) => ((Number.isFinite(a[0].d) ? a[0].d : 1e9) - (Number.isFinite(b[0].d) ? b[0].d : 1e9)) || a[1] - b[1]).map((x) => x[0]);
     setChips(box, list);
+    const wasHidden = box.hidden;
     box.hidden = !list.length;
+    if (box.hidden !== wasHidden) placeAlerts();   // 칩이 생기거나 없어지면 그 밑 칸도 올라가거나 내려간다
     // 하이패스 칩의 차로 번호는 들어갈 때만 (오른쪽 배지·경로 막대에 닿으면 번호 없이)
     const te = tc && box.querySelector('.nchip.toll');
     if (te && tc.lanes && te.getBoundingClientRect().right > chipRightEdge()) { lay.tollNoLanes = tc.lk; applyChips(); }
