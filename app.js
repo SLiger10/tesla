@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-362s13'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-362s14'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -11391,9 +11391,11 @@
   }
   // 운전자 2026-12-16 '지도 최적화 더 해 보자, 좀 더 부드럽게': 차에서 실제로 화면이 몇 장씩 그려지는지 잴 수 있게 (설정 > 화면 부드러움 측정)
   //   1초마다: 1초에 그린 화면 수, 늦은 화면(25ms 넘게 걸린 것) 비율, 가장 늦은 화면, 이 앱이 한 화면에 쓴 시간, 긴 작업(50ms 넘게 멈춘 것)
-  const perfM = { on: false, iv: [], js: [], fx: [], tk: [], tr: [], rn: 0, last: 0, lt: [], box: null, timer: 0, obs: null, mb: null };
+  const perfM = { on: false, iv: [], js: [], fx: [], tk: [], tr: [], rn: 0, last: 0, lt: [], box: null, timer: 0, obs: null, mb: null, ev: [], cause: {}, tiles: 0 };
+  // 느린 화면(100ms 넘게)마다 그 사이에 무슨 일이 있었는지 센다: 위치 처리 · 경로선 자르기 · 지도 조각(타일) 받음 · 1초 처리
+  function perfEv(k) { if (perfM.on) { perfM.ev.push({ t: performance.now(), k }); if (perfM.ev.length > 400) perfM.ev.splice(0, 200); } }
   function perfHud(on) {
-    perfM.on = !!on; perfM.iv = []; perfM.js = []; perfM.fx = []; perfM.tk = []; perfM.tr = []; perfM.rn = 0; perfM.lt = []; perfM.last = 0;
+    perfM.on = !!on; perfM.iv = []; perfM.js = []; perfM.fx = []; perfM.tk = []; perfM.tr = []; perfM.rn = 0; perfM.lt = []; perfM.last = 0; perfM.ev = []; perfM.cause = {}; perfM.tiles = 0;
     clearInterval(perfM.timer);
     if (perfM.obs) { try { perfM.obs.disconnect(); } catch (e) { /* 없음 */ } perfM.obs = null; }
     if (!on) { if (perfM.box) perfM.box.hidden = true; return; }
@@ -11412,12 +11414,15 @@
       const avg = (a) => a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1) : '-', mx = (a) => a.length ? Math.round(Math.max(...a)) : 0;
       const fx = perfM.fx.splice(0), tk = perfM.tk.splice(0), tr = perfM.tr.splice(0);
       let mb = null; try { mb = mapA && mapA.gl && mapA.map && mapA.map._mapbox; } catch (e) { /* 없음 */ }
-      if (mb && perfM.mb !== mb && mb.on) { perfM.mb = mb; mb.on('render', () => { perfM.rn++; }); }
+      if (mb && perfM.mb !== mb && mb.on) { perfM.mb = mb; mb.on('render', () => { perfM.rn++; }); mb.on('data', (e) => { if (e && e.dataType === 'source' && e.tile) { perfM.tiles++; perfEv('tile'); } }); }
+      const tiles = perfM.tiles; perfM.tiles = 0;
+      const C = perfM.cause, cs = ['fix', 'trim', 'tile', 'tick', '?'].map((k) => ({ fix: '위치', trim: '경로선', tile: '타일', tick: '1초', '?': '모름' })[k] + ' ' + (C[k] || 0)).join(' · ');
       const rn = perfM.rn; perfM.rn = 0;
       let cv = '-', flt = '';
       try { const c = mb && mb.getCanvas && mb.getCanvas(); if (c) { cv = c.width + 'x' + c.height; const fs = getComputedStyle(c).filter; if (fs && fs !== 'none') flt = ' · 캔버스 필터'; } } catch (e) { /* 없음 */ }
       let z = '-', tl = '-'; try { z = mapA.getZoom().toFixed(1); tl = mb && mb.getPitch ? Math.round(mb.getPitch()) + '°' : '-'; } catch (e) { /* 없음 */ }
       const extra = '\n위치처리 ' + avg(fx) + 'ms (최대 ' + mx(fx) + ') · 1초마다 ' + avg(tk) + 'ms (최대 ' + mx(tk) + ') · 경로자르기 ' + avg(tr) + 'ms ×' + tr.length +
+        '\n느린 화면 때 (누적): ' + cs + ' · 타일 ' + tiles + '개/초' +
         '\n지도 그림 ' + rn + '번/초 · 캔버스 ' + cv + ' · 배율 ' + (+(window.devicePixelRatio || 1).toFixed(2)) + '/' + (+REAL_DPR.toFixed(2)) + ' · 줌 ' + z + ' · 기울기 ' + tl + (prefs.traffic ? ' · 교통' : '') + flt;
       let tile = '';
       if (!(mapA && mapA.gl)) { const im = document.querySelector('#map .mapcanvas img[src^="http"]'); if (im) { try { const u = new URL(im.src); tile = '\n타일 ' + u.host + u.pathname.split('/').slice(0, 3).join('/') + (getComputedStyle(im).filter !== 'none' ? ' (어둡게 됨)' : ''); } catch (e) { /* 없음 */ } } }
@@ -11428,7 +11433,14 @@
     motion.raf = requestAnimationFrame(motionFrame);
     if (!perfM.on) { motionStep(now); return; }
     const a = performance.now();
-    if (perfM.last) perfM.iv.push(now - perfM.last);
+    if (perfM.last) {
+      perfM.iv.push(now - perfM.last);
+      if (now - perfM.last > 100) {   // 느린 화면: 그 사이 일어난 일
+        const ks = new Set(perfM.ev.filter((e) => e.t > perfM.last - 5 && e.t <= now).map((e) => e.k));
+        if (!ks.size) ks.add('?');
+        ks.forEach((k) => { perfM.cause[k] = (perfM.cause[k] || 0) + 1; });
+      }
+    }
     perfM.last = now;
     motionStep(now);
     perfM.js.push(performance.now() - a);
@@ -11468,7 +11480,7 @@
       motion.trimAt = now; motion.trimAlong = motion.curAlong;
       const tr0 = perfM.on ? performance.now() : 0;
       try { drawRemaining(motion.curAlong + Math.max(0, motion.v) * 0.17); } catch (e) { /* 다음 위치 때 */ }
-      if (perfM.on) perfM.tr.push(performance.now() - tr0);
+      if (perfM.on) { perfM.tr.push(performance.now() - tr0); perfEv('trim'); }
     }
     if (state.following && !(mapA.zoomBusy && mapA.zoomBusy())) mapA.center(cur.lat, cur.lng, true);
     if (mapA.gl && view.drive && !glView.raf && mapA.viewDrift && mapA.viewDrift(turn(glView.rot), glView.tilt)) { mapA._tilt = -99; mapA.setView(turn(glView.rot), glView.tilt); }   // 두 손가락 확대 중에도 내 차를 가운데로 붙잡는다
@@ -12089,6 +12101,7 @@
   const hdgFix = { n: 0, bad: 0, sum: 0 };
   function onFix(f) {   // 화면 부드러움 측정 중이면 위치 한 번 처리에 든 시간을 잰다
     if (!perfM.on) return onFixIn(f);
+    perfEv('fix');
     const a = performance.now();
     try { return onFixIn(f); } finally { perfM.fx.push(performance.now() - a); }
   }
@@ -12457,6 +12470,7 @@
 
   function tickClock(nowArg) {
     if (!perfM.on) return tickClockIn(nowArg);
+    perfEv('tick');
     const a = performance.now();
     try { return tickClockIn(nowArg); } finally { perfM.tk.push(performance.now() - a); }
   }
