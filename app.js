@@ -52,9 +52,9 @@
     traffic: store.get('traffic') !== '0',
     weather: store.get('weather') !== '0',
     // v172 (2026-11-20 공개 전 보안 점검): '놓침'·'틀림'을 누르면 그 자리 근처 카메라 후보와 진행 방향을 서버로 보낸다 (설정에서 끌 수 있음, 기본 켬)
-    share: store.get('share') !== '0',
-    passStats: store.get('passStats') !== '0',   // v196: 단속 카메라를 지날 때 알림이 됐는지 익명 통계 (설정에서 끌 수 있음, 기본 켬)
-    routeShare: store.get('routeShare') !== '0', // v198: 테스터 주행 경로 (주행마다 무작위 번호, 서버 30일 뒤 삭제, 기본 켬)
+    share: false,   // 운전자 2026-12-16 '혼자 쓰니까 지워 줘': 서버로 보내는 신고 위치·통계·주행 경로는 끔 (설정에서도 뺌)
+    passStats: false,   // 운전자 2026-12-16 '혼자 쓰니까 지워 줘': 서버로 보내는 신고 위치·통계·주행 경로는 끔 (설정에서도 뺌)
+    routeShare: false,   // 운전자 2026-12-16 '혼자 쓰니까 지워 줘': 서버로 보내는 신고 위치·통계·주행 경로는 끔 (설정에서도 뺌)
     car: ({ my: 'tesla_grey', red: 'tesla_red', white: 'tesla_white' })[store.get('car')] || store.get('car') || 'cute',             // 내 차 아이콘 (설정에서 고름)
     headingUp: store.get('hup') !== '0',
     // 멈추면 북쪽 위로: 진행 방향 위 화면은 지도 그림째 돌려서 가게 글자도 눕는다. 3초 넘게 서 있으면 북쪽 위로 돌려 글자를 바로 세운다
@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-362s9'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-362s10'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -4659,6 +4659,7 @@
     if (!quiet) say('구간단속이 끝났습니다.', 1);
   }
 
+  const camSeenD = new Map(), CAM_BAR_MAX = 3000;   // 카메라 번호 → '다음 단속'으로 처음 보여 준 거리
   function renderCam() {
     const tg = camState.target && !quietSecEnd(camState.target.c) ? camState.target : null, card = $('#camCard');   // v252: 구간 안 끝 카메라는 카드 없이
     const pk = camState.peek, nxEl = $('#camNext');
@@ -4675,6 +4676,8 @@
         (nxImg ? ' style=\'background-image:' + nxImg.url.replace(/"/g, '&quot;') + '\'' : '') + '><span class="msn">' + (pk.c[2] || '?') + '</span></span><span class="nx-label">다음 단속 </span><b>' + fmtDist(d) + '</b>';
       nxEl.setAttribute('aria-label', '다음 단속 ' + fmtDist(d));
       nxEl._d = d;
+      // 2026-12-16 운전자 '막대가 하나도 안 맞아, 안내 시작부터 남은 거리에 비례해서': 이 카메라를 '다음 단속'으로 처음 보여 준 거리를 기억해 막대 기준으로 쓴다 (3km 까지)
+      if (pk.i != null && Number.isFinite(d)) { if (camSeenD.size > 300) camSeenD.clear(); camSeenD.set(pk.i, Math.max(camSeenD.get(pk.i) || 0, Math.min(CAM_BAR_MAX, d))); }
     }
     if (!tg || !prefs.cams) {
       // 테슬라 모드에서 서랍이 열려 있으면 위로 접히는 동안(0.36초)은 내용을 그대로 두었다가 숨긴다.
@@ -4712,7 +4715,8 @@
       card._d = tg.after ? 0 : Math.max(0, sd);   // 서랍 칸 순서 (v158)
       // 운전자 2026-12-07 '빨간 막대가 남은 거리에 비해 안 차고 거의 다 지나갈 때 확 차': 굽은 길에서는 카메라를 늦게(가까이서) 잡아
       // 막대가 그때부터 0 에서 시작해 짧은 거리에 몰려 찼다. 막대 끝은 적어도 그 카메라의 경고 거리로 둬서 남은 거리를 그대로 보여 준다
-      const span = Math.max(Number.isFinite(tg.first) ? tg.first : sd, alertRange(tg.c), 300);
+      // 2026-12-16: 기준 거리 = 안내를 시작한 거리 — '다음 단속'으로 먼저 보였으면 그 거리(3km 까지), 아니면 카드가 처음 뜬 거리
+      const span = Math.max(Math.min(CAM_BAR_MAX, Math.max(camSeenD.get(tg.i) || 0, Number.isFinite(tg.first) ? tg.first : sd)), alertRange(tg.c), 300);
       $('#camBar').style.width = tg.after ? '100%' : Math.max(0, Math.min(100, (1 - sd / span) * 100)) + '%';
       card.classList.toggle('over', speedCam && !doubt && camLive(tg) && isOver(tg.c[2]) && sd < 600);
       card.classList.toggle('signal', !speedCam);
@@ -11221,16 +11225,17 @@
   }
   function roadPillNow() {
     const rn = navRoadNow();
-    if (rn) renderRoadPill(rn, '', /고속도로|고속국도|도시고속|고속화|순환로|외곽순환/.test(rn));
-    else renderRoadPill(road.name || '', road.area || '');
+    // 2026-12-16 '경부 먼저 나오고 원래 있던 주소(무슨 동까지) 나오게': 고속도로는 배지 + 주소 찾기의 도로·동네 그대로
+    if (rn && /고속도로|고속국도|도시고속|고속화|순환로|외곽순환/.test(rn)) renderRoadPill(road.name && road.name !== rn ? road.name : '', road.area || '', rn);
+    else renderRoadPill(rn || road.name || '', road.area || '');
   }
   function renderRoadPill(name, area, hw) {
     const el = $('#roadName');
-    const key = name + '|' + area + '|' + !!hw;
+    const key = name + '|' + area + '|' + (hw || '');
     if (el.dataset.k === key) return;
     el.dataset.k = key;
-    if (!name && !area) { el.innerHTML = ''; if (!$('#backMe').hidden) placeBackMe(); return; }
-    el.innerHTML = '<span class="rn-clip"><span class="rn-in">' + (hw ? '<i class="rn-hw">' + esc(name) + '</i>' : esc(name)) + (area ? '<small>' + esc(area) + '</small>' : '') + '</span></span>';
+    if (!name && !area && !hw) { el.innerHTML = ''; if (!$('#backMe').hidden) placeBackMe(); return; }
+    el.innerHTML = '<span class="rn-clip"><span class="rn-in">' + (hw ? '<i class="rn-hw">' + esc(hw) + '</i>' + (name ? ' ' : '') : '') + esc(name) + (area ? '<small>' + esc(area) + '</small>' : '') + '</span></span>';
     const clip = el.firstChild, inner = clip.firstChild;
     const over = inner.offsetWidth - clip.clientWidth;
     el.classList.toggle('slide', over > 4);
@@ -11343,9 +11348,9 @@
   }
   // 운전자 2026-12-16 '지도 최적화 더 해 보자, 좀 더 부드럽게': 차에서 실제로 화면이 몇 장씩 그려지는지 잴 수 있게 (설정 > 화면 부드러움 측정)
   //   1초마다: 1초에 그린 화면 수, 늦은 화면(25ms 넘게 걸린 것) 비율, 가장 늦은 화면, 이 앱이 한 화면에 쓴 시간, 긴 작업(50ms 넘게 멈춘 것)
-  const perfM = { on: false, iv: [], js: [], last: 0, lt: [], box: null, timer: 0, obs: null };
+  const perfM = { on: false, iv: [], js: [], fx: [], tk: [], tr: [], rn: 0, last: 0, lt: [], box: null, timer: 0, obs: null, mb: null };
   function perfHud(on) {
-    perfM.on = !!on; perfM.iv = []; perfM.js = []; perfM.lt = []; perfM.last = 0;
+    perfM.on = !!on; perfM.iv = []; perfM.js = []; perfM.fx = []; perfM.tk = []; perfM.tr = []; perfM.rn = 0; perfM.lt = []; perfM.last = 0;
     clearInterval(perfM.timer);
     if (perfM.obs) { try { perfM.obs.disconnect(); } catch (e) { /* 없음 */ } perfM.obs = null; }
     if (!on) { if (perfM.box) perfM.box.hidden = true; return; }
@@ -11361,7 +11366,17 @@
       const jsAvg = js.length ? (js.reduce((a, b) => a + b, 0) / js.length).toFixed(1) : '0', jsMax = js.length ? Math.round(Math.max(...js)) : 0;
       const ltMax = perfM.lt.length ? Math.round(Math.max(...perfM.lt.map((x) => x.d))) : 0;
       let marks = 0; try { marks = (mapA.cams ? mapA.cams.size : 0) + (mapA.bumps ? mapA.bumps.size : 0) + (mapA.parks ? mapA.parks.size : 0); } catch (e) { /* 지도 준비 전 */ }
-      perfM.box.textContent = '화면 ' + fps + '장/초 · 늦은 화면 ' + slow + '% · 최악 ' + worst + 'ms\n앱 ' + jsAvg + 'ms (최대 ' + jsMax + ') · 긴 작업 ' + perfM.lt.length + '번/10초 (최대 ' + ltMax + 'ms)\n지도 ' + (mapA && mapA.gl ? 'GL' : '그림') + ' · 지도 표시 ' + marks + '개 · ' + (document.getElementById('app').classList.contains('moving') ? '달리는 중' : '멈춤');
+      const avg = (a) => a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1) : '-', mx = (a) => a.length ? Math.round(Math.max(...a)) : 0;
+      const fx = perfM.fx.splice(0), tk = perfM.tk.splice(0), tr = perfM.tr.splice(0);
+      let mb = null; try { mb = mapA && mapA.gl && mapA.map && mapA.map._mapbox; } catch (e) { /* 없음 */ }
+      if (mb && perfM.mb !== mb && mb.on) { perfM.mb = mb; mb.on('render', () => { perfM.rn++; }); }
+      const rn = perfM.rn; perfM.rn = 0;
+      let cv = '-', flt = '';
+      try { const c = mb && mb.getCanvas && mb.getCanvas(); if (c) { cv = c.width + 'x' + c.height; const fs = getComputedStyle(c).filter; if (fs && fs !== 'none') flt = ' · 캔버스 필터'; } } catch (e) { /* 없음 */ }
+      let z = '-', tl = '-'; try { z = mapA.getZoom().toFixed(1); tl = mb && mb.getPitch ? Math.round(mb.getPitch()) + '°' : '-'; } catch (e) { /* 없음 */ }
+      const extra = '\n위치처리 ' + avg(fx) + 'ms (최대 ' + mx(fx) + ') · 1초마다 ' + avg(tk) + 'ms (최대 ' + mx(tk) + ') · 경로자르기 ' + avg(tr) + 'ms ×' + tr.length +
+        '\n지도 그림 ' + rn + '번/초 · 캔버스 ' + cv + ' · 배율 ' + (window.devicePixelRatio || 1) + ' · 줌 ' + z + ' · 기울기 ' + tl + (prefs.traffic ? ' · 교통' : '') + flt;
+      perfM.box.textContent = '화면 ' + fps + '장/초 · 늦은 화면 ' + slow + '% · 최악 ' + worst + 'ms\n앱 ' + jsAvg + 'ms (최대 ' + jsMax + ') · 긴 작업 ' + perfM.lt.length + '번/10초 (최대 ' + ltMax + 'ms)\n지도 ' + (mapA && mapA.gl ? 'GL' : '그림') + ' · 지도 표시 ' + marks + '개 · ' + (document.getElementById('app').classList.contains('moving') ? '달리는 중' : '멈춤') + extra;
     }, 1000);
   }
   function motionFrame(now) {
@@ -11406,7 +11421,9 @@
     // 2026-12-07 '뚝뚝 끊겨': 자르기는 1초에 3번만, 다음 자를 때까지 갈 거리의 절반 앞에서 (앞뒤로 2m 남짓만 어긋난다)
     if (motion.snap && motion.curAlong != null && nav.active && nav.onRoute && now - (motion.trimAt || 0) > 330 && Math.abs(motion.curAlong - (motion.trimAlong || -1e9)) > 2) {
       motion.trimAt = now; motion.trimAlong = motion.curAlong;
+      const tr0 = perfM.on ? performance.now() : 0;
       try { drawRemaining(motion.curAlong + Math.max(0, motion.v) * 0.17); } catch (e) { /* 다음 위치 때 */ }
+      if (perfM.on) perfM.tr.push(performance.now() - tr0);
     }
     if (state.following && !(mapA.zoomBusy && mapA.zoomBusy())) mapA.center(cur.lat, cur.lng, true);
     if (mapA.gl && view.drive && !glView.raf && mapA.viewDrift && mapA.viewDrift(turn(glView.rot), glView.tilt)) { mapA._tilt = -99; mapA.setView(turn(glView.rot), glView.tilt); }   // 두 손가락 확대 중에도 내 차를 가운데로 붙잡는다
@@ -12025,7 +12042,12 @@
   window.addEventListener('pagehide', () => { routeHide(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') routeHide(); });
   const hdgFix = { n: 0, bad: 0, sum: 0 };
-  function onFix(f) {
+  function onFix(f) {   // 화면 부드러움 측정 중이면 위치 한 번 처리에 든 시간을 잰다
+    if (!perfM.on) return onFixIn(f);
+    const a = performance.now();
+    try { return onFixIn(f); } finally { perfM.fx.push(performance.now() - a); }
+  }
+  function onFixIn(f) {
     const t0 = performance.now();
     const prev = state.fix;
     if (prev && f.t <= prev.t) return; // 같은 시각이나 더 오래된(캐시된) 위치는 버린다
@@ -12388,7 +12410,12 @@
     }
   }
 
-  function tickClock() {
+  function tickClock(nowArg) {
+    if (!perfM.on) return tickClockIn(nowArg);
+    const a = performance.now();
+    try { return tickClockIn(nowArg); } finally { perfM.tk.push(performance.now() - a); }
+  }
+  function tickClockIn() {
     const now = new Date();
     // 1초마다 도는 시계가 5분 넘게 멈췄다면 차가 잠들었다 깨어난 것: 새 버전을 확인한다
     if (upd.lastTick && now - upd.lastTick > 5 * 60000) checkForUpdate('wake');

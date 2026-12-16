@@ -2793,12 +2793,14 @@
 
     <section class="set-group info" aria-label="정보">
       <h3>정보</h3>
+      <div hidden><!-- 2026-12-16 운전자 '혼자 쓰니까 지워 줘': 신고 위치·통계·주행 경로 보내기는 끔 (app.js prefs) -->
       <label class="tgl"><span>신고 위치 보내기</span><input type="checkbox" id="optShare"><i aria-hidden="true"></i></label>
       <p class="hint">빨간 '제보'(잘못된 정보 신고)를 누르면 그 자리 위치(근처 단속 카메라와 진행 방향)가 서버로 보내져 자료를 고치는 데 써요. 지나온 길은 보내지 않아요. 끄면 이 차에만 기록해요.</p>
       <label class="tgl"><span>단속 카메라 알림 통계 보내기</span><input type="checkbox" id="optPassStats"><i aria-hidden="true"></i></label>
       <p class="hint">단속 카메라를 지날 때 알림이 잘 됐는지 익명 통계를 보내요 (위치 경로는 보내지 않아요). 카메라마다 알림 여부와 지날 때 속도(5km/h 단위)를 몇 분씩 모아 보내고, 기기 번호는 넣지 않아요.</p>
       <label class="tgl"><span>테스터 주행 경로 보내기</span><input type="checkbox" id="optRouteShare"><i aria-hidden="true"></i></label>
       <p class="hint">시험 기간 동안 단속 알림 점검을 위해 주행 경로를 익명으로 모아요. 주행마다 새 무작위 번호만 붙고 기기 번호·이름은 넣지 않아요. 경로 원본은 서버에서 30일 뒤 지워요.</p>
+      </div>
       <label class="tgl"><span>화면 부드러움 측정</span><input type="checkbox" id="optPerf"><i aria-hidden="true"></i></label>
       <p class="hint">지도 위쪽 가운데에 1초에 화면을 몇 장 그리는지, 늦은 화면이 얼마나 되는지 보여요. 버벅일 때 사진을 찍어 보내 주시면 원인을 찾는 데 써요.</p>
       <ul class="facts">
@@ -2842,8 +2844,8 @@
 </div>
 
 <!-- 버전을 붙여 새 index.html 이 예전 app.js(브라우저 캐시)와 섞여 로딩되지 않게 한다. 배포 때마다 올린다. -->
-<script src="icons.js?v=2026.11.16-362s9"></script>
-<script src="img/ai/picks.js?v=2026.11.16-362s9"></script>
-<script src="app.js?v=2026.11.16-362s9"></script>
+<script src="icons.js?v=2026.11.16-362s10"></script>
+<script src="img/ai/picks.js?v=2026.11.16-362s10"></script>
+<script src="app.js?v=2026.11.16-362s10"></script>
 </body>
 </html>
