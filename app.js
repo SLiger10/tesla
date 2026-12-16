@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-362'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-362s1'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -5052,6 +5052,7 @@
     try { $('#q').blur(); } catch (e) { /* 없음 */ }
     // 운전자 2026-12-07 '검색창에 한 글자(라)가 남아 있어': 한글 입력 중이던 글자가 남지 않게 열 때 비운다
     qStaleArm($('#q').value);
+    qStale = null;
     $('#q').value = '';
   }
   function closeSearch() {
@@ -5283,13 +5284,25 @@
     const ch = String(v || '').trim().slice(-1);
     if (/[\uac00-\ud7a3]/.test(ch)) store.set('qStale', ch);
   }
+  // 운전자 2026-12-16 '아직도 남아, 검색 안 누르고 밑에 자동으로 나온 걸 누르면 더 그래': 조합이 안 끝난 채로 닫혀서 자판이 그 글자를
+  //   계속 쥐고 있다가, 다음 검색의 첫 입력뿐 아니라 그 뒤 입력마다 앞에 다시 붙여 보낸다(한 번 떼도 다음 글자에서 또 붙음).
+  //   그래서 이번 검색 동안은 맨 앞에 그 글자가 오면 계속 뗀다. 단, 처음 친 것이 그 글자의 첫 자음(스 → ㅅ)이면 일부러 치는 것으로 보고 그만둔다.
+  //   띄어쓰기를 하거나 30초가 지나면 그만둔다
+  const QJAMO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+  const qInitial = (ch) => { const c = ch.charCodeAt(0) - 0xac00; return c >= 0 && c < 11172 ? QJAMO[Math.floor(c / 588)] : ''; };
+  var qStale = null;   // { ch, t, first } (var: 검색창 열기에서도 쓴다)
   function qStaleFix() {
-    const ch = store.get('qStale');
-    if (!ch) return;
     const el = $('#q'), v = el.value;
-    if (!v) return;
-    store.set('qStale', null);   // 처음 들어온 글 한 번만 본다
-    if (v[0] === ch) el.value = v.slice(1);
+    if (!qStale) {
+      const ch = store.get('qStale');
+      if (!ch || !v) return;
+      store.set('qStale', null);
+      qStale = { ch, t: Date.now(), first: v };
+      // 처음 들어온 것이 그 글자의 첫 자음 하나면 사용자가 같은 글자를 치는 중이다
+      if (v === qInitial(ch)) { qStale = null; return; }
+    }
+    if (Date.now() - qStale.t > 30000 || /\s/.test(v)) { qStale = null; return; }
+    if (v.length >= 1 && v[0] === qStale.ch) el.value = v.slice(1);
   }
   function onQueryInput() {
     clearTimeout(qTimer);
