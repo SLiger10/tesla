@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-362s10'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-362s11'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -4659,7 +4659,7 @@
     if (!quiet) say('구간단속이 끝났습니다.', 1);
   }
 
-  const camSeenD = new Map(), CAM_BAR_MAX = 3000;   // 카메라 번호 → '다음 단속'으로 처음 보여 준 거리
+  const camCardD = new Map();   // 카메라 번호 → 단속 카드가 처음 뜰 때 보인 남은 거리 (막대 기준)
   function renderCam() {
     const tg = camState.target && !quietSecEnd(camState.target.c) ? camState.target : null, card = $('#camCard');   // v252: 구간 안 끝 카메라는 카드 없이
     const pk = camState.peek, nxEl = $('#camNext');
@@ -4676,8 +4676,6 @@
         (nxImg ? ' style=\'background-image:' + nxImg.url.replace(/"/g, '&quot;') + '\'' : '') + '><span class="msn">' + (pk.c[2] || '?') + '</span></span><span class="nx-label">다음 단속 </span><b>' + fmtDist(d) + '</b>';
       nxEl.setAttribute('aria-label', '다음 단속 ' + fmtDist(d));
       nxEl._d = d;
-      // 2026-12-16 운전자 '막대가 하나도 안 맞아, 안내 시작부터 남은 거리에 비례해서': 이 카메라를 '다음 단속'으로 처음 보여 준 거리를 기억해 막대 기준으로 쓴다 (3km 까지)
-      if (pk.i != null && Number.isFinite(d)) { if (camSeenD.size > 300) camSeenD.clear(); camSeenD.set(pk.i, Math.max(camSeenD.get(pk.i) || 0, Math.min(CAM_BAR_MAX, d))); }
     }
     if (!tg || !prefs.cams) {
       // 테슬라 모드에서 서랍이 열려 있으면 위로 접히는 동안(0.36초)은 내용을 그대로 두었다가 숨긴다.
@@ -4716,7 +4714,10 @@
       // 운전자 2026-12-07 '빨간 막대가 남은 거리에 비해 안 차고 거의 다 지나갈 때 확 차': 굽은 길에서는 카메라를 늦게(가까이서) 잡아
       // 막대가 그때부터 0 에서 시작해 짧은 거리에 몰려 찼다. 막대 끝은 적어도 그 카메라의 경고 거리로 둬서 남은 거리를 그대로 보여 준다
       // 2026-12-16: 기준 거리 = 안내를 시작한 거리 — '다음 단속'으로 먼저 보였으면 그 거리(3km 까지), 아니면 카드가 처음 뜬 거리
-      const span = Math.max(Math.min(CAM_BAR_MAX, Math.max(camSeenD.get(tg.i) || 0, Number.isFinite(tg.first) ? tg.first : sd)), alertRange(tg.c), 300);
+      //   2026-12-16 다시 ('과속 안내 시작했는데 막대가 이미 1/3 차 있어'): 기준은 이 카메라 카드가 처음 뜬 순간 화면에 보인 남은 거리 — 뜰 때 비어 있고
+      //   남은 거리에 비례해 차서 카메라 자리에서 꽉 찬다 (같은 카메라를 놓쳤다 다시 잡아도 처음 거리를 이어 쓴다)
+      if (!tg.after && Number.isFinite(sd) && !camCardD.has(tg.i)) { if (camCardD.size > 300) camCardD.clear(); camCardD.set(tg.i, sd); }
+      const span = Math.max(camCardD.get(tg.i) || sd, 30);
       $('#camBar').style.width = tg.after ? '100%' : Math.max(0, Math.min(100, (1 - sd / span) * 100)) + '%';
       card.classList.toggle('over', speedCam && !doubt && camLive(tg) && isOver(tg.c[2]) && sd < 600);
       card.classList.toggle('signal', !speedCam);
