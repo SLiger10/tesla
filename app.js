@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-362s4'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-362s5'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -4743,7 +4743,7 @@
     renderMySpeed();
     renderLimit();
     syncDrawer();
-    fitColumn();   // v275: 단속 카드가 생기거나 없어지면 왼쪽 칸 높이를 다시 본다
+    layoutIfChanged();   // v362s5: 바뀐 게 있을 때만. v275: 단속 카드가 생기거나 없어지면 왼쪽 칸 높이를 다시 본다
   }
   // ---------- 단속 서랍 (테슬라 모드: 길안내 패널 밑에서 스르륵) ----------
   // 안의 것(단속 카드·내 속도·보호구역 표지·구간단속 카드·하이패스) 중 하나라도 보이면 열고, 다 숨으면 접는다
@@ -10654,8 +10654,25 @@
     renderNavPanel();
     orderAlerts();
     placeAlerts(); // 안내 패널 높이가 바뀌면 그 밑의 단속 경고도 따라 움직인다
+    layoutIfChanged();
+  }
+  // 운전자 2026-12-16 '프레임이 두두두둑': 위치가 올 때마다(renderNav) 왼쪽 칸 높이를 재고 접었다 펴 보느라(getBoundingClientRect·offsetHeight
+  //   수십 번) 브라우저가 화면 배치를 그 자리에서 다시 해야 했다 — 느린 CPU 에서 위치 한 번에 15~30ms(가끔 100ms 넘게), 그동안 지도 화면이 멈춘다.
+  //   보이는 칸·글자 모양(숫자는 0 으로)·화면 크기가 그대로면 건너뛴다. 그림이 늦게 뜨는 것처럼 글이 안 바뀌는 변화는 1.5초마다 한 번은 다시 잰다
+  const layoutMemo = { sig: '', t: 0 };
+  function layoutSig() {
+    const app = $('#app'), al = $('.alerts'), np = $('#navPanel');
+    let h = '';
+    for (const e of al.querySelectorAll('[id]')) h += e.hidden ? '0' : '1';
+    return app.className.replace(/\bfo-\w+/g, '') + '|' + innerWidth + 'x' + innerHeight + '|' + h + '|' +
+      (np.hidden ? '' : np.textContent.replace(/\d/g, '0')) + '|' + al.textContent.replace(/\d/g, '0') + '|' + $('#camDrawer').className;
+  }
+  function layoutIfChanged() {
+    const sig = layoutSig(), now = Date.now();
+    if (sig === layoutMemo.sig && now - layoutMemo.t < 1500) return;
     checkTripCover();
     fitColumn();
+    layoutMemo.sig = layoutSig(); layoutMemo.t = now;
   }
   // ---------- v275: 왼쪽 칸은 화면 밑으로 넘치지 않는다 + 분기 그림 때 네이버식 배치 ----------
   // 운전자 사진 (2026-11-27 수원신갈IC 160m, '이렇게 나와 버려 제일 좋은 방법 조금 변경해봐'): 테슬라 브라우저는 주소창·차 화면 때문에 638px 보다
@@ -11950,6 +11967,10 @@
 
     const kmh = (v || 0) * 3.6;
     state.speedKmh = kmh < 2 ? 0 : kmh;
+    // 운전자 2026-12-16 '프레임이 두두두둑, 스르르 자연스럽게': 달리는 동안은 움직이는 지도 위 유리 흐림(backdrop blur)을 끈다 —
+    //   지도가 매 화면 바뀌면 흐림을 칸마다 매번 다시 계산해 테슬라 그래픽이 버거웠다. 바탕은 조금 더 진하게 (CSS #app.tesla.moving)
+    { const app = $('#app'), mv = app.classList.contains('moving');
+      if (!mv && state.speedKmh >= 8) app.classList.add('moving'); else if (mv && state.speedKmh < 3) app.classList.remove('moving'); }
     if (window.__fx911) window.__fx911.speed(state.speedKmh);   // v342 시험 주소에서만 있음
     // v117: 차 GPS 의 방향 값이 실제 지나온 궤적(최근 25m 이상)과 45° 넘게 다르면 궤적을 믿는다.
     // 길안내 없이 달릴 때는 이 방향으로 앞의 카메라를 고르므로, 방향 값이 틀리면 단속 경고가 안 뜬다. 처음 20번째에 한 번 알린다
@@ -14002,6 +14023,7 @@
     state.tnFilter = !!(tunnel && mapA && mapA.gl);
     const m = nightMode(), b = $('#nightBtn');
     $('#map').classList.toggle('night', state.night);
+    $('#app').classList.toggle('ui-night', !!state.night);   // 달리는 중 진한 유리 바탕의 밤 색 (CSS #app.tesla.moving.ui-night)
     $('#map').classList.toggle('tndark', state.tnFilter);
     document.documentElement.classList.toggle('boot-night', !!state.night);   // v230: 다음 새로고침 전까지 <html> 표시도 맞춘다
     document.documentElement.style.colorScheme = state.night ? 'dark' : '';

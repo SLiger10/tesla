@@ -2429,6 +2429,10 @@
   #fbTextSheet .fbt-stt.live::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #03c75a; margin-right: 7px; vertical-align: 1px; animation: fbpRec 1.1s ease-in-out infinite; }
   #fbTextSheet textarea { font-size: 20px; }
   .fbp-btn[data-k="text"] span { font-size: 12.5px; line-height: 1.12; white-space: normal; word-break: keep-all; text-align: center; padding: 0 2px; }
+  /* 운전자 2026-12-16 '두두두둑 → 스르르': 달리는 동안은 움직이는 지도 위 유리 흐림을 끈다 (매 화면 다시 계산하느라 버거웠다). 바탕은 더 진하게 */
+  #app.tesla.moving { --nv-blur: none; --nv-glass: rgba(255, 255, 255, .95); }
+  #app.tesla.moving.ui-night { --nv-glass: rgba(34, 37, 42, .92); }
+  #app.tesla.moving * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 </style>
 <style>
   /* 의견(음성)·제보 버튼 숨김 — 받은 내용을 둘 저장소(Cloudflare KV)를 연결하지 않아서. 다시 쓰려면 이 style 을 지운다 */
@@ -2829,8 +2833,8 @@
 </div>
 
 <!-- 버전을 붙여 새 index.html 이 예전 app.js(브라우저 캐시)와 섞여 로딩되지 않게 한다. 배포 때마다 올린다. -->
-<script src="icons.js?v=2026.11.16-362s4"></script>
-<script src="img/ai/picks.js?v=2026.11.16-362s4"></script>
-<script src="app.js?v=2026.11.16-362s4"></script>
+<script src="icons.js?v=2026.11.16-362s5"></script>
+<script src="img/ai/picks.js?v=2026.11.16-362s5"></script>
+<script src="app.js?v=2026.11.16-362s5"></script>
 </body>
 </html>
