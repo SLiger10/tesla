@@ -460,6 +460,9 @@
 
   .searchrow { display: flex; gap: 10px; }
   .searchrow input { flex: 1; min-width: 0; }
+  /* 운전자 2026-12-16 '목적지 검색창을 끄는 버튼 하나 만들어 줘': 검색 버튼 옆 큰 ✕ (바깥을 눌러도 이제 안 닫힌다) */
+  .searchrow .qclose { flex: none; width: 56px; font-size: 24px; font-weight: 700; line-height: 1; padding: 0; border-radius: 12px;
+    background: var(--card); color: var(--text); border: 1px solid var(--line); }
   .results { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
   .rtitle { font-size: 13px; color: var(--muted); margin: 4px 2px; }
   .empty { color: var(--muted); padding: 18px 4px; font-size: 15px; }
@@ -2665,6 +2668,7 @@
     <div class="searchrow">
       <input id="q" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="장소 이름이나 주소">
       <button id="qBtn" class="primary">검색</button>
+      <button id="qClose" class="qclose" aria-label="검색창 닫기">✕</button>
     </div>
     <div id="results" class="results"></div>
     <div class="row end"><button id="searchClose">닫기</button></div>
@@ -2825,8 +2829,8 @@
 </div>
 
 <!-- 버전을 붙여 새 index.html 이 예전 app.js(브라우저 캐시)와 섞여 로딩되지 않게 한다. 배포 때마다 올린다. -->
-<script src="icons.js?v=2026.11.16-362s2"></script>
-<script src="img/ai/picks.js?v=2026.11.16-362s2"></script>
-<script src="app.js?v=2026.11.16-362s2"></script>
+<script src="icons.js?v=2026.11.16-362s3"></script>
+<script src="img/ai/picks.js?v=2026.11.16-362s3"></script>
+<script src="app.js?v=2026.11.16-362s3"></script>
 </body>
 </html>

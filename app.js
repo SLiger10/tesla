@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-362s2'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-362s3'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -13089,7 +13089,10 @@
   $('#backMe').onclick = goMe;
   $('#searchBtn').onclick = () => openSearch('dest');
   $('#searchClose').onclick = closeSearch;
-  $('#searchSheet').addEventListener('click', (e) => { if (e.target === $('#searchSheet')) closeSearch(); });
+  // 운전자 2026-12-16 '검색창 밖을 터치해도 안 꺼지게 해 줘, 키보드를 내리려고 주변을 누르는데 검색창 다른 곳은 너무 작아서 힘들어':
+  //   바깥(어두운 곳)이나 검색창 안의 빈 곳을 누르면 닫지 않고 키보드만 내린다. 닫기는 ✕ 와 '닫기' 버튼으로
+  $('#searchSheet').addEventListener('pointerdown', (e) => { if (e.target !== $('#q')) { try { $('#q').blur(); } catch (x) { /* 없음 */ } } });
+  $('#qClose').onclick = closeSearch;
   $('#qBtn').onclick = () => { try { $('#q').blur(); } catch (x) { /* 없음 */ } doSearch(); };
   // 운전자 2026-12-07 '검색 누르면 키보드가 내려갔으면, 검색 목록을 가려': 검색(엔터)하면 키보드를 내린다
   $('#q').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { clearTimeout(qTimer); try { $('#q').blur(); } catch (x) { /* 없음 */ } doSearch(); } });
