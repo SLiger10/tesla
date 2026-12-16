@@ -1931,6 +1931,15 @@ JXT_SPOT = {
              'wiggles to the right and leaves down a narrow ramp to the right between white railings. On the left the '
              'opposite lanes with white dashed lines and a white railing. White stone railings on both sides, dense green '
              'trees, grey buildings in the distance. Two blank sign boards side by side above the road. ', _GREEN_B),
+    'yus1': ('A very wide flat city junction, seen from slightly above. In the foreground FIVE lanes side by side behind a '
+             'white stop line: three grey lanes with white arrows bending left, then one grey lane with a white arrow bending '
+             'right, then on the far right ONE green lane with a white arrow bending right. The green lane hugs the kerb of a '
+             'reddish paved corner with a low green hedge and a yellow kerb line, turning tightly to the RIGHT and leaving at '
+             'the right edge. At the left a YELLOW-hatched box and a short white-barred strip. A checkered pedestrian '
+             'crossing, small white dots and dashed guide lines on the dark junction. A grey pole at the right. Across the '
+             'junction green trees, a low grey building and tall grey apartment towers. EXACTLY two blank green sign boards '
+             'side by side at the upper right; to the left of them there are only leafy green trees and a low grey building '
+             '- no third board, no grey panel, no billboard. ', _GREEN_B),
 }
 for _id, (_g, _bc) in JXT_SPOT.items():
     JXS['jxs_%s_day' % _id] = (('ref/jxs_%s.png' % _id,), JXT_EDIT % (_g, _bc), JX_DAY)
