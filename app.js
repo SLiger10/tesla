@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-362s3'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-362s4'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -10665,7 +10665,9 @@
   // (2) 어느 때든 왼쪽 칸이 화면(innerHeight) 밑 출처 줄에 닿으면 차례로 접는다: 신고 버튼 → 하이패스 칸을 칩으로 → 단속 카드를 오른쪽 배지로
   //     → 속도 띠를 오른쪽 배지로 → 다음 단속·과속방지턱·주의 표지 줄 → 목적지 줄 → 구간단속 칸(속도 배지에 구간 제한). 넉넉해지면(16px) 거꾸로 편다
   // v286: '제보' 버튼은 왼쪽 칸에서 왼쪽 아래 모서리로 옮겨 접지 않는다 (부모 세션 '버튼을 숨기기 전에 카드를 먼저 접을 것') — 'fo-report' 뺌
-  const FOLD_STEPS = ['fo-toll', 'fo-cam', 'fo-speed', 'fo-small', 'fo-dest', 'fo-sec'];
+  // 운전자 2026-12-16 '하이패스 차로 정보를 톨게이트 지나가기까지 계속 표시해 줘': 안내 카드가 커져(1.42배) 왼쪽 칸이 자주 넘치면서 맨 먼저 접히던
+  //   하이패스 칸(차로 번호)이 칩으로 빠지고 번호가 없어졌다. 하이패스 칸은 단속 카드·속도 띠(오른쪽 배지로 옮겨질 뿐)·작은 줄·목적지 줄 다음에 접는다
+  const FOLD_STEPS = ['fo-cam', 'fo-speed', 'fo-small', 'fo-dest', 'fo-toll', 'fo-sec'];
   const FOLD_SLACK = 16, COL_FLOOR = 24;   // 화면 맨 밑 출처 줄(지도 저작권 글자) 높이만큼 비운다
   const lay = { k: 0, busy: false, chipBase: [], tollNoLanes: '' };
   function setJxTime() {
