@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-362s7'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-362s8'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -1253,6 +1253,7 @@
         try { real = this.map.getOptions('gl') !== false; } catch (e) { /* 확인 못 하면 GL 로 본다 */ }
         if (!real) { this.gl = false; report('warn', { msg: 'naver gl fell back to raster' }); }
       }
+      this._meVis = false; this._meLat = null;
       this.marker = new N.Marker({
         position: new N.LatLng(c.lat, c.lng), map: this.map, visible: false, clickable: false, zIndex: 1000,
         icon: { content: meEl, anchor: new N.Point(28, 28) },
@@ -1403,8 +1404,11 @@
       if (this.gl && this.dark) this.darkTraffic(on);
     },
     setMe(lat, lng) {
+      // 매 화면(1초에 60번) 불린다 — 같은 자리·이미 보이면 지도에 다시 알리지 않는다 (지도 위 표시들을 다시 놓느라 바빠진다)
+      if (this._meLat === lat && this._meLng === lng && this._meVis) return;
+      this._meLat = lat; this._meLng = lng;
       this.marker.setPosition(new naver.maps.LatLng(lat, lng));
-      this.marker.setVisible(true);
+      if (!this._meVis) { this.marker.setVisible(true); this._meVis = true; }
     },
     center(lat, lng, jump) {
       const p = new naver.maps.LatLng(lat, lng);
@@ -2988,7 +2992,7 @@
     const lag = (now - tnDR.at) / 1000;
     const near = list.find((t) => t.s1 > along && t.s0 - along < 150);
     if (near && lag > 1.5 && lag < 180 && tnDR.v > 3 && (now - lastFixWall > 3000 || state.speedKmh >= 10)) {
-      along = Math.min(near.s1, tnDR.along + tnDR.v * lag);
+      along = Math.min(near.s1, tnDR.along + drAdvance(tnDR.along, tnDR.v, lag));
     }
     for (const t of list) {
       if (t.s1 <= along) continue;
@@ -11279,32 +11283,83 @@
   // 운전자 2026-12-16 '왜 터널에서 지도가 멈추지?': 터널에선 차 GPS 신호가 끊겨 브라우저가 새 위치를 안 준다 (지하 주차장에서 돌면 움직인 건
   //   방향만 바뀐 것). 예전에는 마지막 위치에서 2.8초까지만 앞질러 그리고 멈췄다 — 이제 경로 위 터널 안(또는 입구 50m 앞)이면
   //   마지막 속도로 터널 출구 + 30m 까지 계속 나아가 그린다. 새 위치가 오면 그 자리로 부드럽게 맞춘다
-  function motionCap() {
-    if (motion.v < 3 || (performance.now() - motion.fix.t) < 2500) return 2.8;
+  //   2026-12-16 '터널은 막혀서 느려질 수도 있는데 그 속도로 쭉 가는 거지?': 네이버 경로의 그 구간 소통 속도(길찾기 때 받은 것)가
+  //   마지막 속도보다 느리면 3초 뒤부터는 그 속도로 간다 (막힌 터널에서 차가 혼자 앞서 나가지 않게)
+  function routeTrafficSpeed(at) {
+    const secs = nav.route && nav.route.sections, last = nav.cum ? nav.cum.length - 1 : -1;
+    if (!secs || last < 0) return 0;
+    for (const sc of secs) {
+      if (!(sc.speed > 0)) continue;
+      const a = nav.cum[Math.min(sc.i, last)], b = nav.cum[Math.min(sc.i + Math.max(1, sc.n) - 1, last)];
+      if (at >= a && at <= b) return sc.speed / 3.6;
+    }
+    return 0;
+  }
+  // 신호가 끊긴 뒤 lag 초 동안 나아간 거리: 처음 2.5초는 마지막 속도, 그 뒤는 구간 소통 속도가 더 느리면 그 속도
+  function drAdvance(at, v, lag) {
+    if (lag <= 2.5) return v * lag;
+    const ts = routeTrafficSpeed(at + v * 2.5);
+    return v * 2.5 + (ts > 0 ? Math.min(v, Math.max(ts, 1.4)) : v) * (lag - 2.5);
+  }
+  function motionAdv(dt) {
+    const v = motion.v >= 0.5 ? motion.v : 0;
+    if (dt <= 2.8 || v < 3) return v * Math.min(dt, 2.8);
     const tn = routeTunnelAt(motion.along) || routeTunnelAt(motion.along + 50);
-    return tn ? Math.min(600, Math.max(2.8, (tn.s1 + 30 - motion.along) / motion.v)) : 2.8;
+    if (!tn) return v * 2.8;
+    return Math.max(v * 2.8, Math.min(tn.s1 + 30 - motion.along, v * 0.3 + drAdvance(motion.along + v * 0.3, v, Math.min(dt, 600) - 0.3)));
   }
   function motionTargetAlong(now) {
     if (!(motion.snap && nav.pts)) return null;
-    const dt = Math.min(Math.max(0, (now - motion.fix.t) / 1000) + MOTION_LEAD, motionCap());
-    return motion.along + (motion.v >= 0.5 ? motion.v * dt : 0);
+    return motion.along + motionAdv(Math.max(0, (now - motion.fix.t) / 1000) + MOTION_LEAD);
   }
   function motionTarget(now) {
     const fx = motion.fix;
     // 운전자 2026-12-07 '사거리에 다 왔는데 지도에는 좀 뒤에': 브라우저가 주는 위치는 이미 조금 지난 자리라 0.5초 앞서 그린다
     // 경로 위에 붙어 갈 때만 앞서 그린다. 경로 밖에서 곧게 앞질러 그리면 굽은 길에서 차가 건물 위로 나갔다 (운전자 2026-12-07)
     const snapOn = !!(motion.snap && nav.pts);
-    const dt = Math.min(Math.max(0, (now - fx.t) / 1000) + (snapOn ? MOTION_LEAD : 0), snapOn ? motionCap() : nav.active ? 0.6 : 1.0); // 다음 위치가 늦어도 여기까지만 앞질러 예측
-    if (motion.snap && nav.pts) {
-      const p = routePointAt(motion.along + (motion.v >= 0.5 ? motion.v * dt : 0));
+    const raw = Math.max(0, (now - fx.t) / 1000) + (snapOn ? MOTION_LEAD : 0);
+    const dt = Math.min(raw, snapOn ? 2.8 : nav.active ? 0.6 : 1.0); // 다음 위치가 늦어도 여기까지만 앞질러 예측 (경로 위 터널은 motionAdv)
+    if (snapOn) {
+      const p = routePointAt(motion.along + motionAdv(raw));
       if (p) return p;
     }
     if (motion.v < 0.5 || motion.hdg === null) return fx;
     const d = motion.v * dt, br = toRad(motion.hdg);
     return { lat: fx.lat + d * Math.cos(br) / 110540, lng: fx.lng + d * Math.sin(br) / (111320 * Math.cos(toRad(fx.lat))) };
   }
+  // 운전자 2026-12-16 '지도 최적화 더 해 보자, 좀 더 부드럽게': 차에서 실제로 화면이 몇 장씩 그려지는지 잴 수 있게 (설정 > 화면 부드러움 측정)
+  //   1초마다: 1초에 그린 화면 수, 늦은 화면(25ms 넘게 걸린 것) 비율, 가장 늦은 화면, 이 앱이 한 화면에 쓴 시간, 긴 작업(50ms 넘게 멈춘 것)
+  const perfM = { on: false, iv: [], js: [], last: 0, lt: [], box: null, timer: 0, obs: null };
+  function perfHud(on) {
+    perfM.on = !!on; perfM.iv = []; perfM.js = []; perfM.lt = []; perfM.last = 0;
+    clearInterval(perfM.timer);
+    if (perfM.obs) { try { perfM.obs.disconnect(); } catch (e) { /* 없음 */ } perfM.obs = null; }
+    if (!on) { if (perfM.box) perfM.box.hidden = true; return; }
+    if (!perfM.box) { perfM.box = document.createElement('div'); perfM.box.id = 'perfHud'; perfM.box.className = 'perfhud'; document.body.appendChild(perfM.box); }
+    perfM.box.hidden = false; perfM.box.textContent = '측정 중…';
+    try { perfM.obs = new PerformanceObserver((l) => l.getEntries().forEach((e) => perfM.lt.push({ t: performance.now(), d: e.duration }))); perfM.obs.observe({ entryTypes: ['longtask'] }); } catch (e) { /* 지원 안 함 */ }
+    perfM.timer = setInterval(() => {
+      const iv = perfM.iv.splice(0), js = perfM.js.splice(0), now = performance.now();
+      perfM.lt = perfM.lt.filter((x) => now - x.t < 10000);
+      const sum = iv.reduce((a, b) => a + b, 0), fps = sum > 0 ? Math.round(iv.length * 1000 / sum) : 0;
+      const slow = iv.length ? Math.round(100 * iv.filter((x) => x > 25).length / iv.length) : 0;
+      const worst = iv.length ? Math.round(Math.max(...iv)) : 0;
+      const jsAvg = js.length ? (js.reduce((a, b) => a + b, 0) / js.length).toFixed(1) : '0', jsMax = js.length ? Math.round(Math.max(...js)) : 0;
+      const ltMax = perfM.lt.length ? Math.round(Math.max(...perfM.lt.map((x) => x.d))) : 0;
+      let marks = 0; try { marks = (mapA.cams ? mapA.cams.size : 0) + (mapA.bumps ? mapA.bumps.size : 0) + (mapA.parks ? mapA.parks.size : 0); } catch (e) { /* 지도 준비 전 */ }
+      perfM.box.textContent = '화면 ' + fps + '장/초 · 늦은 화면 ' + slow + '% · 최악 ' + worst + 'ms\n앱 ' + jsAvg + 'ms (최대 ' + jsMax + ') · 긴 작업 ' + perfM.lt.length + '번/10초 (최대 ' + ltMax + 'ms)\n지도 ' + (mapA && mapA.gl ? 'GL' : '그림') + ' · 지도 표시 ' + marks + '개 · ' + (document.getElementById('app').classList.contains('moving') ? '달리는 중' : '멈춤');
+    }, 1000);
+  }
   function motionFrame(now) {
     motion.raf = requestAnimationFrame(motionFrame);
+    if (!perfM.on) { motionStep(now); return; }
+    const a = performance.now();
+    if (perfM.last) perfM.iv.push(now - perfM.last);
+    perfM.last = now;
+    motionStep(now);
+    perfM.js.push(performance.now() - a);
+  }
+  function motionStep(now) {
     if (glView.raf === -1 && glTick(now)) glView.raf = 0;   // 회전도 같은 프레임에
     if (now - motion.last < 4) return; // 운전자 2026-12-04 '한 프레임씩 움직이는 것 같아, 부드럽게 주르륵': 30fps → 화면이 그리는 만큼(보통 60fps)
     const dt = Math.min((now - motion.last) / 1000, 0.2);
@@ -12367,7 +12422,7 @@
     if (lag < 1.5 || lag > 600 || state.speedKmh < 10) return false;   // 긴 터널(4.9km)을 시속 60 으로 지나면 5분 (터널 출구 + 30m 에서 멈춘다)
     const tn = routeTunnelAt(nav.along) || routeTunnelAt(nav.along + 50);
     if (!tn) return false;
-    const keep = nav.along, along = Math.min(tn.s1 + 30, keep + state.speedKmh / 3.6 * lag);
+    const keep = nav.along, along = Math.min(tn.s1 + 30, keep + drAdvance(keep, state.speedKmh / 3.6, lag));
     if (along <= keep + 1) return false;
     const p = routePointAt(along);
     const f = { lat: p.lat, lng: p.lng, t: state.fix.t + lag * 1000, acc: 50, dr: true };
@@ -14134,6 +14189,7 @@
     $('#optShare').checked = prefs.share;
     $('#optPassStats').checked = prefs.passStats;
     $('#optRouteShare').checked = prefs.routeShare;
+    $('#optPerf').checked = perfM.on;
     renderVoiceState();
     $('#verText').textContent = APP_VERSION;
     renderDevMenu();
@@ -14187,6 +14243,8 @@
   };
   $('#optShare').onchange = (e) => { prefs.share = e.target.checked; store.set('share', prefs.share ? null : '0'); };
   $('#optPassStats').onchange = (e) => { prefs.passStats = e.target.checked; store.set('passStats', prefs.passStats ? null : '0'); if (!prefs.passStats) passClear(); };
+  $('#optPerf').onchange = (e) => { perfHud(e.target.checked); store.set('perfHud', e.target.checked ? '1' : null); };
+  if (store.get('perfHud') === '1') setTimeout(() => perfHud(true), 0);
   $('#optRouteShare').onchange = (e) => { prefs.routeShare = e.target.checked; store.set('routeShare', prefs.routeShare ? null : '0'); if (!prefs.routeShare) routeClear(); };
   $('#closeSheet').onclick = () => { sheet.hidden = true; };
   // v161: 설정 — '틀림'으로 표시한 카메라 목록 (하나씩·모두 되돌리기)

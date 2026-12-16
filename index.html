@@ -2433,6 +2433,8 @@
   /* 운전자 2026-12-16 '두두두둑 → 스르르': 달리는 동안은 움직이는 지도 위 유리 흐림을 끈다 (매 화면 다시 계산하느라 버거웠다). 바탕은 더 진하게 */
   #app.tesla.moving { --nv-blur: none; --nv-glass: rgba(255, 255, 255, .95); }
   #app.tesla.moving.ui-night { --nv-glass: rgba(34, 37, 42, .92); }
+  .perfhud { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 5000; pointer-events: none; white-space: pre; text-align: center;
+    font: 700 15px/1.4 system-ui, sans-serif; color: #fff; background: rgba(0, 0, 0, .78); padding: 6px 12px; border-radius: 10px; font-variant-numeric: tabular-nums; }
   #app.tesla.moving * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 </style>
 <style>
@@ -2793,6 +2795,8 @@
       <p class="hint">단속 카메라를 지날 때 알림이 잘 됐는지 익명 통계를 보내요 (위치 경로는 보내지 않아요). 카메라마다 알림 여부와 지날 때 속도(5km/h 단위)를 몇 분씩 모아 보내고, 기기 번호는 넣지 않아요.</p>
       <label class="tgl"><span>테스터 주행 경로 보내기</span><input type="checkbox" id="optRouteShare"><i aria-hidden="true"></i></label>
       <p class="hint">시험 기간 동안 단속 알림 점검을 위해 주행 경로를 익명으로 모아요. 주행마다 새 무작위 번호만 붙고 기기 번호·이름은 넣지 않아요. 경로 원본은 서버에서 30일 뒤 지워요.</p>
+      <label class="tgl"><span>화면 부드러움 측정</span><input type="checkbox" id="optPerf"><i aria-hidden="true"></i></label>
+      <p class="hint">지도 위쪽 가운데에 1초에 화면을 몇 장 그리는지, 늦은 화면이 얼마나 되는지 보여요. 버벅일 때 사진을 찍어 보내 주시면 원인을 찾는 데 써요.</p>
       <ul class="facts">
         <li><span>단속 카메라</span><b><span id="camCount">-</span>대 · 기준일 <span id="camDate">-</span></b></li>
         <li><span>날씨</span><b>위치는 약 10km 단위로만 보냄</b></li>
@@ -2834,8 +2838,8 @@
 </div>
 
 <!-- 버전을 붙여 새 index.html 이 예전 app.js(브라우저 캐시)와 섞여 로딩되지 않게 한다. 배포 때마다 올린다. -->
-<script src="icons.js?v=2026.11.16-362s7"></script>
-<script src="img/ai/picks.js?v=2026.11.16-362s7"></script>
-<script src="app.js?v=2026.11.16-362s7"></script>
+<script src="icons.js?v=2026.11.16-362s8"></script>
+<script src="img/ai/picks.js?v=2026.11.16-362s8"></script>
+<script src="app.js?v=2026.11.16-362s8"></script>
 </body>
 </html>
