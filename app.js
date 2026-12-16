@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-362s1'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-362s2'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -10841,15 +10841,26 @@
     const dr = $('#camDrawer'), fc = $('.fbcorner'), fr = fc ? fc.getBoundingClientRect() : null;   // v263: '의견' 버튼 (v282: 오른쪽 아래, 주행 기록 카드 왼쪽)
     // 서랍 밑에 붙는 다음 단속·과속방지턱·주의 표지 칸도 본다 (2026-11-14: 하이패스 차로 줄로 서랍이 길어지자 '100 14km'가 나침반에 겹침)
     // v282: 가로로 겹치는 것만 (버튼이 오른쪽으로 옮겨 왼쪽 칸과는 보통 겹치지 않는다)
-    const lowEls = [dr.classList.contains('open') ? dr : null, $('#camNext'), $('#bumpCard'), $('#signCard'), $('#parkCard'), $('#freeRest')]   // v286: '제보'는 '의견' 옆 같은 모서리
-      .filter((e) => e && !e.hidden && e.offsetParent !== null).map((e) => e.getBoundingClientRect());
+    const lowNodes = [dr.classList.contains('open') ? dr : null, $('#camNext'), $('#bumpCard'), $('#signCard'), $('#parkCard'), $('#freeRest')]   // v286: '제보'는 '의견' 옆 같은 모서리
+      .filter((e) => e && !e.hidden && e.offsetParent !== null);
+    const lowEls = lowNodes.map((e) => e.getBoundingClientRect());
     const lows = lowEls.map((q) => q.bottom);
     const covered = !!(fr && fr.top > 0) && lowEls.some((q) => q.right > fr.left && q.left < fr.right && q.bottom > fr.top - 6);
     app.classList.toggle('trip-covered', false);   // v263: 주행 기록 카드는 오른쪽 아래라 서랍에 가리지 않는다
     app.classList.toggle('fb-covered', covered);
     // v212: 넓은 화면의 큰 속도(카드 위)까지 내려오면 숫자만 숨긴다
+    // 운전자 2026-12-16 사진(v362s1, 고속도로 150km 길안내, 왼쪽에 안내 카드만 보이는데 큰 속도 숫자가 없음): 예전엔 왼쪽 칸 어느 것이든
+    //   바닥이 속도 숫자 높이보다 내려오면 숨겼다 — 빈 서랍·화면에 안 보이는 칸·옆으로 떨어진 칸도 셌다. 이제 실제로 보이고(높이 > 0, 빈 서랍 아님)
+    //   속도 숫자와 가로로 겹치는 칸만 센다
     const sb = $('.speedbox'), sbOn = !!(sb && getComputedStyle(sb).display !== 'none');
-    app.classList.toggle('speed-covered', sbOn && lows.length > 0 && Math.max(...lows) > sb.getBoundingClientRect().top - 6);
+    let spCover = false;
+    if (sbOn) {
+      const sr = sb.getBoundingClientRect();
+      const drawerEmpty = !DRAWER_ITEMS.some(drawerShows);
+      spCover = lowEls.some((q, i) => q.height > 0 && !(lowNodes[i] === dr && drawerEmpty) &&
+        q.right > sr.left && q.left < sr.right && q.bottom > sr.top - 6);
+    }
+    app.classList.toggle('speed-covered', spCover);
   }
   const NEXT_ROW_NEAR = 1000, REST_ROW_NEAR = 5000;   // v263: 이보다 멀면 카드 안 줄 대신 오른쪽 칩
   // v269 (운전자 '오른쪽 휴게소가 되게 깜빡깜빡'): 칩 ↔ 카드 줄 바꿈에 문턱을 둔다 — 칩이 되는 것은 문턱 + 10%(1.1km · 5.5km) 넘을 때,
