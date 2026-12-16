@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-362s6'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-362s7'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -11276,9 +11276,17 @@
     if (!motion.raf) { motion.last = performance.now(); motion.raf = requestAnimationFrame(motionFrame); }
   }
   // 경로 위에 붙어 갈 때 보이는 차의 '경로 위 거리' 목표 (null 이면 경로 밖)
+  // 운전자 2026-12-16 '왜 터널에서 지도가 멈추지?': 터널에선 차 GPS 신호가 끊겨 브라우저가 새 위치를 안 준다 (지하 주차장에서 돌면 움직인 건
+  //   방향만 바뀐 것). 예전에는 마지막 위치에서 2.8초까지만 앞질러 그리고 멈췄다 — 이제 경로 위 터널 안(또는 입구 50m 앞)이면
+  //   마지막 속도로 터널 출구 + 30m 까지 계속 나아가 그린다. 새 위치가 오면 그 자리로 부드럽게 맞춘다
+  function motionCap() {
+    if (motion.v < 3 || (performance.now() - motion.fix.t) < 2500) return 2.8;
+    const tn = routeTunnelAt(motion.along) || routeTunnelAt(motion.along + 50);
+    return tn ? Math.min(600, Math.max(2.8, (tn.s1 + 30 - motion.along) / motion.v)) : 2.8;
+  }
   function motionTargetAlong(now) {
     if (!(motion.snap && nav.pts)) return null;
-    const dt = Math.min(Math.max(0, (now - motion.fix.t) / 1000) + MOTION_LEAD, 2.8);
+    const dt = Math.min(Math.max(0, (now - motion.fix.t) / 1000) + MOTION_LEAD, motionCap());
     return motion.along + (motion.v >= 0.5 ? motion.v * dt : 0);
   }
   function motionTarget(now) {
@@ -11286,7 +11294,7 @@
     // 운전자 2026-12-07 '사거리에 다 왔는데 지도에는 좀 뒤에': 브라우저가 주는 위치는 이미 조금 지난 자리라 0.5초 앞서 그린다
     // 경로 위에 붙어 갈 때만 앞서 그린다. 경로 밖에서 곧게 앞질러 그리면 굽은 길에서 차가 건물 위로 나갔다 (운전자 2026-12-07)
     const snapOn = !!(motion.snap && nav.pts);
-    const dt = Math.min(Math.max(0, (now - fx.t) / 1000) + (snapOn ? MOTION_LEAD : 0), snapOn ? 2.8 : nav.active ? 0.6 : 1.0); // 다음 위치가 늦어도 여기까지만 앞질러 예측
+    const dt = Math.min(Math.max(0, (now - fx.t) / 1000) + (snapOn ? MOTION_LEAD : 0), snapOn ? motionCap() : nav.active ? 0.6 : 1.0); // 다음 위치가 늦어도 여기까지만 앞질러 예측
     if (motion.snap && nav.pts) {
       const p = routePointAt(motion.along + (motion.v >= 0.5 ? motion.v * dt : 0));
       if (p) return p;
