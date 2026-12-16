@@ -23298,6 +23298,30 @@
    ]
   },
   {
+   "slot": "jxs_yus1_nightd",
+   "kind": "scene",
+   "file": "jxs_yus1_nightd__flare26t__1.webp",
+   "model": "flare26t",
+   "n": 1,
+   "pink": 0,
+   "jx": [
+    0.96,
+    0.0
+   ]
+  },
+  {
+   "slot": "jxs_yus1_nightd",
+   "kind": "scene",
+   "file": "jxs_yus1_nightd__flare26t__2.webp",
+   "model": "flare26t",
+   "n": 2,
+   "pink": 0,
+   "jx": [
+    0.96,
+    0.0
+   ]
+  },
+  {
    "slot": "kl",
    "kind": "icon",
    "file": "kl__bold__1.webp",

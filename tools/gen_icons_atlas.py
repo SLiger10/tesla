@@ -2062,6 +2062,7 @@ NIGHT_FROM_DAY = {
     'yud1': 'jxs_yud1_day__sunburst26t__3.png', 'yjg1': 'jxs_yjg1_day__flare26t__1.png',
     'gak1': 'jxs_gak1_day__flare26t__2.png', 'hnj1': 'jxs_hnj1_day__flare26t__3.png', 'gjr1': 'jxs_gjr1_day__sunburst26t__2.png',
     'chs1': 'jxs_chs1_day__sunburst26t__2.png', 'cho1': 'jxs_cho1_day__sunburst26t__3.png',
+    'yus1': 'jxs_yus1_day__sunburst26t__3.png',
 }
 _NIGHTD = (_NIGHT_HEAD + 'Redraw THIS EXACT picture as the same scene at night. Keep everything else identical: the camera, every lane and lane '
            'line, the coloured lane paint, every white road arrow exactly as drawn, the gore hatching, kerbs, grass, guardrails, walls, the gantry and '
