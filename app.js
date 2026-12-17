@@ -81,7 +81,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-364'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-365'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -3533,6 +3533,34 @@
     const last = nav.cum.length - 1;
     return nav.cum[Math.min(next.i, last)] - nav.cum[Math.min(prev.e, last)] <= 2000 ? prev.name : '';
   }
+  // v365: 경로 거리 at (점 번호 idx) 에서 SEC_EDGE 안에 그 구간의 시작·끝이 있으면, 경계 건너편 자리의 구간 이름들 ('' = 이름 없는 자리). 없으면 null.
+  //   네이버 경로의 구간 이름은 긴 주요 도로에만 붙고 경계가 수십 m 씩 어긋난다 (고가 진입 안내 지점부터 다음 길 이름, 출구를 나온 뒤에도 앞 길 이름)
+  const SEC_EDGE = 80;
+  function secEdgeNear(idx, at) {
+    const secs = nav.route && nav.route.sections;
+    if (!secs || !nav.cum) return null;
+    const last = nav.cum.length - 1, endOf = (s) => s.i + Math.max(1, s.n) - 1;
+    let cur = null;
+    for (const s of secs) if (idx >= s.i && idx <= endOf(s)) { cur = s; break; }
+    if (!cur) return null;
+    const nameAt = (k) => { for (const s of secs) if (s !== cur && k >= s.i && k <= endOf(s)) return s.name || ''; return ''; };
+    const out = [];
+    if (cur.i > 0 && at - nav.cum[Math.min(cur.i, last)] <= SEC_EDGE) out.push(nameAt(cur.i - 1));
+    if (endOf(cur) < last && nav.cum[Math.min(endOf(cur), last)] - at <= SEC_EDGE) out.push(nameAt(endOf(cur) + 1));
+    return out.length ? out : null;
+  }
+  // v365: 점 번호 idx 의 구간이 경로 거리 at 보다 SEC_EDGE 안쪽 뒤에서, 고가·지하차도 진입 안내 지점(15m 안)에서 시작하는가
+  function secStartsAtSep(idx, at) {
+    const secs = nav.route && nav.route.sections;
+    if (!secs || !nav.cum) return false;
+    const last = nav.cum.length - 1;
+    let cur = null;
+    for (const s of secs) if (idx >= s.i && idx <= s.i + Math.max(1, s.n) - 1) { cur = s; break; }
+    if (!cur) return false;
+    const s0 = nav.cum[Math.min(cur.i, last)];
+    if (at < s0 || at - s0 > SEC_EDGE) return false;
+    return (nav.guides || []).some((g) => GRADE_SEP.has(g.t) && Math.abs(nav.cum[Math.min(g.i, last)] - s0) <= 15);
+  }
   // 경고를 시작하는 거리 (카메라가 서 있는 도로 기준):
   //   고속도로(고속국도) 3km · 고속화도로(제한 80 이상: 도시고속도로·자동차전용도로 등) 1km · 일반도로 400m
   // 첫 음성 안내는 고속도로만 2km 에서, 나머지는 경고 시작과 함께 한다
@@ -3569,14 +3597,26 @@
     const pa = routePointAt(Math.max(0, s0)), pb = routePointAt(Math.min(nav.total, s1));
     return pa && pb && haversine(pa, pb) > 3 ? bearing(pa, pb) : null;
   }
-  function camLevelOk(c, at, rn, hw, rnGap) {
+  function camLevelOk(c, at, rn, hw, rnGap, near, brg) {
     const lv = c.lv | 0;
     if (!(lv & 28)) return true;
     const sep = gradeSepNear(at);
-    if ((lv & 12) && (sep || gradeSepCovers(at, lv))) return false;
+    // v365 (서울 투어 2026-12-17, 에뮬레이터 네이버 배지와 우리 경로 위 카메라를 코스마다 견줌 — 공공 자료에는 있는데 앱이 뺀 곳):
+    //   (가) 진입 안내 지점보다 앞에 선 지상 카메라는 갈라지기 전에 지난다 — 남부순환로 북행 50 과속(외발산지하차도 진입 39m 앞, 네이버 71m 배지에
+    //        '87m 지하차도 진입'), 봉천로 서행 50 과속(고가차도 진입 9m 앞), 화랑로 50 신호과속(고가차도 진입 258m 앞). 가까운 진입 안내가 모두
+    //        카메라보다 5m 넘게 앞이면 남긴다. 안내 지점을 지난 카메라(지하차도 위 교차로 정지선 등)는 그대로 뺀다
+    //   (나) 카메라 길 이름이 경로 구간 이름과 같고 그 이름이 지하도로·지하차도·터널·고가이면 그 길 안의 카메라다 — 서부간선지하도로 80 구간단속 시작
+    //        (지하도로 진입 181m 뒤, 층 표시는 '지상 카메라 옆을 지하차도가 지남')
+    if (lv & 12) {
+      const cov = gradeSepCovers(at, lv);
+      if ((sep || cov) && !(!cov && gradeSepOnlyAhead(at)) && !(rn && OWN_LEVEL_ROAD.test(rn) && sameCamRoad(rn, c))) return false;
+    }
     // v165 (2026-11-20 전 카메라 가상 주행: 고가·지하 카메라 63대가 길안내 중에 모두 빠졌다 — 수도권1순환·평택시흥·내부순환로·강변북로 구간단속 등).
     // 네이버는 고속도로·도시고속도로 본선에서 고가·지하차도 안내를 주지 않는다. 경로 구간이 빠른 길이거나 카메라 길 이름이 구간과 같으면 남긴다
-    if ((lv & 16) && !sep) return !!hw || (!!rn && (isFastRoad(rn) || sameCamRoad(rn, c)));
+    // v365 (다): 구간 이름이 빈 자리 — 앞뒤 구간 이름(rnGap)이 있으면 그것으로, 그것도 없으면 카메라 차로 위 점이 경로선 6m 안이고 찍는 방향이
+    //   경로와 20° 안일 때 남긴다 (여의동로 동행 50 신호과속: 다리 위 구간이라 층 16, 네이버 경로는 그 자리 구간 이름이 비어 있다. 네이버 배지 849→448→225→25m)
+    if ((lv & 16) && !sep) return !!hw || (!!rn && (isFastRoad(rn) || sameCamRoad(rn, c))) ||
+      (!rn && (rnGap ? (isFastRoad(rnGap) || sameCamRoad(rnGap, c)) : (near != null && near <= 6 && brg != null && camHasDir(c) && angleDiff(c.eb, brg) <= 20)));
     // v264 (keys 2026-11-26 네이버 확인, #22322 분당수서로 남행 60 신호·과속): 분당수서간도시고속화도로 남행으로 백현지하도로를 지나는데
     //   바로 위 일반도로(분당수서로) 신호 카메라가 20m 앞 경고로 떴다. 두 길이 10~20m 로 겹치고 방향도 같아 거리·방향으로는 못 가른다
     //   (경찰·OSM 이름 '분당수서로'도 고속화도로와 같은 길로 본다). 네이버는 고속화도로·지하도로 남행 앞뒤 700m 에 배지 없음.
@@ -3587,6 +3627,7 @@
     if ((lv & 12) && !sep && (hw || noSignalRoad(rn || rnGap)) && surfaceCam(c)) return false;
     return true;
   }
+  const OWN_LEVEL_ROAD = /지하도로|지하차도|터널|고가/;
   const NO_SIGNAL_ROAD = /고속|간선|강변북로|올림픽대로|자동차전용/;
   const noSignalRoad = (rn) => !!rn && NO_SIGNAL_ROAD.test(rn);
   // v306: 신호 없는 빠른 길 구간(rn)에서 이름이 다른 일반도로 카메라 — 신호(2·3)·저속(50 이하)·보호구역만 (그런 길에는 신호·보호구역이 없고 제한도 60 이상).
@@ -3822,12 +3863,21 @@
       // 11-20 '놓침'을 눌렀을 때 진단이 94초 전에 34m 옆으로 지난 신정로 어린이 30(상미사거리)에 '경로 위' 고침을 붙여, 그 뒤 경부에서 떴다
       return hwSideCam(c, i, at0, Math.min(pr.dist, near)) ? null : at0;   // v190: 빠른 길 옆 저속 카메라도
     }
-    if (near > 6 && camRoadDiffers(rn, c)) return null;
+    // v365 (서울 투어 2026-12-17): 네이버 경로의 구간 이름은 경계가 거칠다.
+    //   (라) 고가·지하차도 진입 안내 지점에서 다음 길 이름 구간이 시작한다 — 그 뒤 80m 안은 아직 앞 길 위다. 그 안에서는 찍는 방향이 경로와 20° 안인
+    //        카메라를 이름이 다르다고 빼지 않는다 — 한남대로 북행 60 후면단속: '삼일대로' 구간이 한남제1고가 진입 안내에서 시작하는데 카메라는 그 62m 뒤,
+    //        경로선 10.5m 옆 (네이버 배지 928→…→446m). 꺾는 안내에서 시작하는 구간은 해당 없음 (염곡IC 우회전 31m 뒤 헌릉로 50 신호과속 — 네이버 배지 없음)
+    //   (마) 출구를 나온 뒤에도 앞 길 이름이 수백 m 이어진다. 빠른 길 구간이 80m 안에서 끝나고 그 다음 구간이 카메라 길이면, 차로 위 점이 경로선 6m 안인
+    //        카메라는 '빠른 길 아래 일반도로 카메라'로 빼지 않는다 — 사가정로 동행 50 신호과속: 동부간선도로 출구를 나와 장안교를 건너는 660m 가 아직
+    //        '동부간선도로' 구간이고, 정지선은 '사가정로' 구간 시작 27m 앞 (네이버 배지 582→…→96m)
+    const at0 = nav.cum[i] + pr.t * (nav.cum[i + 1] - nav.cum[i]);
+    if (near > 6 && camRoadDiffers(rn, c) && !(camHasDir(c) && angleDiff(c.eb, bearing(a, b)) <= 20 && secStartsAtSep(i, at0))) return null;
+    const edge = near <= 6 && NO_SIGNAL_FAST.test(rn) ? secEdgeNear(i, at0) : null;
     // v306 (2026-11-30 테스터 주행 — 내부순환로 시속 65 에서 바로 아래 정릉로 50 신호·과속이 400m 앞 경고로 떴고(경로선 6m 안이라 이름 거르기를 지남),
     //   인천항고가도로 시속 85 에서 아래 서해대로 60 신호·과속이 떴다): 신호 없는 빠른 길(도시고속·순환로·간선·고가도로) 구간에서 그 길 이름이 아닌
     //   일반도로 카메라(신호·신호과속·제한 50 이하·보호구역, 이름도 빠른 길이 아님)는 경로선 바로 아래여도 다른 층 길이다
-    if (underFastRoad(c, rn)) return null;
-    const at = nav.cum[i] + pr.t * (nav.cum[i + 1] - nav.cum[i]);
+    if (underFastRoad(c, rn) && !(edge && edge.some((n) => n && sameCamRoad(n, c)))) return null;
+    const at = at0;
     // 고속도로 구간이면 옆·아래 일반도로 카메라는 뺀다. 구간 이름이 고속국도이거나, 이름이 없어도 안내상 고속도로 진입~출구 사이면 고속도로
     // ('분당수서고속화도로'·'갑천도시고속도로' 같은 고속화·도시고속도로는 고속도로가 아니다).
     // v165 (2차 점검 A·H): 예전엔 '제한 70 이하이고 고속국도 아님'으로 빼서, 도로 종류를 글자로 정한 고속도로 박스형 57곳(제한 0·50·60·70)과
@@ -3838,7 +3888,7 @@
     // v167 (v165 가상 주행: 경로 구간 이름이 비면 고가·지하 카메라 67대가 여전히 빠졌다 — 네이버 경로에 구간 이름이 빠지는 일이 있다, S52 거여동):
     // 구간 이름이 없으면 카메라가 빠른 길(이름이 고속·순환로·간선이거나 제한 80 이상) 위에 있고 경로와 나란하면(20° 안) 남긴다
     const fastCam = !specificRoad(rn) && camHasDir(c) && angleDiff(c.eb, bearing(a, b)) <= 20 && (camNames(c).some(isFastRoad) || c[2] >= 80);
-    if (!camLevelOk(c, at, rn, hwHere || fastCam, rn ? '' : routeRoadBetween(i))) return null;                // 지하차도·고가로 넘어가는 곳의 지상 카메라 등
+    if (!camLevelOk(c, at, rn, hwHere || fastCam, rn ? '' : routeRoadBetween(i), near, bearing(a, b))) return null;                // 지하차도·고가로 넘어가는 곳의 지상 카메라 등
     // 찍는 방향이 이 자리 경로 방향과 50° 안. 교차로에서 꺾는 곳이면 들어오는 쪽(30m 전)·나가는 쪽(30m 뒤) 방향도 본다
     // (가락시장역교차로에서 좌회전: 들어오는 송파대로 북행 카메라). 설치장소 'A→B' 가 안내 문구로 갈리면 그게 먼저:
     // 반대면 빼고, 내 방향이라고 나오면 기하 판단과 달라도 알린다 (2026-11-14 하남 창우로 J2735, 11-15 가천대역 '복정역→성남시청')
@@ -8464,6 +8514,28 @@
     { at: [37.466795, 126.945896], h: 35, why: "네이버 관악IC에서 '관악IC(서울대)' 방면으로 오른쪽 도시고속도로 출구 — 카드만, 확대 그림 없음 (t1216b_11_23)" },
     { at: [37.537384, 127.004813], h: 159, why: "네이버 '경부고속도로, 한남대교' 방면으로 왼쪽 방향 — 카드만, 확대 그림 없음 (t1216b_12_1)" },
     { at: [37.477795, 127.056877], h: 141, why: "네이버 '양재IC, 수서IC' 방면으로 지하차도 오른쪽 옆길 — 카드만, 확대 그림 없음 (t1216b_12_10)" },
+    // v365: 서울 투어 2026-12-17 (에뮬레이터 네이버 앱, 서울 안 안 가 본 길 10코스 134km, 밤 화면) — 네이버가 카드만 띄우고 확대 그림은 안 띄운 스무 곳.
+    //   우리 앱은 그림을 띄우려던 자리다. 밤 화면이어도 그림이 뜨고 안 뜨고는 낮과 같다
+    { at: [37.607815, 127.001436], h: 115, why: "네이버 정릉IC에서 '정릉' 방면으로 오른쪽 도시고속도로 출구 — 카드만, 확대 그림 없음 (t1217_01_12)" },
+    { at: [37.51239, 126.958576], h: 291, why: "네이버 노량진북고가차도에서 '양화대교, 여의도' 방면으로 왼쪽 고가차도 진입 — 카드만, 확대 그림 없음 (t1217_02_0)" },
+    { at: [37.516864, 126.945884], h: 272, why: "네이버 여의상류IC에서 '종합운동장' 방면으로 오른쪽 도시고속도로 진입 — 카드만, 확대 그림 없음 (t1217_02_2)" },
+    { at: [37.506611, 126.99137], h: 67, why: "네이버 반포대교남단에서 '고속터미널, 반포대교' 방면으로 오른쪽 도시고속도로 출구 — 카드만, 확대 그림 없음 (t1217_02_5)" },
+    { at: [37.508109, 126.999484], h: 159, why: "네이버 왼쪽 고가차도 진입 — 카드만, 확대 그림 없음 (t1217_02_6)" },
+    { at: [37.50075, 127.000047], h: 62, why: "네이버 사평지하차도에서 '코엑스, 반포IC' 방면으로 왼쪽 지하차도 진입 — 카드만, 확대 그림 없음 (t1217_02_9)" },
+    { at: [37.532496, 126.989469], h: 328, why: "네이버 '삼각지역, 이태원역' 방면으로 지하차도 오른쪽 옆길 — 카드만, 확대 그림 없음 (t1217_03_3)" },
+    { at: [37.528593, 127.006814], h: 47, why: "네이버 한남역에서 '남산1호터널, 한남대교' 방면으로 왼쪽 방향 — 카드만, 확대 그림 없음 (t1217_03_8)" },
+    { at: [37.537822, 127.00459], h: 338, why: "네이버 한남제1고가차도에서 '시청, 남산1호터널' 방면으로 왼쪽 고가차도 진입 — 카드만, 확대 그림 없음 (t1217_03_11)" },
+    { at: [37.474701, 127.056195], h: 236, why: "네이버 지하차도 오른쪽 옆길 — 카드만, 확대 그림 없음 (t1217_05_3)" },
+    { at: [37.467642, 127.040769], h: 137, why: "네이버 '개포IC, 과천, 양재IC' 방면으로 지하차도 오른쪽 옆길 — 카드만, 확대 그림 없음 (t1217_05_14)" },
+    { at: [37.5649, 127.012173], h: 263, why: "네이버 한양공고앞에서 '동대문역사문화공원' 방면으로 오른쪽 방향 — 카드만, 확대 그림 없음 (t1217_07_7)" },
+    { at: [37.560494, 126.896652], h: 238, why: "네이버 성산대교북단에서 '강변북로(한남대교·일산)' 방면으로 오른쪽 도시고속도로 진입 — 카드만, 확대 그림 없음 (t1217_08_0)" },
+    { at: [37.546086, 126.821423], h: 345, why: "네이버 외발산지하차도에서 '행주대교, 김포공항' 방면으로 왼쪽 지하차도 진입 — 카드만, 확대 그림 없음 (t1217_08_13)" },
+    { at: [37.548916, 126.912631], h: 75, why: "네이버 합정역에서 '서강대교' 방면으로 오른쪽 방향 — 카드만, 확대 그림 없음 (t1217_09_2)" },
+    { at: [37.515325, 126.936683], h: 253, why: "네이버 여의상류IC에서 '종합운동장, 수산시장' 방면으로 오른쪽 도시고속도로 진입 — 카드만, 확대 그림 없음 (t1217_09_11)" },
+    { at: [37.5786, 127.078702], h: 355, why: "네이버 '용마산로, 장안교' 방면으로 오른쪽 도시고속도로 출구 — 카드만, 확대 그림 없음 (t1217_10_3)" },
+    { at: [37.575035, 127.089315], h: 291, why: "네이버 '신내IC, 망우사거리' 방면으로 오른쪽 방향 — 카드만, 확대 그림 없음 (t1217_10_12)" },
+    { at: [37.585946, 127.094939], h: 23, why: "네이버 중화중교에서 '망우역' 방면으로 왼쪽 방향 — 카드만, 확대 그림 없음 (t1217_10_14)" },
+    { at: [37.516384, 127.066318], h: 340, why: "네이버 '올림픽대로(김포공항)' 방면으로 오른쪽 도시고속도로 진입 — 카드만, 확대 그림 없음 (t1217_11_14)" },
   ];
   function jxNoPicAt(g) {
     if (!g || !nav.pts || !nav.pts.length) return false;
@@ -11143,6 +11215,20 @@
     const last = nav.cum ? nav.cum.length - 1 : -1;
     if (last < 0) return false;
     return (nav.guides || []).some((g) => GRADE_SEP.has(g.t) && nav.cum[Math.min(g.i, last)] > at - 300 && nav.cum[Math.min(g.i, last)] < at + 400);
+  }
+  // v365: 가까운(300m 뒤 ~ 400m 앞) 지하차도·고가 진입 안내가 모두 경로 거리 at 보다 5m 넘게 앞에 있는지 — 그 자리는 아직 갈라지기 전이다
+  function gradeSepOnlyAhead(at) {
+    const last = nav.cum ? nav.cum.length - 1 : -1;
+    if (last < 0) return false;
+    let any = false;
+    for (const g of nav.guides || []) {
+      if (!GRADE_SEP.has(g.t)) continue;
+      const s = nav.cum[Math.min(g.i, last)];
+      if (s <= at - 300 || s >= at + 400) continue;
+      if (s < at + 5) return false;
+      any = true;
+    }
+    return any;
   }
   // v264 (keys 2026-11-26, #22322 백현지하차도): 긴 지하차도·고가는 진입 안내 뒤 1km 넘게 이어진다(백현지하차도 진입 1.24km 뒤에 위 일반도로
   //   신호 카메라). 경로 거리 at 바로 앞 안내가 지하차도 진입(56·64·73)이고 1.5km 안이면 카메라 옆을 지나는 지하차도(층 4) 안, 고가 진입
