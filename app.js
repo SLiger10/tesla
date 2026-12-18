@@ -81,7 +81,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-365'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-366'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -3597,7 +3597,7 @@
     const pa = routePointAt(Math.max(0, s0)), pb = routePointAt(Math.min(nav.total, s1));
     return pa && pb && haversine(pa, pb) > 3 ? bearing(pa, pb) : null;
   }
-  function camLevelOk(c, at, rn, hw, rnGap, near, brg) {
+  function camLevelOk(c, at, rn, hw, rnGap, near, brg, hwReal) {
     const lv = c.lv | 0;
     if (!(lv & 28)) return true;
     const sep = gradeSepNear(at);
@@ -3624,10 +3624,20 @@
     //   자동차전용)인데 그 자리를 지하차도·고가가 지나가는 지상 카메라(4·8)가 일반도로 카메라(신호·신호과속·저속·제한 70 미만, 이름도
     //   빠른 길이 아님)면 다른 층 길 카메라다
     //   네이버 경로는 지하도로·고가 구간에 구간 이름을 비우곤 한다(백현지하도로 1km) — 앞뒤 구간 이름이 같으면 그 이름(rnGap)으로 본다
-    if ((lv & 12) && !sep && (hw || noSignalRoad(rn || rnGap)) && surfaceCam(c)) return false;
+    // v366 (서울 투어 2026-12-18): 구간 이름이 빈 자리에서 '빠른 길 위 카메라'(fastCam: 카메라 길 이름이 순환로 등이고 경로와 나란함)로 본 것은
+    //   경로가 빠른 길이라는 뜻이 아니다. 네이버가 그 자리에서 '지하차도·고가차도 옆길' 안내(63·65·72·74)를 주면 경로는 지상 옆길로 간다 — 그때는
+    //   지상 카메라를 빼지 않는다. 남부순환로 서행 50 과속(대치지하차도 오른쪽 옆길 안내 9m 뒤, 층 8, 구간 이름 빔, 네이버 배지 9번).
+    //   옆길 안내가 없으면 그대로 뺀다 (남부순환로 동행 학여울역 50 신호과속 — 2026-12-16 탄천1교 우회전 뒤 네이버 배지 없음)
+    const hwLv = hwReal === undefined ? hw : (hwReal || (hw && !sideGuideNear(at)));
+    if ((lv & 12) && !sep && (hwLv || noSignalRoad(rn || rnGap)) && surfaceCam(c)) return false;
     return true;
   }
   const OWN_LEVEL_ROAD = /지하도로|지하차도|터널|고가/;
+  const SIDE_GUIDES = new Set([63, 65, 72, 74]);   // 고가 옆길 · 지하차도 옆길
+  function sideGuideNear(at) {
+    const last = nav.cum.length - 1;
+    return (nav.guides || []).some((g) => { if (!SIDE_GUIDES.has(g.t)) return false; const d = at - nav.cum[Math.min(g.i, last)]; return d >= -50 && d <= 150; });
+  }
   const NO_SIGNAL_ROAD = /고속|간선|강변북로|올림픽대로|자동차전용/;
   const noSignalRoad = (rn) => !!rn && NO_SIGNAL_ROAD.test(rn);
   // v306: 신호 없는 빠른 길 구간(rn)에서 이름이 다른 일반도로 카메라 — 신호(2·3)·저속(50 이하)·보호구역만 (그런 길에는 신호·보호구역이 없고 제한도 60 이상).
@@ -3888,7 +3898,7 @@
     // v167 (v165 가상 주행: 경로 구간 이름이 비면 고가·지하 카메라 67대가 여전히 빠졌다 — 네이버 경로에 구간 이름이 빠지는 일이 있다, S52 거여동):
     // 구간 이름이 없으면 카메라가 빠른 길(이름이 고속·순환로·간선이거나 제한 80 이상) 위에 있고 경로와 나란하면(20° 안) 남긴다
     const fastCam = !specificRoad(rn) && camHasDir(c) && angleDiff(c.eb, bearing(a, b)) <= 20 && (camNames(c).some(isFastRoad) || c[2] >= 80);
-    if (!camLevelOk(c, at, rn, hwHere || fastCam, rn ? '' : routeRoadBetween(i), near, bearing(a, b))) return null;                // 지하차도·고가로 넘어가는 곳의 지상 카메라 등
+    if (!camLevelOk(c, at, rn, hwHere || fastCam, rn ? '' : routeRoadBetween(i), near, bearing(a, b), hwHere)) return null;                // 지하차도·고가로 넘어가는 곳의 지상 카메라 등
     // 찍는 방향이 이 자리 경로 방향과 50° 안. 교차로에서 꺾는 곳이면 들어오는 쪽(30m 전)·나가는 쪽(30m 뒤) 방향도 본다
     // (가락시장역교차로에서 좌회전: 들어오는 송파대로 북행 카메라). 설치장소 'A→B' 가 안내 문구로 갈리면 그게 먼저:
     // 반대면 빼고, 내 방향이라고 나오면 기하 판단과 달라도 알린다 (2026-11-14 하남 창우로 J2735, 11-15 가천대역 '복정역→성남시청')
@@ -7179,6 +7189,8 @@
   const EXPWAY_NO = [[/^중부내륙/, 45], [/^(중부|통영대전)/, 35], [/^제2경인/, 110], [/^경인/, 120], [/^경부/, 1], [/^남해/, 10],
     [/^서해안/, 15], [/^호남/, 25], [/^당진영덕/, 30], [/^평택제천/, 40], [/^영동/, 50], [/^중앙/, 55], [/^서울양양/, 60], [/^동해/, 65],
     [/^(수도권1순환|수도권제1순환|외곽순환|서울외곽)/, 100], [/^인천국제공항/, 130], [/^용인서울/, 171], [/^(수도권2순환|수도권제2순환)/, 400]];
+  // v366: 반대쪽 표지에 쓰는 길 이름 — 구간 이름 끝의 괄호('세종포천고속도로(안성-구리)')와 '고속도로'를 뗀다. 괄호째 쓰면 글이 옆 표지판을 덮었다 (서하남분기점 '판교, 안성')
+  const roadBoardName = (r) => String(r || '').replace(/\s*\([^)]*\)\s*$/, '').replace(/고속도로$/, '');
   function expwayNo(name) {
     const n = String(name || '').replace(/\s+/g, '');
     if (!/고속|순환/.test(n)) return 0;
@@ -8475,7 +8487,7 @@
     { at: [37.544886, 126.890530], h: 143, why: "성산대교분기점 '월드컵경기장, 내부순환로, 성산대교' 오른쪽 방향 — 네이버 카드만(81m '월드컵경기장') (서울 투어 2026-12-16 에뮬레이터)" },
     { at: [37.597624, 127.068813], h: 204, why: "중랑교 '구리, 삼육보건대학교, 청량리역' 오른쪽 출구 — 네이버는 이 안내가 없음(2.1km 뒤 장안동삼거리 카드만). 그림 끔, 안내 차이 기록 (서울 투어 2026-12-16 에뮬레이터)" },
     { at: [37.589676, 127.069810], h: 172, why: "중랑교 '의정부, 구리' 왼쪽 도로 주행 — 네이버는 이 안내가 없음(1.2km 장안동삼거리 카드만). 그림 끔, 안내 차이 기록 (서울 투어 2026-12-16 에뮬레이터)" },
-    { at: [37.548601, 126.908259], h: 264, why: "양화대교북단 '일산' 오른쪽 도로 주행 — 네이버 카드만(316·111·73m) (서울 투어 2026-12-16 에뮬레이터)" },
+    { at: [37.548601, 126.908259], h: 264, gn: ['일산'], why: "양화대교북단 '일산' 오른쪽 도로 주행 — 네이버 카드만(316·111·73m) (서울 투어 2026-12-16 에뮬레이터)" },
     { at: [37.531251, 126.877065], h: 10, why: "양천우체국 '국회의사당, 서부간선도로' 오른쪽 방향 — 네이버 카드만(60m) (서울 투어 2026-12-16 에뮬레이터)" },
     { at: [37.461980, 126.889203], h: 146, why: "금천IC '수원광명고속도로, 안양, 시흥대교' 오른쪽 방향 — 네이버 카드만(251·152·49m) (서울 투어 2026-12-16 에뮬레이터)" },
     { at: [37.455160, 126.891383], h: 154, why: "'시흥대교' 지하차도 오른쪽 옆길 — 네이버 카드만(269·90m) (서울 투어 2026-12-16 에뮬레이터)" },
@@ -8536,11 +8548,27 @@
     { at: [37.575035, 127.089315], h: 291, why: "네이버 '신내IC, 망우사거리' 방면으로 오른쪽 방향 — 카드만, 확대 그림 없음 (t1217_10_12)" },
     { at: [37.585946, 127.094939], h: 23, why: "네이버 중화중교에서 '망우역' 방면으로 왼쪽 방향 — 카드만, 확대 그림 없음 (t1217_10_14)" },
     { at: [37.516384, 127.066318], h: 340, why: "네이버 '올림픽대로(김포공항)' 방면으로 오른쪽 도시고속도로 진입 — 카드만, 확대 그림 없음 (t1217_11_14)" },
+    // v366: 서울 투어 2026-12-18 (에뮬레이터 네이버 앱, 10코스 125km) — 네이버는 안내 카드만 띄우는 열두 곳
+    { at: [37.660336, 127.05275], h: 344, why: "네이버 상계교에서 '방학사거리, 상계7·9·10단지' 방면으로 지하차도 오른쪽 옆길 — 카드만, 확대 그림 없음 (t1218_01_7)" },
+    { at: [37.530249, 127.086925], h: 155, gn: ['자양강변길'], why: "네이버 '자양강변길(뚝방길)' 방면으로 오른쪽 방향 — 카드만, 확대 그림 없음 (t1218_02_10)" },
+    { at: [37.555964, 127.125632], h: 20, why: "네이버 '올림픽대로' 방면으로 왼쪽 도시고속도로 진입 — 카드만, 확대 그림 없음 (t1218_04_15)" },
+    { at: [37.5246, 126.874637], h: 280, why: "네이버 오목지하차도에서 '오목지하도로' 방면으로 왼쪽 지하차도 진입 — 카드만, 확대 그림 없음 (t1218_05_2)" },
+    { at: [37.525523, 126.834248], h: 257, why: "네이버 신월IC에서 '시흥IC, 오류IC' 방면으로 오른쪽 방향 — 카드만, 확대 그림 없음 (t1218_05_7)" },
+    { at: [37.525231, 126.835062], h: 155, why: "네이버 신월IC에서 '신월여의지하도로(유료), 여의도, 서부간선도로' 방면으로 오른쪽 방향 — 카드만, 확대 그림 없음 (t1218_05_8)" },
+    { at: [37.521474, 126.935487], h: 52, why: "네이버 '서울역(서부), 원효대교' 방면으로 왼쪽 고가차도 진입 — 카드만, 확대 그림 없음 (t1218_05_20)" },
+    { at: [37.564404, 127.156408], h: 344, why: "네이버 강동고덕IC에서 '강동고덕' 방면으로 오른쪽 고속도로 출구 — 카드만, 확대 그림 없음 (t1218_09_0)" },
+    { at: [37.474028, 127.145964], h: 274, why: "네이버 '서울위례별초등학교' 방면으로 지하차도 오른쪽 옆길 — 카드만, 확대 그림 없음 (t1218_09_21)" },
+    { at: [37.500485, 127.077744], h: 104, why: "네이버 '수서IC, 남부순환로' 방면으로 오른쪽 도시고속도로 출구 — 카드만, 확대 그림 없음 (t1218_10_12)" },
+    { at: [37.498314, 127.083831], h: 292, why: "네이버 지하차도 오른쪽 옆길 — 카드만, 확대 그림 없음 (t1218_10_14)" },
+    { at: [37.565301, 126.891445], h: 28, why: "네이버 지하차도 오른쪽 옆길 — 카드만, 확대 그림 없음 (t1218_11_3)" },
   ];
   function jxNoPicAt(g) {
     if (!g || !nav.pts || !nav.pts.length) return false;
     const k = Math.min(g.i, nav.pts.length - 1), p = nav.pts[k], h = bearing(nav.pts[Math.max(0, k - 3)], p);
-    return JX_NOPIC.some((c) => haversine(p, { lat: c.at[0], lng: c.at[1] }) <= 60 && angleDiff(c.h, h) <= 45);
+    // v366 gn: 같은 자리에 안내가 둘이고 네이버가 한쪽에만 그림을 띄우는 곳 (양화대교북단 — '일산' 오른쪽 도로 주행은 카드만, '한남대교' 왼쪽 도로 주행은 그림.
+    //   잠실대교북단 — '영동대교, 올림픽대교' 오른쪽 방향은 그림, 21m 뒤 '자양강변길(뚝방길)' 오른쪽 방향은 카드만): 줄에 적은 방면 낱말이 안내에 있을 때만 끈다
+    const gs0 = String(g.s || '');
+    return JX_NOPIC.some((c) => haversine(p, { lat: c.at[0], lng: c.at[1] }) <= 60 && angleDiff(c.h, h) <= 45 && (!c.gn || c.gn.some((w) => gs0.indexOf(w) >= 0)));
   }
   // v255 (부모 세션 'OSM lanes 대체'): 갈 차로 수·다른 차로 수 → 그림 모양. 그 모양 그림이 아직 없으면 가까운 모양으로 —
   //   4+2 는 갈 차로 둘을 지키는 2+2 가 먼저(어느 차로로 가야 하는지가 더 중요), 그다음 4+1.
@@ -8802,7 +8830,7 @@
         goNo = jxGoNo(g, j, goRoad, curRoad);   // v294
         goSide = j.left ? 'l' : 'r'; goAl = j.left;
         let other = '';
-        if (curRoad && curRoad !== goRoad) other = juncSignHtml([curRoad.replace(/고속도로$/, '')], true, expwayNo(curRoad));
+        if (curRoad && curRoad !== goRoad) other = juncSignHtml([roadBoardName(curRoad)], true, expwayNo(curRoad));
         sg2.innerHTML = other;
         sg2.className = 'jc-label jc-other ' + (goSide === 'l' ? 'sr' : 'sl');
         sg2.setAttribute('aria-label', other ? curRoad + ' 직진' : '');
@@ -9053,7 +9081,7 @@
           sg2.setAttribute('aria-label', ot.names.join(', ') + ' 방면');
         } else if (NV_KINDS.has(j.kind) && curRoad && goRoad && curRoad !== goRoad && j.kind !== 'main') {
           // 긴 이름('수도권제1순환')은 반대쪽 칸(그림 폭 44%)을 넘는다 — 노선 방패가 있으면 방패 + 화살표만
-          const nm = curRoad.replace(/고속도로$/, ''), no = expwayNo(curRoad);
+          const nm = roadBoardName(curRoad), no = expwayNo(curRoad);
           sg2.innerHTML = juncSignHtml(no && nm.length > 4 ? [] : [nm], true, no);
           sg2.setAttribute('aria-label', curRoad + ' 방면');
         }
