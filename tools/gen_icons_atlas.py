@@ -1975,6 +1975,38 @@ JXT_SPOT = {
              'underpass portal with a bare grass mound beside it - no trees or bushes on the grass. EXACTLY ONE blank sign board '
              'above the road left of centre, no other board; the board has NO pole, post, arm, pipe or gantry - only sky and '
              'grass around it. ', _GREEN_B),
+    'jbu1': ('A wide city junction seen from slightly above. In the foreground FOUR lanes: one grey lane with a white '
+             'left-turn arrow, two grey lanes with white straight arrows, then at the far right ONE green lane with a white '
+             'right-turn arrow. The green lane swings to the RIGHT around a kerbed grass island at the lower right corner '
+             'and leaves at the right edge. Two yellow-hatched gore markings ahead of the lanes, narrow grass verges at the '
+             'left and right, and a broad empty asphalt junction with small white dashes beyond. Across the junction a long '
+             'light-grey noise wall; behind it a long four-storey salmon-pink school building with rows of windows, and '
+             'pale apartment towers under a blue sky. EXACTLY ONE blank sign board at the middle left, no other board; the '
+             'board has NO pole, post or gantry. ', 'dark-brown Korean tourist-site direction (#683A24)'),
+    'ysm1': ('An expressway interchange ramp seen from slightly above. In the foreground, behind a white stop line: one '
+             'wide grey lane with a white straight arrow, and at the right ONE green lane with a white right-turn arrow. '
+             'The green lane runs up and slightly right beside white chevron hatching and climbs a ramp along a grey guard '
+             'rail and a grassy slope on the right. The grey road goes straight ahead to the horizon with white dashes and '
+             'a yellow centre line; on the left a double yellow line, a zig-zag yellow line and a pale grey paved area. At '
+             'the far left a tall glass office tower, low distant buildings and trees on the horizon under a blue sky. '
+             'EXACTLY two blank sign boards side by side at the upper right, no other board; NO pole, post or gantry. ', _GREEN_B),
+    'jaj1': ('A city road rising onto a river bridge, seen from slightly above. In the foreground FOUR lanes: one grey '
+             'lane with a white left-turn arrow, then THREE green lanes with white straight arrows. The three green lanes '
+             'run forward together and curve gently to the LEFT up onto the bridge, between grey guard rails, toward the '
+             'sign boards. Left of them a double yellow centre line and the opposite carriageway with white dashes and a '
+             'grey guard rail; pale apartment blocks and green trees at the upper left. On the right a side road with a '
+             'white-barred pedestrian crossing, a kerbed dark-green traffic island with a yellow edge line at the lower '
+             'right, and beyond it a grey-blue river with a curved grey railing, green trees and apartment towers. '
+             'EXACTLY two blank sign boards side by side above the road, no third board, no small name plates above them; '
+             'NO pole, post or gantry. ', _GREEN_B),
+    'smb1': ('A tree-lined city junction seen from slightly above. The foreground lanes are paved in dark red-brown: one '
+             'red-brown lane with a white left-turn arrow, then TWO green lanes with white straight arrows. The two green '
+             'lanes run forward side by side across a band of orange checker squares, then bend to the LEFT and leave at '
+             'the left between dense leafy green trees. Left of the lanes a double orange line; right of them curved '
+             'orange and white lines around a pale grey-green kerbed island. Dark asphalt with white dashes in the '
+             'junction, yellow box lines at the right, a small pale concrete block and a grey-green '
+             'kerbed island at the left. Behind the junction a continuous wall of dense leafy green trees under a blue sky - no tall buildings. '
+             'EXACTLY ONE wide blank sign board at the upper right, no other board, no small name plate above it. ', _BLUE_B),
 }
 for _id, (_g, _bc) in JXT_SPOT.items():
     JXS['jxs_%s_day' % _id] = (('ref/jxs_%s.png' % _id,), JXT_EDIT % (_g, _bc), JX_DAY)
@@ -2100,6 +2132,8 @@ NIGHT_FROM_DAY = {
     'yus1': 'jxs_yus1_day__sunburst26t__3.png',
     'hgs1': 'jxs_hgs1_day__sunburst26t__1.png', 'dsj1': 'jxs_dsj1_day__sunburst26t__2.png', 'ysy1': 'jxs_ysy1_day__sunburst26t__2.png',
     'chu1': 'jxs_chu1_day__sunburst26t__3.png',
+    'jbu1': 'jxs_jbu1_day__sunburst26t__3.png', 'ysm1': 'jxs_ysm1_day__sunburst26t__2.png', 'jaj1': 'jxs_jaj1_day__flare26t__3.png',
+    'smb1': 'jxs_smb1_day__sunburst26t__1.png',
 }
 _NIGHTD = (_NIGHT_HEAD + 'Redraw THIS EXACT picture as the same scene at night. Keep everything else identical: the camera, every lane and lane '
            'line, the coloured lane paint, every white road arrow exactly as drawn, the gore hatching, kerbs, grass, guardrails, walls, the gantry and '
