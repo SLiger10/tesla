@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-366'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-366s1'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -12603,6 +12603,15 @@
     if (o.route) {
       setRoute(o.route, o.dest);
       startNav(true);
+      // 운전자 2026-12-19 '즐겨찾기서 다시 누르면 길안내는 유지되는데 차가 경로보다 살짝 틀어져 있어 재탐색 한번 해줘야 돼':
+      //   남겨 둔 경로는 예전 자리에서 찾은 것이라, 이어 간 뒤 새 위치가 들어오면 지금 자리에서 한 번 다시 찾는다
+      const t0 = Date.now(), dest = nav.dest;
+      const again = (n) => setTimeout(() => {
+        if (!nav.active || nav.dest !== dest) return;
+        if ((!state.fix || state.fix.t < t0 || nav.busy) && n < 10) { again(n + 1); return; }
+        if (state.fix && state.fix.t >= t0 && !nav.busy) planRoute(dest, true);
+      }, 2500);
+      again(0);
     } else {
       nav.autoStart = true; nav.resumeOpt = o.option || null; nav.quietStart = true;
       planRoute(o.dest, false);
