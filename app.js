@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-366s1'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-366s2'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -515,9 +515,12 @@
   // 무음 스위치와 상관없이 내고, 그게 틀어져 있는 동안은 웹 오디오도 함께 나온다. 그래서 아이폰에서만 소리 없는 1초 파일을 계속 돌려 둔다
   let iosSilent = null;
   const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  // 2026-12-19 운전자 '오디오를 잡고 있거나 하면 페이지가 살아있다던지' (시험): 설정 '화면 유지 시험'을 켜면 테슬라에서도
+  //   같은 소리 없는 파일을 계속 돌려, 후진 카메라·다른 메뉴 뒤 브라우저가 덜 닫히는지 본다. 기본은 꺼짐
+  const keepAliveOn = () => store.get('keepAlive') === '1';
   function iosKeepAlive() {
-    if (!isIOS) return;
-    asPlayback();
+    if (!isIOS && !keepAliveOn()) return;
+    if (isIOS) asPlayback();
     try {
       if (!iosSilent) {
         iosSilent = new Audio(APP_BASE + 'audio/silence.mp3');
@@ -536,7 +539,7 @@
     if (audioUnlocked || testPage) return (autoplayState = 'skip');
     try { if (!actx) actx = new C(); } catch (e) { return (autoplayState = 'error'); }
     autoplayState = actx.state;
-    if (actx.state === 'running') { audioUnlocked = true; audioAuto = true; updateSoundPill(); }
+    if (actx.state === 'running') { audioUnlocked = true; audioAuto = true; updateSoundPill(); iosKeepAlive(); }
     return autoplayState;
   }
   for (const t of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) document.addEventListener(t, unlockAudio, { passive: true, capture: true });
@@ -14544,6 +14547,7 @@
     $('#optPassStats').checked = prefs.passStats;
     $('#optRouteShare').checked = prefs.routeShare;
     $('#optPerf').checked = perfM.on;
+    $('#optKeep').checked = keepAliveOn();
     renderVoiceState();
     $('#verText').textContent = APP_VERSION;
     renderDevMenu();
@@ -14597,6 +14601,11 @@
   };
   $('#optShare').onchange = (e) => { prefs.share = e.target.checked; store.set('share', prefs.share ? null : '0'); };
   $('#optPassStats').onchange = (e) => { prefs.passStats = e.target.checked; store.set('passStats', prefs.passStats ? null : '0'); if (!prefs.passStats) passClear(); };
+  $('#optKeep').onchange = (e) => {
+    store.set('keepAlive', e.target.checked ? '1' : null);
+    if (e.target.checked) iosKeepAlive();
+    else if (!isIOS && iosSilent) { try { iosSilent.pause(); } catch (x) { /* 없음 */ } }
+  };
   $('#optPerf').onchange = (e) => { perfHud(e.target.checked); store.set('perfHud', e.target.checked ? '1' : null); };
   if (store.get('perfHud') === '1') setTimeout(() => perfHud(true), 0);
   $('#optRouteShare').onchange = (e) => { prefs.routeShare = e.target.checked; store.set('routeShare', prefs.routeShare ? null : '0'); if (!prefs.routeShare) routeClear(); };
