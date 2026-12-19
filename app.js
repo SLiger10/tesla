@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-363s1'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-363s2'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -5291,7 +5291,8 @@
   }
   let searchSeq = 0;
   async function doSearch(live) {
-    const q = $('#q').value.trim();
+    // 검색어에서도 '부평동222' → '부평동 222' (주소로 찾히게)
+    const q = $('#q').value.trim().replace(/([\uac00-\ud7a3](?:동|리|가|로|길|읍|면))([0-9])/g, '$1 $2');
     if (!q) return;
     const seq = ++searchSeq;
     // 입력 중 자동 검색은 이전 결과를 그대로 두고 조용히 바꾼다 (깜빡임 방지)
@@ -5338,8 +5339,10 @@
   // 마지막 글자(조합 중이던 글자)를 쥐고 있다가 다음에 첫 자판을 누를 때 그 글자를 앞에 붙여 넣는다(누른 뒤라 포커스 때 지우기로는 못 잡았다).
   // 지난 검색의 마지막 완성 글자를 기억해 두고, 빈 검색창에 처음 들어온 글이 그 글자로 시작하면 그 한 글자를 뗀다.
   // 처음 누르는 자판은 자음 하나(ㄹ)라서 완성 글자로 시작할 일이 없다
+  // 2026-12-19 운전자 사진 '동ㅂ' (지난 검색 '부평동222'): 자판이 쥐고 있는 것은 마지막 글자가 아니라 마지막으로 조합한 한글(동)이다.
+  //   숫자로 끝나도 맨 뒤 한글 한 글자를 기억한다
   function qStaleArm(v) {
-    const ch = String(v || '').trim().slice(-1);
+    const m = String(v || '').match(/[\uac00-\ud7a3](?=[^\uac00-\ud7a3]*$)/), ch = m ? m[0] : '';
     if (/[\uac00-\ud7a3]/.test(ch)) store.set('qStale', ch);
   }
   // 운전자 2026-12-16 '아직도 남아, 검색 안 누르고 밑에 자동으로 나온 걸 누르면 더 그래': 조합이 안 끝난 채로 닫혀서 자판이 그 글자를
@@ -13354,12 +13357,27 @@
       qSet(v + ' ');
       onQueryInput();
     };
-    $('#q').addEventListener('keydown', (e) => { if ((e.key === ' ' || e.code === 'Space') && (e.isComposing || e.keyCode === 229)) qSpace(e); });
-    $('#q').addEventListener('beforeinput', (e) => { if (e.inputType === 'insertCompositionText' && e.data === ' ') qSpace(e); });
+    // 2026-12-19 v363s2 운전자 '안 고쳐졌어, 띄어쓰기가 안 돼': 조합 중 표시가 없어도 띄어쓰기 키면 같은 처리
+    $('#q').addEventListener('keydown', (e) => { if (e.key === ' ' || e.code === 'Space' || e.keyCode === 32) qSpace(e); });
+    $('#q').addEventListener('beforeinput', (e) => { if (e.data === ' ' || (e.data && /\s$/.test(e.data) && e.inputType === 'insertCompositionText')) qSpace(e); });
+    // 측정 표시를 켜면 검색창 밑에 자판이 보낸 것을 적는다 (테슬라 자판이 띄어쓰기 때 무엇을 보내는지 보려고)
+    const qLogLines = [];
+    const qLog = (e) => {
+      if (!perfM.on) { $('#qLog').hidden = true; return; }
+      const el = $('#q');
+      qLogLines.push([e.type, e.key != null ? 'key=' + JSON.stringify(e.key) : '', e.code ? 'code=' + e.code : '', e.keyCode ? 'kc=' + e.keyCode : '',
+        e.inputType ? 'it=' + e.inputType : '', e.data != null ? 'd=' + JSON.stringify(e.data) : '', e.isComposing ? 'comp' : '',
+        'v=' + JSON.stringify(el.value) + '@' + el.selectionStart].filter(Boolean).join(' '));
+      if (qLogLines.length > 14) qLogLines.shift();
+      const box = $('#qLog'); box.hidden = false; box.textContent = qLogLines.join('\n'); box.scrollTop = box.scrollHeight;
+    };
+    ['keydown', 'keyup', 'beforeinput', 'input', 'compositionstart', 'compositionupdate', 'compositionend'].forEach((t) => $('#q').addEventListener(t, qLog, true));
     $('#q').addEventListener('input', () => {
       const el = $('#q'), v = el.value, p = qPrev;
       qPrev = v;
       if (!p || v.length <= p.length) return;
+      // 2026-12-19 운전자 사진 '부평동222': 띄어쓰기가 끝내 안 들어와도, 동·리·가·로·길·읍·면 바로 뒤에 숫자가 오면 띄어쓴다
+      if (v.length === p.length + 1 && v.startsWith(p) && /[0-9]$/.test(v) && /(동|리|가|로|길|읍|면)$/.test(p)) { qSet(p + ' ' + v.slice(-1)); return; }
       const last = p.slice(-1);
       if (!/[\uac00-\ud7a3]/.test(last) || v.slice(-1) !== last || !v.startsWith(p.slice(0, -1))) return;
       const mid = v.slice(p.length - 1, -1);
