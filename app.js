@@ -88,7 +88,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-363s3'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-363s4'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -5292,7 +5292,7 @@
   let searchSeq = 0;
   async function doSearch(live) {
     // 검색어에서도 '부평동222' → '부평동 222' (주소로 찾히게)
-    const q = $('#q').value.trim().replace(/([\uac00-\ud7a3](?:동|리|가|로|길|읍|면))([0-9])/g, '$1 $2');
+    const q = $('#q').value.trim().replace(/([\uac00-\ud7a3](?:동|리|가|로|길|읍|면))([0-9]+)(?![0-9]*[\uac00-\ud7a3])/g, '$1 $2');
     if (!q) return;
     const seq = ++searchSeq;
     // 입력 중 자동 검색은 이전 결과를 그대로 두고 조용히 바꾼다 (깜빡임 방지)
@@ -13349,6 +13349,8 @@
   //   (1) 조합 중에 띄어쓰기가 오면 조합을 끝내고(커서를 끝으로 옮기면 끝난다) 띄어쓰기를 직접 넣는다.
   //   (2) 그래도 '부평동' → '부평1동' 처럼 숫자·-·띄어쓰기가 마지막 한글 앞에 끼어들면 '부평동 1' 로 바로잡고 커서를 끝에 둔다
   { let qPrev = '';
+    // 2026-12-19 운전자 '김포한강11로 227 은?': 자동 띄어쓰기 뒤 숫자에 한글이 이어지면('부평대로 12번길', '을지로 3가') 길 이름의 일부라 띄어쓰기를 도로 뺀다
+    let qAuto = -1;   // 우리가 넣은 띄어쓰기 자리
     // 2026-12-19 운전자 사진 '부평북로 463로': 우리가 띄어쓰기를 넣어 조합을 끝내도 자판은 그 글자(로)를 계속 쥐고 있다가 뒤에 한 번 더 붙인다.
     //   그때 쥐고 있던 글자(qHeld.ch)가 통째로 한 번에 들어오면(직접 치면 ㄹ → 로 처럼 자음부터 들어온다) 뗀다
     let qHeld = null;   // { ch, base, t }
@@ -13387,8 +13389,13 @@
         while (k < p.length && v[k] === p[k]) k++;
         if (k >= qHeld.base.length && v[k] === qHeld.ch && v.slice(k + 1) === p.slice(k)) { qSet(p); return; }
       }
+      if (qAuto >= 0) {
+        const rest = v.slice(qAuto);
+        if (!/^ [0-9]/.test(rest)) qAuto = -1;
+        else if (/^ [0-9]+[\u3131-\u318e\uac00-\ud7a3]/.test(rest)) { const at = qAuto; qAuto = -1; qHeld = null; qSet(v.slice(0, at) + v.slice(at + 1)); return; }
+      }
       // 2026-12-19 운전자 사진 '부평동222': 띄어쓰기가 끝내 안 들어와도, 동·리·가·로·길·읍·면 바로 뒤에 숫자가 오면 띄어쓴다
-      if (v.length === p.length + 1 && v.startsWith(p) && /[0-9]$/.test(v) && /(동|리|가|로|길|읍|면)$/.test(p)) { qHold(p); qSet(p + ' ' + v.slice(-1)); return; }
+      if (v.length === p.length + 1 && v.startsWith(p) && /[0-9]$/.test(v) && /(동|리|가|로|길|읍|면)$/.test(p)) { qHold(p); qSet(p + ' ' + v.slice(-1)); qAuto = p.length; return; }
       const last = p.slice(-1);
       if (!/[\uac00-\ud7a3]/.test(last) || v.slice(-1) !== last || !v.startsWith(p.slice(0, -1))) return;
       const mid = v.slice(p.length - 1, -1);
