@@ -131,6 +131,8 @@ def apply(d, spec=None):
                 e[1] = n['e2']
             if 'snap' in n and len(e) > 3:
                 e[2], e[3] = n['snap']
+            if 'lv' in n and len(e) > 4:   # v380: 층 (4 = 지상 카메라 옆을 지하차도가 지나감 — OSM 단계가 지하차도를 35m 밖으로 재서 못 붙인 곳)
+                e[4] = n['lv']
         if 'arrow' in n and n['arrow'] is None:
             drop_arrow(d, i)
         report[key] = 'ok %d' % i

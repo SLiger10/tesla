@@ -81,7 +81,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-379'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-380'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -4527,7 +4527,12 @@
       //   길안내 경로를 믿을 수 있는데 끝 카메라가 더는 앞에 없으면(본 적이 있거나 1.5km 넘게 왔는데) 닫는다 — 끝 바로 앞(150m)이었으면 '끝났습니다'.
       //   길안내가 없거나 경로를 벗어났으면 800m 넘게 왔는데 시작 자리에서 곧은 거리가 그 반도 안 되면(돌아섬·빠져나감) 닫는다
       const trusted = nav.active && !!nav.pts && routeTrusted();
-      if (trusted && !routeKnows && (s.endSeen || done > 1500)) {
+      // v380: 경로를 다시 받을 때마다 남은 경로가 끝 카메라를 지나는지 다시 본다 — 안 지나면 바로 조용히 닫는다 (1.5km 를 기다리지 않음)
+      if (trusted && s.missKey !== nav.pts) { s.missKey = nav.pts; s.miss = secEndAhead(s) === false; }
+      if (trusted && !routeKnows && s.miss) {
+        report('info', { msg: 'section closed off route', early: true, done: Math.round(done) });
+        endSection(true);
+      } else if (trusted && !routeKnows && (s.endSeen || done > 1500)) {
         report('info', { msg: 'section closed off route', done: Math.round(done), seen: !!s.endSeen, last: s.lastRem == null ? null : Math.round(s.lastRem) });
         endSection(!(s.lastRem != null && s.lastRem < 150));
       } else if (!trusted && s.p0 && done > 800 && haversine(f, s.p0) < done * 0.45) {
@@ -4636,7 +4641,12 @@
     // 앞 구간이 열려 있으면(끝을 못 지난 것으로 보이면) 조용히 닫고 새 구간을 연다
     if (camState.section) endSection(true);
     const len = secLen(c) || guessSecLen(c, f);
-    camState.section = { limit: c[2], len, t0: f ? f.t : Date.now(), d0: state.odo, p0: f ? { lat: f.lat, lng: f.lng } : null };
+    const s = { limit: c[2], len, t0: f ? f.t : Date.now(), d0: state.odo, p0: f ? { lat: f.lat, lng: f.lng } : null };
+    // v380: 길안내 경로가 이 구간의 끝 카메라를 지나지 않으면(끝 전에 빠지는 길·구간 안 목적지) 구간을 열지 않는다 — 구간 칸·평균·'구간단속 시작' 말 없이
+    const ahead = secEndAhead(s);
+    if (ahead === false) { report('info', { msg: 'section skipped off route', limit: c[2], len: Math.round(len || 0) }); return; }
+    if (ahead === true) s.missKey = nav.pts;
+    camState.section = s;
     say('구간단속 시작. 제한속도 ' + c[2] + '.', 2);
   }
   function endSection(quiet) {
@@ -4923,6 +4933,29 @@
       return Math.max(0, ahead);
     }
     return null;
+  }
+  // v380 (운전자 녹음 2026-12-21 00:57 양재대로 60 구간 안에서 '난 구간단속 대상이 아니지 않나?' — 끝 카메라 전에 빠지면 구간단속은 필요 없다):
+  //   v290 은 경로 위 카메라 목록(차로 위 점 15m · 찍는 방향 35°)에 끝 카메라가 없으면 1.5km 를 더 가서야 닫았다 (목록은 자료 자리·방향이
+  //   조금만 어긋나도 끝 카메라를 못 찾으니 바로 닫지 못했다). 이제 자리로만 본다: 이 구간의 끝 카메라 후보(시작 자리에서 구간 길이 × 1.6 + 500m 안,
+  //   같은 제한, 시작 자리에서 300m 넘게 앞, 찍는 방향이 시작→끝 방향과 75° 안)가 있고, 남은 길안내 경로가 그중 어느 것의 60m 안도 지나지 않으면 false.
+  //   그날 주행은 '지하차도 오른쪽 옆길'로 갔다가 양재대로로 다시 합쳐 끝 카메라 23m 옆을 지났다 — 이런 길은 끝 카메라 60m 안을 지나니 그대로 연다.
+  //   경로를 못 믿거나(길안내 없음·벗어남) 자료에 끝 카메라 후보가 없으면 null (예전 규칙 그대로)
+  const SEC_END_NEAR = 60;
+  function secEndAhead(s) {
+    if (!(nav.active && nav.pts && nav.cum && nav.pts.length > 1 && s.p0 && routeTrusted())) return null;
+    const reach = Math.max(s.len || 0, 2000) * 1.6 + 500;
+    const ends = camsNear(s.p0.lat, s.p0.lng, reach).filter((x) => x.c[4] === 2 && x.c[2] === s.limit && x.d > 300 &&
+      (!camHasDir(x.c) || angleDiff(x.c.eb, bearing(s.p0, { lat: x.c[0], lng: x.c[1] })) <= 75));
+    if (!ends.length) return null;
+    const P = nav.pts, C = nav.cum, from = nav.along - 50, to = nav.along + reach + 500;
+    for (let i = 0; i < P.length - 1; i++) {
+      if (C[i + 1] < from) continue;
+      if (C[i] > to) break;
+      for (const x of ends) {
+        if (projectSeg({ lat: x.c[0], lng: x.c[1] }, P[i], P[i + 1]).dist <= SEC_END_NEAR || projectSeg(camPt(x.c), P[i], P[i + 1]).dist <= SEC_END_NEAR) return true;
+      }
+    }
+    return false;
   }
   function sectionRemain(s, done) {
     const r = sectionRemainRoute(s);
