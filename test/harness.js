@@ -494,9 +494,9 @@
       n1000++;
       const tg = t.camState.target;
       const okTarget = !!tg && sameCam(tg.c, C);
-      // 제한 속도는 왼쪽 아래 표지 또는 (테슬라 화면) 단속 카드의 '제한 50' 한 곳에만 (2026-11-14: 둘 다 뜨면 겹친다)
+      // 2026-12-20 운전자 '왼쪽 하단에 항시': 왼쪽 아래 제한 표지는 단속 카드의 '제한 50'과 함께라도 늘 뜬다 (예전 2026-11-14: 한 곳에만)
       const inCard = visible('#mySpeed') && text('#mySpeedLim') === '제한 ' + L, onSign = visible('#limitSign') && text('#limitVal') === String(L);
-      const okSign = inCard !== onSign;
+      const okSign = onSign;
       const okSpeed = hasCls('#speed', 'over');
       if (!okTarget || !okSign || !okSpeed) {
         if (bad.length < 4) bad.push(r0(d) + 'm:' + (!okTarget ? ' no-target' : '') + (!okSign ? ' sign(' + (visible('#limitSign') ? text('#limitVal') : 'hidden') + '/card ' + (inCard ? 'shown' : 'hidden') + ')' : '') + (!okSpeed ? ' speed-not-over' : ''));
