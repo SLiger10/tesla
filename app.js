@@ -81,7 +81,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-378'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-379'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -7590,6 +7590,12 @@
   JX2_LANES.jxs_yjd1 = [[0.195, 0.915, 0, 0.13, -12], [0.5, 0.915, 0, 0.13, -2], [0.815, 0.915, 1, 0.13, 10]];
   JX2_LANES.jxs_yji1 = [[0.13, 0.855, 0, 0.12, -14], [0.325, 0.865, 0, 0.12, -6], [0.51, 0.855, 0, 0.12, 0], [0.695, 0.87, 1, 0.12, 6], [0.87, 0.855, 0, 0.12, 14]];
   JX2_LANES.jxs_yji2 = [[0.205, 0.86, 0, 0.13, -12], [0.39, 0.87, 0, 0.13, -4], [0.585, 0.86, 0, 0.13, 3], [0.81, 0.885, 1, 0.13, 12]];
+  JX2_LANES.jxs_scj1 = [[0.205, 0.85, 0, 0.12, -14], [0.375, 0.85, 0, 0.12, -6], [0.515, 0.85, 0, 0.12, 0], [0.675, 0.865, 0, 0.12, 5], [0.835, 0.845, 1, 0.12, 16]];
+  JX2_LANES.jxs_sdg1 = [[0.285, 0.905, 0, 0.12, -8], [0.46, 0.905, 0, 0.12, -2], [0.63, 0.905, 0, 0.12, 3], [0.805, 0.9, 1, 0.12, 10]];
+  JX2_LANES.jxs_oru1 = [[0.25, 0.88, 0, 0.11, -14], [0.435, 0.88, 0, 0.11, -6], [0.59, 0.875, 0, 0.11, 0], [0.745, 0.875, 1, 0.11, 6]];
+  JX2_LANES.jxs_chd1 = [[0.185, 0.855, 0, 0.11, -12], [0.325, 0.855, 0, 0.11, -5], [0.46, 0.855, 0, 0.11, 0], [0.62, 0.855, 0, 0.11, 5], [0.805, 0.875, 1, 0.11, 22]];
+  JX2_LANES.jxs_olb1 = [[0.3, 0.91, 1, 0.16, -10], [0.765, 0.91, 0, 0.15, 4]];
+  JX2_LANES.jxs_sye1 = [[0.235, 0.84, 1, 0.13, -14], [0.48, 0.865, 0, 0.13, -2], [0.765, 0.865, 0, 0.13, 6]];
   JX2_LANES.jxs_djb1 = [[0.095, 0.875, 0, 0.12, -16], [0.245, 0.875, 0, 0.12, -9], [0.4, 0.875, 0, 0.12, -3], [0.555, 0.875, 0, 0.12, 2], [0.725, 0.905, 1, 0.11, 14], [0.885, 0.905, 1, 0.11, 18]];
   JX2_LANES.jxs_tbg1 = [[0.09, 0.865, 0, 0.1, -40], [0.225, 0.835, 0, 0.1, -14], [0.34, 0.835, 0, 0.1, -8], [0.45, 0.835, 0, 0.1, -3], [0.555, 0.835, 1, 0.1, 0], [0.665, 0.835, 1, 0.1, 4], [0.79, 0.835, 0, 0.1, 10], [0.905, 0.835, 0, 0.1, 16]];
   JX2_LANES.jxs_ssd1 = [[0.105, 0.82, 0, 0.12, -22], [0.265, 0.82, 0, 0.12, -10], [0.415, 0.82, 0, 0.12, -2], [0.58, 0.84, 0, 0.12, 0], [0.745, 0.84, 0, 0.12, 8], [0.895, 0.82, 1, 0.11, 24]];
@@ -7633,7 +7639,7 @@
   JX2_LANES.jxs_1060k = [[0.057, 0.803, 1, 0.148, -50.7], [0.205, 0.803, 1, 0.148, -39.2], [0.352, 0.803, 1, 0.148, -22.2], [0.5, 0.803, 1, 0.148, 0], [0.648, 0.803, 0, 0.148, 22.2], [0.795, 0.803, 0, 0.148, 39.2], [0.943, 0.803, 0, 0.148, 50.7]];
   JX2_LANES.jxs_s538 = [[0.177, 0.845, 0, 0.188, -25], [0.365, 0.845, 0, 0.188, -10], [0.552, 0.845, 0, 0.188, 7], [0.75, 0.845, 1, 0.188, 22]];   // v320 네이버 화면을 그대로 따라 칠한 밑그림 (tools/jx_trace.py — 네이버 글자 자리)
   JX2_LANES.jxs_s564 = [[0.521, 0.907, 1, 0.417, 0]];   // v320 네이버 화면을 그대로 따라 칠한 밑그림 (tools/jx_trace.py — 네이버 글자 자리)
-  const JX2_NGO = { jxs_jbu1: 1, jxs_ysm1: 1, jxs_jaj1: 1, jxs_smb1: 1, jxs_ngr1: 2, jxs_oln1: 1, jxs_bpn1: 1, jxs_whn1: 1, jxs_djb1: 2, jxs_bpl1: 1, jxs_ysr1: 2, jxs_yjd1: 1, jxs_yji1: 1, jxs_yji2: 1, jxs_hgs1: 1, jxs_dsj1: 1, jxs_ysy1: 1, jxs_chu1: 1, jxs_yus1: 1, jxs_yud1: 1, jxs_yjg1: 1, jxs_gak1: 1, jxs_hnj1: 3, jxs_gjr1: 1, jxs_chs1: 2, jxs_cho1: 1, jxs_gjc1: 1, jxs_gjj1: 1, jxs_gjg1: 1, jxs_yug1: 2, jxs_hgn1: 1, jxs_gyk1: 1, jxs_gyh1: 1, jxs_bsy1: 1, jxs_yhm1: 1, jxs_gbo1: 3, jxs_sai1: 1, jxs_wrt1: 1, jxs_skj1: 1, jxs_shw1: 1, jxs_tbg1: 2, jxs_ssd1: 1, jxs_ssu1: 1, jxs_sjh1: 1, jxs_ssl1: 1, jxs_ysu1: 1, jxs_yhy1: 1, jxs_yhd1: 1, jxs_geu1: 2, jxs_wgs1: 1, jxs_ghw1: 1, jxs_dbj1: 1, jxs_ssk1: 1, jxs_gkp1: 1, jxs_ngy1: 2, jxs_yjs1: 3, jxs_dbe1: 1, jxs_ghj1: 1, jxs_wbt1: 2, jxs_dbg1: 1, jxs_hjs1: 2, jxs_yhp1: 1, jxs_sbu1: 2, jxs_csg1: 1, jxs_yhg1: 1, jxs_mwh1: 1, jxs_yhk1: 1, jxs_kws1: 2, jxs_wre1: 1, jxs_wg11: 1, jxs_wrr1: 1, jxs_jrg1: 1, jxs_sdo1: 1, jxs_sdm1: 1, jxs_swd1: 1, jxs_swl1: 1, jxs_snb1: 2, jxs_hwb1: 1, jxs_jys1: 1, jxs_swb1: 4, jxs_drw1: 1, jxs_mda1: 1, jxs_nbs1: 1, jxs_ssi1: 1, jxs_ssw1: 1, jxs_hjk1: 1, jxs_osn1: 2, jxs_brs1: 1, jxs_ssb1: 1, jxs_jyr1: 1, jxs_asb1: 1, jxs_ktx1: 2, jxs_cjb1: 2, jxs_wga1: 1, jxs_cjs1: 2, jxs_nmi1: 2, jxs_gyd1: 1, jxs_gbk1: 1, jxs_gle1: 1, jxs_ghi1: 1, jxs_pgi1: 1, jxs_sdh1: 1, jxs_gks1: 1, jxs_brc1: 2, jxs_sdi1: 1, jxs_bru1: 1, jxs_hyh1: 2, jxs_smk1: 2, jxs_cdb1: 2, jxs_sjr1: 1, jxs_heo1: 1, jxs_nas1: 1, jxs_yij1: 1, jxs_yjb1: 1, jxs_hes1: 2, jxs_cri1: 1, jxs_bdm1: 1, jxs_gyn1: 1, jxs_gyb1: 1, jxs_bdg1: 1, jxs_ys31: 1, jxs_ss31: 1, jxs_dso1: 1, jxs_ssj1: 3, jxs_sb1: 1, jxs_md1: 1, jxs_jm1: 1, jxs_ci1: 1, jxs_bd1: 2, jxs_wc3: 1, jxs_ds1: 2, jxs_gd1: 1, jxs_ss1: 1, jxs_ss2: 1, jxs_sj1: 2, jxs_ys2: 1, jxs_sh1: 2, jxs_sg1: 3, jxs_sp1: 1, jxs_s151: 2, jxs_s159: 4, jxs_s339: 2, jxs_n222: 2, jxs_1060k: 4, jxs_s538: 1, jxs_s564: 1, jxs_tc1: 1, jxs_tc2: 1, jxs_ys1: 1, jxs_1060: 3, jxs_1020: 3, jxs_1020k: 4, jxs_303: 2, jxs_839: 2, jxs_1021: 2, x31: 1, x41: 1, x41s: 1, x41c: 1, x42c: 2, x22: 2, x42: 2, x42s: 2, x43: 3, s31: 3, s41: 4, f22: 2, f22k: 2 };   // 경로 차로 수 (그림 밖으로 잘린 차로 포함)
+  const JX2_NGO = { jxs_jbu1: 1, jxs_ysm1: 1, jxs_jaj1: 1, jxs_smb1: 1, jxs_ngr1: 2, jxs_oln1: 1, jxs_bpn1: 1, jxs_whn1: 1, jxs_djb1: 2, jxs_bpl1: 1, jxs_ysr1: 2, jxs_yjd1: 1, jxs_yji1: 1, jxs_yji2: 1, jxs_scj1: 1, jxs_sdg1: 1, jxs_oru1: 1, jxs_chd1: 1, jxs_olb1: 1, jxs_sye1: 1, jxs_hgs1: 1, jxs_dsj1: 1, jxs_ysy1: 1, jxs_chu1: 1, jxs_yus1: 1, jxs_yud1: 1, jxs_yjg1: 1, jxs_gak1: 1, jxs_hnj1: 3, jxs_gjr1: 1, jxs_chs1: 2, jxs_cho1: 1, jxs_gjc1: 1, jxs_gjj1: 1, jxs_gjg1: 1, jxs_yug1: 2, jxs_hgn1: 1, jxs_gyk1: 1, jxs_gyh1: 1, jxs_bsy1: 1, jxs_yhm1: 1, jxs_gbo1: 3, jxs_sai1: 1, jxs_wrt1: 1, jxs_skj1: 1, jxs_shw1: 1, jxs_tbg1: 2, jxs_ssd1: 1, jxs_ssu1: 1, jxs_sjh1: 1, jxs_ssl1: 1, jxs_ysu1: 1, jxs_yhy1: 1, jxs_yhd1: 1, jxs_geu1: 2, jxs_wgs1: 1, jxs_ghw1: 1, jxs_dbj1: 1, jxs_ssk1: 1, jxs_gkp1: 1, jxs_ngy1: 2, jxs_yjs1: 3, jxs_dbe1: 1, jxs_ghj1: 1, jxs_wbt1: 2, jxs_dbg1: 1, jxs_hjs1: 2, jxs_yhp1: 1, jxs_sbu1: 2, jxs_csg1: 1, jxs_yhg1: 1, jxs_mwh1: 1, jxs_yhk1: 1, jxs_kws1: 2, jxs_wre1: 1, jxs_wg11: 1, jxs_wrr1: 1, jxs_jrg1: 1, jxs_sdo1: 1, jxs_sdm1: 1, jxs_swd1: 1, jxs_swl1: 1, jxs_snb1: 2, jxs_hwb1: 1, jxs_jys1: 1, jxs_swb1: 4, jxs_drw1: 1, jxs_mda1: 1, jxs_nbs1: 1, jxs_ssi1: 1, jxs_ssw1: 1, jxs_hjk1: 1, jxs_osn1: 2, jxs_brs1: 1, jxs_ssb1: 1, jxs_jyr1: 1, jxs_asb1: 1, jxs_ktx1: 2, jxs_cjb1: 2, jxs_wga1: 1, jxs_cjs1: 2, jxs_nmi1: 2, jxs_gyd1: 1, jxs_gbk1: 1, jxs_gle1: 1, jxs_ghi1: 1, jxs_pgi1: 1, jxs_sdh1: 1, jxs_gks1: 1, jxs_brc1: 2, jxs_sdi1: 1, jxs_bru1: 1, jxs_hyh1: 2, jxs_smk1: 2, jxs_cdb1: 2, jxs_sjr1: 1, jxs_heo1: 1, jxs_nas1: 1, jxs_yij1: 1, jxs_yjb1: 1, jxs_hes1: 2, jxs_cri1: 1, jxs_bdm1: 1, jxs_gyn1: 1, jxs_gyb1: 1, jxs_bdg1: 1, jxs_ys31: 1, jxs_ss31: 1, jxs_dso1: 1, jxs_ssj1: 3, jxs_sb1: 1, jxs_md1: 1, jxs_jm1: 1, jxs_ci1: 1, jxs_bd1: 2, jxs_wc3: 1, jxs_ds1: 2, jxs_gd1: 1, jxs_ss1: 1, jxs_ss2: 1, jxs_sj1: 2, jxs_ys2: 1, jxs_sh1: 2, jxs_sg1: 3, jxs_sp1: 1, jxs_s151: 2, jxs_s159: 4, jxs_s339: 2, jxs_n222: 2, jxs_1060k: 4, jxs_s538: 1, jxs_s564: 1, jxs_tc1: 1, jxs_tc2: 1, jxs_ys1: 1, jxs_1060: 3, jxs_1020: 3, jxs_1020k: 4, jxs_303: 2, jxs_839: 2, jxs_1021: 2, x31: 1, x41: 1, x41s: 1, x41c: 1, x42c: 2, x22: 2, x42: 2, x42s: 2, x43: 3, s31: 3, s41: 4, f22: 2, f22k: 2 };   // 경로 차로 수 (그림 밖으로 잘린 차로 포함)
   const JX2_BOARD = { l: [0.08, 0.113, 0.47, 0.353], r: [0.53, 0.113, 0.92, 0.353] };     // tools/jx_scene2.py boards_vis()
   const jx2Key = (s) => (/^jxs_/.test(s) ? s : 'jx2_' + s);   // v298: 곳마다 그림은 picks 이름 그대로 (jxs_1060_day)
   const jxHas2 = (s) => !!(ICON_PICKS[jx2Key(s) + '_day'] && ICON_PICKS[jx2Key(s) + '_night']);
@@ -8402,6 +8408,31 @@
       br: { 0: { pic: 'jxs_yji2', lanes: [['양재역'], ['수서IC'], ['성남'], ['한남', '대교']], cols: { b: 'p', g: 'p', p: 'p' },
         sign: { r: [['한남대교', '서초IC'], 0, 'ur'] } } },
       boards: { l: null, r: [0.637, 0.139, 0.915, 0.392] }, vy: 0.32, lrow: 0.87, fsk: 1.5 },
+    // v379: 서울 투어 2026-12-20d 낮 화면 둘째 묶음 (에뮬레이터 네이버 앱) — 네이버 화면을 따라 그린 곳
+    { id: 'scj1', gp: true, green: true, at: [37.48402, 127.02591], h: 345, why: "네이버 서초IC '사당역, 예술의전당' 오른쪽 고속도로 출구 (서울 투어 2026-12-20 낮, 경부고속도로 북행): 한남 셋 · 고속터미널 곧게, 초록 1(사당역)이 흰 두 줄·빨강 말뚝 뒤에서 오른쪽으로 굽어 내려감, 왼쪽 방음벽, 판 하나 '사당역 예술의전당 ↗' (위 작은 판 '서초' 뺌)",
+      br: { 0: { pic: 'jxs_scj1', lanes: [['한남'], ['한남'], ['한남'], ['고속', '터미널'], ['사당역']], cols: { b: 'g', g: 'g', p: 'g' },
+        sign: { r: [['사당역', '예술의전당'], 0, 'ur'] } } },
+      boards: { l: null, r: [0.67, 0.143, 0.985, 0.42] }, vy: 0.34, lrow: 0.85, fsk: 1.5 },
+    { id: 'sdg1', gp: true, blue: true, at: [37.471822, 126.982922], h: 159, why: "네이버 사당IC '관악IC' 오른쪽 고가차도 진입 (서울 투어 2026-12-20 낮, 동작대로 남행 사당 쪽): 이수역(유턴) · 남태령 둘 곧게, 분홍 1(강남순환)이 교차로를 건너 오른쪽으로 살짝 휘어 고가로, 파란 갈림 그림 판 하나 '남태령 ↑ · 양재IC 강남순환로 ↶ · 관악IC 강남순환로 ↗' (앱은 판 둘: 남태령 ↑ · 관악IC 강남순환로 ↗)",
+      br: { 0: { pic: 'jxs_sdg1', lanes: [['이수역'], ['남태령'], ['남태령'], ['강남', '순환']], cols: { b: 'p', g: 'p', p: 'p' },
+        sign: { l: [['남태령'], 0, 's'], r: [['관악IC', '강남순환로'], 0, 'ur'] } } },
+      boards: { l: [0.375, 0.13, 0.54, 0.35], r: [0.542, 0.13, 0.705, 0.35] }, vy: 0.34, lrow: 0.905, fsk: 1.5 },
+    { id: 'oru1', gp: true, blue: true, at: [37.497763, 126.847278], h: 51, why: "네이버 오류IC '시흥IC' 오른쪽 방향 (서울 투어 2026-12-20 낮, 서부간선도로에서 남부순환로 쪽): 영등포역 고척교 둘 · 김포공항 곧게, 하늘색 1(시흥IC)이 흰 두 줄·빨강 빗금 뒤에서 오른쪽으로 굽어 나감, 파란 갈림 그림 판 하나 '고척스카이돔 ↑ · 김포공항 남부순환로 ← · 구로IC 남부순환로 →' (앱은 판 둘: 고척스카이돔 ↑ · 구로IC 남부순환로 →, 위 '오류IC' 작은 판 뺌)",
+      br: { 0: { pic: 'jxs_oru1', lanes: [['영등포역', '고척교'], ['영등포역', '고척교'], ['김포공항'], ['시흥IC']], cols: { b: 'b', g: 'b', p: 'b' },
+        sign: { l: [['고척', '스카이돔'], 0, 's'], r: [['구로IC', '남부순환로'], 0, 'h'] } } },
+      boards: { l: [0.66, 0.315, 0.827, 0.555], r: [0.829, 0.315, 0.995, 0.555] }, vy: 0.37, lrow: 0.88, fsk: 1.5 },
+    { id: 'chd1', gp: true, green: true, at: [37.535356, 127.097407], h: 43, why: "네이버 '천호대교, 올림픽대교' 오른쪽 방향 (서울 투어 2026-12-20 낮, 강변북로 동행 올림픽대교북단 앞): 천호대교 넷 곧게, 하늘색 1(올림픽대교)이 흰 빗금 뒤에서 오른쪽 끝으로 갈라져 내려감, 오른쪽 돌 옹벽, 판 둘 '천호대교 ↑' · '올림픽대교 동서울터미널 ↗' (위 '22 올림픽대교 북단' 뺌)",
+      br: { 0: { pic: 'jxs_chd1', lanes: [['천호대교'], ['천호대교'], ['천호대교'], ['천호대교'], ['올림픽', '대교']], cols: { b: 'b', g: 'b', p: 'b' },
+        sign: { l: [['천호대교'], 0, 's'], r: [['올림픽대교', '동서울터미널'], 0, 'ur'] } } },
+      boards: { l: [0.34, 0.16, 0.56, 0.37], r: [0.57, 0.16, 0.825, 0.365] }, vy: 0.36, lrow: 0.855, fsk: 1.5 },
+    { id: 'olb1', gp: true, green: true, at: [37.535919, 127.098075], h: 43, why: "네이버 올림픽대교북단 '올림픽대교' 왼쪽 도로 주행 (서울 투어 2026-12-20 낮, 앞 오른쪽 방향 안내 86 m 뒤): 하늘색 1(올림픽대교)이 왼쪽으로 굽어 올라감, 흰 빗금 섬 오른쪽 천호대교 곧게, 오른쪽 풀밭과 강, 판 둘 '올림픽대교 ↖' · '구리 천호대교 ↗'",
+      br: { 0: { pic: 'jxs_olb1', lanes: [['올림픽대교'], ['천호대교']], cols: { b: 'b', g: 'b', p: 'b' },
+        sign: { l: [['올림픽대교'], 0, 'ur'], r: [['구리', '천호대교'], 0, 'ur'] } } },
+      boards: { l: [0.335, 0.105, 0.545, 0.33], r: [0.56, 0.105, 0.795, 0.33] }, vy: 0.33, lrow: 0.91, fsk: 1.5 },
+    { id: 'sye1', gp: true, green: true, at: [37.530223, 126.951817], h: 57, why: "네이버 '서울역(서부)' 왼쪽 도로 주행 (서울 투어 2026-12-20 낮, 원효대교북단 앞 강변북로에서 나옴): 하늘색 1(서울역)이 노란 선 옆 왼쪽 끝으로 곧게, 가운데 용산 전자상가 곧게, 빗금 섬 오른쪽 강변북로 한남대교는 오른쪽으로 굽어 나감, 초록 갈림 그림 판 하나 '서울역(서부) ↑ · 전자상가 ↗ · 한남대교 ↗' (앱은 판 둘)",
+      br: { 0: { pic: 'jxs_sye1', lanes: [['서울역'], ['용산', '전자상가'], ['강변북로', '한남대교']], cols: { b: 'b', g: 'b', p: 'b' },
+        sign: { l: [['서울역(서부)'], 0, 's'], r: [['전자상가', '한남대교'], 0, 'ur'] } } },
+      boards: { l: [0.46, 0.105, 0.63, 0.385], r: [0.632, 0.105, 0.805, 0.385] }, vy: 0.34, lrow: 0.86, fsk: 1.5 },
   ];
   // v311: 고속도로 갈림 자료(junc_dest)가 없는 일반도로·도시고속도로 자리(탄천IC)는 안내 지점(경로 점)과 그 앞 경로 방향으로 (JX_SPOT gp)
   function jxSpotGuideRow(g) {
