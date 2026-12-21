@@ -24,7 +24,7 @@ apply, load, find0, problems, texts_of = OV['apply'], OV['load'], OV['find'], OV
 
 
 def find(d, o):
-    return find0(d['rows'], o, texts_of(d))
+    return find0(d['rows'], o, texts_of(d), d.get('dirs'))
 STAGES = ['build_cams.py', 'osm_cams.py', 'osm_arrows.py', 'osm_stopline.py', 'cam_fill.py']
 
 fails = []

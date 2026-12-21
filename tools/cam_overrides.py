@@ -54,7 +54,7 @@ def _keys_ok(r, w, n):
     return same(w['limit'], w['kind'], wz) or same(n.get('limit', w['limit']), n.get('kind', w['kind']), n.get('zone', wz))
 
 
-def find(rows, o, texts=None):
+def find(rows, o, texts=None, dirs=None):
     """v215: 한 기둥 짝의 두 줄은 자리·제한·종류가 같아서, was 에 zone(보호구역)·text(설치장소 글, null 이면 글 없음)가 있으면 그것도 맞춘다"""
     w, n = o['was'], o['now']
     spots = [(w['lat'], w['lng'])] + ([(n['lat'], n['lng'])] if 'lat' in n else [])
@@ -66,6 +66,12 @@ def find(rows, o, texts=None):
             continue
         if any(dist_m(r[0], r[1], la, lo) <= NEAR_M for la, lo in spots):
             out.append(i)
+    # v388: 한 기둥 짝의 두 줄이 자리·제한·종류에 글까지 같아지면(글을 뺀 짝 — 안성대로 #17797/#17798) 찍는 방향(dirs[0])으로 가른다
+    if len(out) > 1 and dirs and 'eb' in w:
+        ebs = (w['eb'], n.get('eb', w['eb']))
+        by = [i for i in out if i < len(dirs) and dirs[i] and dirs[i][0] in ebs]
+        if by:
+            out = by
     return out
 
 
@@ -92,7 +98,7 @@ def apply(d, spec=None):
     report = {}
     for o in spec['cams']:
         key = '%s %s' % (o['ver'], o['row'])
-        hit = find(rows, o, texts)
+        hit = find(rows, o, texts, dirs)
         if len(hit) != 1:
             report[key] = 'MISSING' if not hit else 'AMBIGUOUS %s' % hit
             continue
