@@ -81,7 +81,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-403'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-404'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -9243,6 +9243,8 @@
     { at: [37.841696, 127.76563], h: 233, why: "네이버 춘천IC에서 '춘천IC, 원주, 춘천분기점' 방면으로 오른쪽 고속도로 진입 — 카드만, 확대 그림 없음 (t1222g_05_2)" },
     { at: [37.814812, 127.768086], h: 217, why: "네이버 춘천휴게소에서 '춘천' 방면으로 오른쪽 방향 — 카드만, 확대 그림 없음 (t1222g_05_4)" },
     { at: [36.914337, 127.687979], h: 314, why: "네이버 음성교차로에서 '문경, 괴산' 방면으로 오른쪽 방향 — 카드만, 확대 그림 없음 (t1222g_08_3)" },
+    // 전국 투어 2026-12-22h (밤, 구미) — 네이버가 카드만 띄운 한 곳
+    { at: [36.199466, 128.368112], h: 148, why: "네이버 길수교차로에서 '구미, 고아' 방면으로 오른쪽 방향 — 카드만, 확대 그림 없음 (t1222h_03_2)" },
   ];
   function jxNoPicAt(g) {
     if (!g || !nav.pts || !nav.pts.length) return false;
