@@ -3304,6 +3304,107 @@
     return { pass: !bad.length, detail: JSON.stringify({ bad, ...r }) };
   }
 
+  // S232 (v455): 길안내 중 화면의 우리 쪽 칸(아래 띠 · 주행 정보 칸)도 영상 느낌으로 — 자리와 크기는 그대로, 모양만.
+  //   운전자 2026-12-27 '바꿔 줘' ('길안내 중 화면의 아래 띠와 주행 정보 칸도 같은 느낌으로 바꿀까요?'에 대한 답).
+  //   아래 띠는 맨 밑 한 줄 40px 그대로(v282), 보이는 바탕만 떠 있는 유리 알약. 길안내 내용(안내 칸 · 다음 안내 칩 · 경로 막대)의 모양은 그대로여야 한다
+  async function s232() {
+    const t = T(), r = {}, bad = [], q = (x) => document.querySelector(x), app = q('#app'), root = document.documentElement;
+    const keepStyle = app.getAttribute('style'), keepNight = t.store.get('nightMode'), keepAccent = t.store.get('accent');
+    const chk = (k, ok, v) => { r[k] = ok ? 'ok' : v; if (!ok) bad.push(k); };
+    const rect = (e) => (e && !e.hidden && e.getClientRects().length ? e.getBoundingClientRect() : null);
+    const cs = (e, ps) => getComputedStyle(e, ps || null), px = (v) => parseFloat(v) || 0;
+    const rd1 = (v) => Math.round(v * 10) / 10;
+    // 눌리는 것 찾기: 시험 결과 판이 화면을 덮고 있어 그동안만 치운다
+    const hp = q('#harnessPanel');
+    const hit = (x, y) => { const d = hp ? hp.style.display : ''; if (hp) hp.style.display = 'none'; const e = document.elementFromPoint(x, y); if (hp) hp.style.display = d; return e; };
+    const still = document.createElement('style');
+    still.textContent = '#app *, #app *::before, #app *::after { transition: none !important; animation: none !important; }';
+    document.head.appendChild(still);
+    try {
+      app.style.height = '638px'; app.style.width = '804px';
+      window.dispatchEvent(new Event('resize'));
+      softReset();
+      t.setNightMode('off');
+      // 길안내가 아닐 때: 지금 위치 띠는 알약
+      t.renderNav();
+      const road0 = q('#roadName'), r0 = rect(road0);
+      chk('idlePill', !!r0 && px(cs(road0).borderTopLeftRadius) >= r0.height / 2 - 1 && !app.classList.contains('docked'), r0 ? { h: r0.height, rad: cs(road0).borderTopLeftRadius, docked: app.classList.contains('docked') } : 'no road pill');
+      const R = buildNavRoute();
+      await planAndStart(R);
+      const a = pointAt(R, 30);
+      feed(a.p, 10, a.h);
+      t.renderNav(); t.fitColumn();
+      await sleep(60);
+      const ab = app.getBoundingClientRect(), nbEl = q('#navBar'), nb = rect(nbEl);
+      // 1) 자리와 크기는 그대로: 가로 전체 · 맨 밑 · 높이 40px (왼쪽 칸 바닥 계산이 이 높이를 쓴다)
+      chk('barPlace', app.classList.contains('docked') && !!nb && Math.abs(nb.left - ab.left) < 1 && Math.abs(nb.right - ab.right) < 1 && Math.abs(nb.bottom - ab.bottom) < 1 && Math.round(nb.height) === 40,
+        nb ? [rd1(nb.left - ab.left), rd1(ab.right - nb.right), rd1(ab.bottom - nb.bottom), rd1(nb.height)] : 'no bar');
+      // 2) 보이는 바탕은 떠 있는 유리 알약 (::before): 양옆과 바닥을 띄우고, 띠 자체에는 바탕이 없다
+      const bf = cs(nbEl, '::before'), own = cs(nbEl);
+      const pill = { l: px(bf.left), r: px(bf.right), t: px(bf.top), b: px(bf.bottom), rad: px(bf.borderTopLeftRadius), bg: bf.backgroundColor, ownBg: own.backgroundColor, blur: bf.backdropFilter || bf.webkitBackdropFilter || '', pe: bf.pointerEvents };
+      const pillH = nb ? nb.height - pill.t - pill.b : 0;
+      chk('barPill', bf.content !== 'none' && pill.l >= 4 && pill.l <= 10 && pill.r >= 4 && pill.r <= 10 && pill.t === 0 && pill.b >= 3 && pill.b <= 6 && pill.rad >= pillH / 2 - 1 &&
+        (own.backgroundColor === 'rgba(0, 0, 0, 0)' || own.backgroundColor === 'transparent') && pill.bg !== 'rgba(0, 0, 0, 0)' && /blur/.test(pill.blur) && pill.pe === 'none', pill);
+      // 3) 한 줄: 남은 거리 → 도착 → 지금 위치 → 안내 종료, 모두 알약 안. 글자 크기는 줄이지 않는다 (2026-12-03 '글씨가 작아')
+      const kids = ['#nbRemain', '#nbTime', '#nbEta', '#roadName', '#nbEnd'].map((x) => rect(q(x)));
+      const inPill = kids.every((k) => k && k.top >= nb.top - .5 && k.bottom <= nb.bottom - pill.b + .5 && k.left >= nb.left + pill.l && k.right <= nb.right - pill.r);
+      const order = kids.every(Boolean) && kids[0].right <= kids[1].left + 1 && kids[1].right <= kids[2].left + 1 && kids[2].right <= kids[3].left + 1 && kids[3].right <= kids[4].left + 1;
+      const fsz = { meta: px(cs(q('#nbRemain')).fontSize), road: px(cs(q('#roadName')).fontSize), end: px(cs(q('#nbEnd')).fontSize) };
+      chk('barRow', inPill && order && fsz.meta >= 16 && fsz.road >= 14 && fsz.end >= 13, { inPill, order, fsz, kids: kids.map((k) => k && [rd1(k.left), rd1(k.top), rd1(k.width), rd1(k.height)]) });
+      // 4) 지금 위치는 알약 칸, 누르면 버튼판이 열린다. 누르는 자리는 알약 높이 전체
+      const roadEl = q('#roadName'), rr = kids[3], rcs = cs(roadEl);
+      const roadHit = rr ? [hit(rr.left + rr.width / 2, rr.top + 1), hit(rr.left + rr.width / 2, rr.bottom - 1)].every((e) => e && (e === roadEl || roadEl.contains(e))) : false;
+      roadEl.click(); await sleep(80);
+      const trayOpen = !q('#navTray').hidden && visible('#ntCompare');
+      t.closeTray(); await sleep(60);
+      chk('roadPill', !!rr && rr.height >= 34 && px(rcs.borderTopLeftRadius) >= 12 && rcs.backgroundColor !== 'rgba(0, 0, 0, 0)' && rcs.backgroundClip === 'padding-box' && px(rcs.borderTopWidth) >= 3 && roadHit && trayOpen,
+        { h: rr && rr.height, rad: rcs.borderTopLeftRadius, bg: rcs.backgroundColor, clip: rcs.backgroundClip, bw: rcs.borderTopWidth, roadHit, trayOpen });
+      // 5) '안내 종료'는 빨간 알약. 누르는 자리는 알약보다 위아래로 넓지만 화면 모서리까지는 아니다 (잘못 눌러 안내가 끝나지 않게)
+      const endEl = q('#nbEnd'), er = kids[4], ecs = cs(endEl), ex = er.left + er.width / 2;
+      const endHit = { mid: hit(ex, er.top + er.height / 2) === endEl, above: hit(ex, er.top - 3) === endEl, below: hit(ex, er.bottom + 3) === endEl, corner: hit(ab.right - 2, ab.bottom - 2) === endEl, road: hit(rr.right - 4, rr.top + rr.height / 2) === endEl };
+      const red = (ecs.color.match(/\d+/g) || []).map(Number);
+      chk('endPill', px(ecs.borderTopLeftRadius) >= er.height / 2 - 1 && er.height >= 26 && red[0] > 200 && red[1] < 130 && endHit.mid && endHit.above && endHit.below && !endHit.corner && !endHit.road && text('#nbEnd') === '안내 종료',
+        { h: er.height, rad: ecs.borderTopLeftRadius, color: ecs.color, endHit, txt: text('#nbEnd') });
+      // 6) 주행 정보 칸: 자리(오른쪽 아래, 띠 위 22px) · 크기 · 비침은 그대로, 모서리만 더 둥글게. 나침반 줄은 알약 칸, 나침반은 강조 색 동그라미
+      const tripEl = q('.trip'), tr = rect(tripEl), tcs = cs(tripEl), hd = q('.trip > .heading'), hr = rect(hd), hcs = cs(hd), cp = q('.trip .compass'), ccs = cs(cp);
+      const alpha = (c) => { const m = c.match(/rgba?\(([^)]+)\)/); const p = m ? m[1].split(',').map(Number) : []; return p.length === 4 ? p[3] : 1; };
+      const acc = cs(root).getPropertyValue('--fx-ac').trim().toLowerCase();
+      // 크기: 안쪽 여백 · 칸 사이 · 값 칸은 그대로여야 한다 (폭 자체는 값 글자 길이에 따라 달라져 재지 않는다), 높이는 예전(107px)보다 커지지 않는다
+      const st = q('.trip .stat'), pad = [tcs.paddingTop, tcs.paddingRight, tcs.paddingBottom, tcs.paddingLeft].join(' '), gaps = tcs.rowGap + ' ' + tcs.columnGap, stPad = st ? cs(st).paddingLeft : '';
+      chk('tripBox', !!tr && Math.abs((ab.right - tr.right) - 12) <= 1 && Math.abs((nb.top - tr.bottom) - 22) <= 1 && pad === '6px 10px 6px 9px' && gaps === '3px 16px' && stPad === '0px' && tr.height <= 107.5 && px(tcs.borderTopLeftRadius) >= 18 &&
+        alpha(tcs.backgroundColor) < .6 && /blur/.test(tcs.backdropFilter || tcs.webkitBackdropFilter || '') && px(cs(q('.trip .stat .v')).fontSize) >= 15 && px(cs(q('.trip .stat .k')).fontSize) >= 10.5,
+        tr ? { right: rd1(ab.right - tr.right), aboveBar: rd1(nb.top - tr.bottom), w: rd1(tr.width), h: rd1(tr.height), pad, gaps, stPad, rad: tcs.borderTopLeftRadius, bg: tcs.backgroundColor } : 'no trip box');
+      chk('tripHead', !!hr && px(hcs.borderTopLeftRadius) >= hr.height / 2 - 1 && px(hcs.borderBottomWidth) === 0 && hcs.backgroundColor !== 'rgba(0, 0, 0, 0)' && hr.height <= 27 && hr.left >= tr.left + 4 && hr.right <= tr.right - 4 &&
+        ccs.color === 'rgb(255, 255, 255)' && /gradient/.test(ccs.backgroundImage) && acc === '#03c75a',
+        hr ? { h: rd1(hr.height), rad: hcs.borderTopLeftRadius, bb: hcs.borderBottomWidth, bg: hcs.backgroundColor, arrow: ccs.color, badge: ccs.backgroundImage.slice(0, 40), acc } : 'no heading');
+      // GPS 는 그대로 칸 밑 (2026-11-26 'GPS 는 그대로 밑에 두고')
+      const gp = rect(q('.gps'));
+      chk('gpsBelow', !!gp && !q('.trip .gps') && gp.top >= tr.bottom - 1 && gp.bottom <= nb.top + 1, gp ? [rd1(gp.top), rd1(gp.bottom), rd1(tr.bottom), rd1(nb.top)] : 'no gps');
+      // 7) 길안내 내용의 모양은 그대로 (안내 칸 · 경로 막대 위 칸) — 영상 느낌이 번지지 않았다
+      const guide = { panel: cs(q('#navPanel')).borderTopLeftRadius, rsTop: cs(q('.rs-top')).borderTopLeftRadius, turnTr: cs(q('.turn')).transitionProperty, panelSh: /18px/.test(cs(q('#navPanel')).boxShadow) };
+      chk('guideKept', guide.panel === '16px' && guide.rsTop === '8px' && !guide.panelSh, guide);
+      // 8) 밤: 알약 · 칸이 어두운 유리, '안내 종료'는 밝은 빨강
+      t.setNightMode('on');
+      const nbg = cs(nbEl, '::before').backgroundColor, ncol = (cs(endEl).color.match(/\d+/g) || []).map(Number), nlum = (nbg.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+      chk('night', nlum.length === 3 && Math.max(...nlum) < 90 && ncol[0] > 230 && ncol[1] >= 90, { pill: nbg, end: cs(endEl).color });
+      // 9) 강조 색 파랑: 나침반 동그라미가 따라간다
+      t.feel.setAccent('blue');
+      const blue = cs(cp).backgroundImage;
+      chk('accentBadge', /36, 120, 242|59, 140, 255|2478f2|3b8cff/i.test(blue), blue.slice(0, 80));
+    } finally {
+      t.feel.setAccent(keepAccent === 'blue' ? 'blue' : 'green');
+      t.setNightMode(keepNight === 'on' || keepNight === 'off' ? keepNight : 'auto');
+      try { t.closeTray(); } catch (e) { /* */ }
+      t.endNav(); t.renderNav();
+      if (keepStyle == null) app.removeAttribute('style'); else app.setAttribute('style', keepStyle);
+      window.dispatchEvent(new Event('resize'));
+      t.fitColumn();
+      still.remove();
+      softReset();
+    }
+    return { pass: !bad.length, detail: JSON.stringify({ bad, ...r }) };
+  }
+
   const SCENARIOS = [
     { id: 'S1', name: 'S1 section enforcement', fn: s1 },
     { id: 'S2', name: 'S2 direction filtering', fn: s2 },
@@ -3440,7 +3541,7 @@
     { id: 'S139', name: "S139 Naver-checked driver spots look like normal cameras (v208, driver: '운전자 신고 신호 과속 단속 이라고 파란 글씨로 나오는데 … 네이버 지도는 신호 과속 이라고만 표기 하는데'); route line and turn arrow thicker with zoom and a black outline (v208, '여기도 네이버지도처럼 약간 두껍게', '검정색 테두리로 통일하자'): rows with flag 2 read '신호·과속단속' / '이동식단속' with the red (or real-mobile blue) card, sign and voice of normal cameras, flag 4 makes a child zone, /check finds count as checked, unchecked rows keep '운전자 신고 …' in blue; in the data all 20 rows are checked (v210); the route width grows with zoom (9 → 14 → 17 px at 15/17/18) under a black casing 4 px wider, and the arrow's rim is black", fn: s139 },
     { id: 'S140', name: "S140 arrival like Naver (v209, driver '네이버 지도 보면은 도착지점 거의 도착할 때 화살표로 알려 주잖아', '도착 건물에만 나오면 될 거 같아 화살표로 들어가는 것까지 표기 해 주면 좋을 것 같다'): the last turn before the goal stays its own row (row 2 shows ↰ with its distance, then the goal pin); from where the route ends a thick white arrow with a black outline goes into the building instead of the dotted line, and the goal distance counts to the building; with no turn left, the row says which side the building is on ('목적지 · 왼쪽/오른쪽' with an arrow-and-pin icon); a walk from a parking entrance keeps the dots; v246 (driver at 더샵강동센트럴시티오피스텔: the straight arrow cut through the apartment blocks): the arrow into the building is at most 20 m, then dots to the pin", fn: s140 },
     { id: 'S141', name: "S141 arrow size has a limit (v211, driver '저 확대한다고해서 저화살표가 계속 커지는게 아니고 어느정도 한계가 있다고봐야 해 크기가 너무 커져도 이상해져버리니까'): route line and arrows stop growing at zoom 18 (16px); on the GL map the arrow head is sized for the GL scale (it was drawn twice as big as meant); an arrow that was removed stays hidden even if the map puts it back; a last turn just before the route end joins the building arrow into one arrow (all arrows go away on arrival); a short stretch after the last turn still points the head the way you turn", fn: s141 },
-    { id: 'S142', name: "S142 wider trip card and a gap above the speed (v212, driver '너무 붙어있는 느낌이라 조금 와이드하게 UI 개선해주고 속도도 조금 갭을 줘'): the bottom-left glass card is wider with even cells and a thin line under the compass row; on a wide screen the big speed sits the card's height plus 18 px above it (it used to touch the card), and only the speed hides when the drawer or report button reaches it", fn: s142 },
+    { id: 'S142', name: "S142 wider trip card and a gap above the speed (v212, driver '너무 붙어있는 느낌이라 조금 와이드하게 UI 개선해주고 속도도 조금 갭을 줘'): the bottom-left glass card is wider with even cells and the compass row set apart (a thin line under it; since v455 a pill of its own); on a wide screen the big speed sits the card's height plus 18 px above it (it used to touch the card), and only the speed hides when the drawer or report button reaches it", fn: s142 },
     { id: 'S143', name: "S143 old driver reports checked on Naver both ways (v213): 용구대로 60 (row 21232) moves to Naver's northbound point and faces north, without the old '보정역→구성역' place text; 남북대로 80 (row 19618) is a rear camera like Naver; a missing 신호·과속 50 on 비룡로 (남양주 화도) is added as a checked spot; 신갈JC has one 이동식 110 spot, moved 210 m north to Naver's point in v214", fn: s143 },
     { id: 'S144', name: "S144 report's nearby cameras say where each came from (v215, keys 2026-11-24: an 울산 report listed the driver's own 놓침 spot, limit 0 and no direction, and the admin page showed it as a real camera '과속 제한 모름'): src 'cam' for police fixed cameras, 'mobile' for box and mobile points, 'spot' for spots the app adds, with who ('mine' this car, 'driver' driver or shared spot, 'crowd') and nv for Naver-checked", fn: s144 },
     { id: 'S145', name: "S145 single-pole camera pairs follow their place text (v216): in 184 pairs the two records swap directions so each direction matches its own 'A→B' text (lane point moves with the direction); 6 pairs stay as before (5 where the two records differ in school or elder zone, until Naver shows which way the zone is, and 6741/6742)", fn: s145 },
@@ -3501,6 +3602,7 @@
     { id: 'S219', name: "S219 the nine other places on the driver's own roads and 송파IC '송파' show the picture traced from Naver at that place (v443, driver 2026-12-26 '지금 돌려'): 성남IC, 판교IC, 팔당대교IC, 하남IC, 하남분기점 ×2, 신갈분기점, 평촌IC, 여수사거리 — day and night picture in Naver's lane colour, lane names, sign boards (drawn arrow boards, two small extra boards, four ↓), exit tabs; 송파IC has no picture when the route does not go on to 위례", fn: s219 },
     { id: 'S231', name: "S231 the going-side board is enlarged where Naver draws it tiny (v453, driver 2026-12-27 '가는 쪽 판 키우기': boards follow Naver's position and size, so far-away boards left the going-side name at 4.5–7.9 px): at fourteen places (서울교 · 녹사평역 · 탄천IC · 양화대교북단 · 성산대교북단 · 장안지하차도 · 중랑교 · 가양대교북단 · 반포 고가 옆길 둘, and since v454 성수대교북단 둘 · 성수대교남단 · 양화교 '김포공항, 행주대교') only the going-side board (sign flag gb) is larger than Naver's — exactly one per card, text at least 8.6 px, nothing spills out of it, it stays inside the picture, covers no text, number or arrow of the other boards and plates, is drawn above them and is not dimmed; the other boards keep Naver's size", fn: s231 },
     { id: 'S230', name: "S230 the recording's look in the real app (v452, driver 2026-12-26 sent a screen recording '이런느낌의 UI 가능?', then '내가 말한거 반영을 안한건가..?'): settings pick lists are sliding segmented buttons that still drive the select and its onchange (night map, route option) and follow the moon button, accent colour green/blue is remembered, pill switch with a glass thumb while pressed, − / + stepper, round sheets and map buttons; a hand-made day↔night change sweeps top to bottom but changes at once on the test page, while driving 20 km/h+, and when day/night stays the same", fn: s230 },
+    { id: 'S232', name: "S232 the recording's look on the driving screen (v455, driver 2026-12-27 '바꿔 줘' to '길안내 중 화면의 아래 띠와 주행 정보 칸도 같은 느낌으로 바꿀까요?'): the bottom bar keeps its place and size (full-width row, 40 px, at the very bottom — v282) but shows as a floating glass pill with the current-road pill and a red pill 안내 종료 whose touch area spans the pill, not the screen corner; the trip box keeps its place, size and translucency with rounder corners and an accent compass badge; guidance content (turn panel, route strip) keeps its own shape", fn: s232 },
     { id: 'S225', name: "S225 개화지하차도: the two guides at the same point show their own picture traced from Naver (v449, driver 2026-12-26 '이어서 해 줘') — left two lanes into the underpass, middle two lanes beside it, bus-lane words, four sign boards", fn: s225 },
     { id: 'S224', name: "S224 ten more places (Daejeon, Daegu, Suncheon, Busan, Changnyeong, Hamyang, Seoul) show the picture traced from Naver at that very place (v448, driver 2026-12-26 '이어서 해 줘') — day and night picture in Naver's lane colour (창녕분기점 in two colours), lane names, sign boards, exit strips", fn: s224 },
     { id: 'S221', name: "S221 sign boards and exit-number plates follow Naver's screen at that place (v450, driver 2026-12-26 '모든 분기점이나 알려주는 그림이 맞는지도 대조해줘야 해'; every picture card was compared with Naver, 264 places fixed): 하남분기점 — the left board stacks its names and holds the blue '서울양양 60' cell under them; 판교분기점 — board text at least 17 px (driver 12/3 '글씨가 작아': text size before shields); 서하남교차로 — a row holding only the shield; 서용인분기점 — two plates with the number cell flush at the outer end, nothing clipped; 양재IC — the plate spans the board; 여수사거리 — one small far board; 팔탄분기점 · 마성IC — side-by-side plates keep readable text (the left plate grows leftwards instead of shrinking to 5 px); nothing spills out of any board", fn: s221 },
@@ -7657,7 +7759,7 @@
       t.checkTripCover();
       await new Promise((ok) => setTimeout(ok, 80));
       const cs = getComputedStyle(trip), tr = trip.getBoundingClientRect();
-      r.a = { colGap: cs.columnGap, w: Math.round(tr.width), line: getComputedStyle(head).borderBottomStyle, tripH: app.style.getPropertyValue('--trip-h'), h: Math.round(trip.offsetHeight) };
+      r.a = { colGap: cs.columnGap, w: Math.round(tr.width), line: getComputedStyle(head).borderBottomStyle, pill: getComputedStyle(head).backgroundColor !== 'rgba(0, 0, 0, 0)' && parseFloat(getComputedStyle(head).borderTopLeftRadius) >= 10, tripH: app.style.getPropertyValue('--trip-h'), h: Math.round(trip.offsetHeight) };
       r.wide = innerWidth >= 1000;
       if (r.wide) {
         const sr = sb.getBoundingClientRect(), fbr = document.querySelector('.fbcorner').getBoundingClientRect();
@@ -7683,7 +7785,7 @@
     r.after = { speed: app.classList.contains('speed-covered'), trip: app.classList.contains('fb-covered') };
     const a = r.a || {}, b = r.b || {}, c1 = r.c1 || {}, c2 = r.c2 || {};
     // v263 (운전자 '표는 좀 작게, 조금 투명하게 blur'): 주행 기록 카드는 오른쪽 아래 작은 유리 (칸 사이 16px, 폭 140px 넘게), 가림 표시는 왼쪽 아래 '의견' 버튼(fb-covered)
-    const ok = a.colGap === '16px' && a.w >= 140 && a.line === 'solid' && a.tripH === a.h + 'px' &&
+    const ok = a.colGap === '16px' && a.w >= 140 && (a.line === 'solid' || a.pill) /* v455: 나침반 줄은 가는 줄 대신 알약 칸으로 갈라 놓는다 */ && a.tripH === a.h + 'px' &&
       (!r.wide || (b.shown && b.bottomGap >= 40 && b.clearFb && c1.speed && !c1.trip && c2.speed && c2.trip)) &&   // v286: '의견'이 다시 왼쪽 아래 — 왼쪽 칸이 내려와 닿으면 가림 표시
       !r.after.speed && !r.after.trip;
     return { pass: !!ok, detail: JSON.stringify(r) };
