@@ -87,7 +87,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-460'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-461'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -14319,6 +14319,12 @@
   };
   // 하단 위치 띠를 누르면 버튼이 올라온다
   $('#roadName').addEventListener('click', toggleTray);
+  // v461: 지금 위치 칸을 좁혀 양옆에 생긴 빈자리도 전처럼 버튼판을 연다 (누르는 자리는 v460 까지와 같다). 남은 거리 글자와 띠 양 끝은 아니다
+  $('#navBar').addEventListener('click', (e) => {
+    if (e.target !== e.currentTarget || getComputedStyle($('#roadName')).pointerEvents === 'none') return;   // 경로 고르기 카드가 떠 있는 동안은 칸이 숨고 눌리지도 않는다
+    const l = $('#nbVia').hidden ? $('#nbEta') : $('#nbVia');
+    if (e.clientX > l.getBoundingClientRect().right && e.clientX < $('#nbEnd').getBoundingClientRect().left) toggleTray();
+  });
   $('#ntCompare').onclick = () => { closeTray(); if (nav.active && nav.dest) planRoute(nav.dest, 'compare'); };
   $('#ntReroute').onclick = () => { closeTray(); if (nav.active && nav.dest) planRoute(nav.dest, 'manual'); };
   $('#ntVia').onclick = () => {

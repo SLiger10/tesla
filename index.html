@@ -2782,15 +2782,22 @@
      · '안내 종료': 오른쪽 끝에서 36px 안쪽으로 들이고 116x32 로 키웠다 (v455 는 80x28, 끝에서 10px). 누르는 자리는 띠 높이 전체(40px) · 양옆 8px 더.
        지금 위치 칸은 그만큼 짧아진다
      · 경유지가 있으면 남은 거리 옆에 주황 '경유지 넘어가기' (운전자 '경유 표시가 안보이고 다음 안내 누를 수 있게 해주고') — 네이버의 '이번 경유지 넘어가기' */
+  /* v461 (운전자 2026-12-28 '현재 위치 폭 줄이고 왼쪽 조금 갭 더 늘려줘볼래'): 지금 위치 칸은 남는 자리를 다 채우지 않고 400px(--loc-w), 화면 가운데에 둔다 (버튼판도 가운데에서 열린다).
+     · 왼쪽 글자와는 12px → 적어도 28px, 보통 75~95px. 띠 왼쪽 여백은 16 → 36px 로 오른쪽과 같다
+     · 자리가 모자라면(긴 글자 · 경유지 버튼 · 좁은 화면) 칸 오른쪽의 빈자리(::after)가 먼저 8px 까지 줄고, 그다음에 칸이 줄어든다
+     · 칸 양옆의 빈자리를 눌러도 전처럼 버튼판이 열린다 (app.js — 좁아진 것은 보이는 모양만). 띠가 누름을 받으므로 뒤의 지도가 눌리지 않는다 */
   #app.tesla.docked .navbar.on {
-    padding: 0 36px 0 16px;
+    --loc-w: 400px;
+    padding: 0 36px; pointer-events: auto;
     background-color: var(--nv-glass); background-image: var(--nv-sheen); -webkit-backdrop-filter: var(--nv-blur); backdrop-filter: var(--nv-blur);
     box-shadow: inset 0 1.5px 1px var(--fx-edge), 0 -1px 0 var(--nv-glass-edge), 0 -4px 14px var(--fx-sh);
   }
-  #app.tesla.docked .nb-meta #nbEta { margin-right: 12px; }
+  #app.tesla.docked .navbar.on::after { content: ''; order: 2; flex: 0 1000 calc(50% - var(--loc-w) / 2 - 116px); min-width: 8px; }   /* 116px = '안내 종료' 너비 */
+  #app.tesla.docked .nb-meta #nbEta { margin-right: 28px; }
+  #app.tesla.docked .nb-meta:has(+ .nb-via:not([hidden])) #nbEta { margin-right: 12px; }
   /* 지금 위치 칸: 보이는 알약은 30px, 누르는 자리는 띠 높이 전체(40px) — 위아래 5px 은 비치는 테두리로 남겨 바탕만 안쪽에 칠한다 */
   #app.tesla.docked .navbar.on .road {
-    height: 100%; padding: 0 10px 0 14px; margin-right: 8px; border: solid transparent; border-width: 5px 0; border-radius: 15px / 20px;
+    flex: 0 1 var(--loc-w); height: 100%; padding: 0 10px 0 14px; margin: 0 0 0 auto; border: solid transparent; border-width: 5px 0; border-radius: 15px / 20px;
     background: var(--fx-ctl) padding-box; box-shadow: inset 0 1px 2px var(--fx-inset);
     transition: transform .4s var(--fx-sp), background-color .2s;
   }
@@ -2804,15 +2811,21 @@
   #app.tesla.docked .nb-meta button:active { transform: scale(.95); background-color: var(--fx-end-ring); }
   .nb-via { display: none; }
   #app.tesla.docked .navbar.on .nb-via:not([hidden]) {
-    display: inline-flex; align-items: center; position: relative; order: 1; flex: none; height: 30px; margin: 0 8px 0 0; padding: 0 13px; border: 0; border-radius: 15px;
+    display: inline-flex; align-items: center; position: relative; order: 1; flex: none; height: 30px; margin: 0 28px 0 0; padding: 0 13px; border: 0; border-radius: 15px;
     font: inherit; font-size: 14px; font-weight: 800; white-space: nowrap; cursor: pointer; pointer-events: auto;
     color: var(--fx-via); background: var(--fx-via-bg); box-shadow: inset 0 0 0 1px var(--fx-via-ring);
     transition: transform .4s var(--fx-sp), background-color .2s;
   }
   #app.tesla.docked .navbar.on .nb-via::after { content: ''; position: absolute; inset: -5px -4px; }   /* 누르는 자리: 띠 높이 전체 */
   #app.tesla.docked .navbar.on .nb-via:active { transform: scale(.95); background-color: var(--fx-via-ring); }
-  @media (max-width: 700px) {   /* 좁은 화면: 띠 오른쪽 끝 여백과 버튼 너비를 줄여 한 줄에 들인다 */
-    #app.tesla.docked .navbar.on { padding-right: 8px; }
+  @media (max-width: 700px) {   /* 좁은 화면: 띠 양 끝 여백과 간격 · 버튼 너비를 줄여 한 줄에 들인다 (v460 까지와 같은 모양) */
+    #app.tesla.docked .navbar.on { padding: 0 8px 0 16px; }
+    #app.tesla.docked .navbar.on::after { flex-basis: 8px; }
+    #app.tesla.docked .nb-meta #nbEta { margin-right: 12px; }
+    #app.tesla.docked .navbar.on .nb-via:not([hidden]) { margin-right: 8px; }
+  }
+  @media (max-width: 560px) {   /* 휴대폰 세로: 경유지가 있는 동안 남은 시간 · 도착 시각은 뺀다 (도착 시각은 오른쪽 경로 막대에도 있다) — 다 넣으면 '안내 종료'가 화면 밖으로 밀렸다 */
+    #app.tesla.docked .nb-meta:has(+ .nb-via:not([hidden])) #nbTime, #app.tesla.docked .nb-meta:has(+ .nb-via:not([hidden])) #nbEta { display: none; }
     #app.tesla.docked .nb-meta button { min-width: 0; padding: 0 12px; }
   }
   /* 길안내가 아닐 때의 지금 위치 띠: 알약 */
@@ -3321,8 +3334,8 @@
 <div id="fxAurora" aria-hidden="true"></div>
 
 <!-- 버전을 붙여 새 index.html 이 예전 app.js(브라우저 캐시)와 섞여 로딩되지 않게 한다. 배포 때마다 올린다. -->
-<script src="icons.js?v=2026.11.16-460"></script>
-<script src="img/ai/picks.js?v=2026.11.16-460"></script>
-<script src="app.js?v=2026.11.16-460"></script>
+<script src="icons.js?v=2026.11.16-461"></script>
+<script src="img/ai/picks.js?v=2026.11.16-461"></script>
+<script src="app.js?v=2026.11.16-461"></script>
 </body>
 </html>

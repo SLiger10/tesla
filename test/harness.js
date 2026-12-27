@@ -3421,6 +3421,7 @@
   //   (2) '안내 종료'는 116x32 이상 · 오른쪽 끝에서 28px 넘게 안쪽 · 누르는 자리는 띠 높이 전체. 지금 위치 칸은 그만큼 짧다
   //   (3) 경유지가 있으면 지도에 경유 핀 하나, 아래 띠에 주황 '경유지 넘어가기' — 분기 그림 때 목적지 줄이 숨어도 그대로 보이고, 누르면 경유지 없이 경로를 다시 찾는다
   //   (4) 음량 칸은 카드 없이 유리 캡슐 하나 (비치는 바탕 + 뒤 흐림 · 흰 채움 · 크기를 따라가는 스피커 그림 · 손잡이 없음). 쓰는 법과 글자 크기는 그대로
+  //   (5) v461 (운전자 2026-12-28 '현재 위치 폭 줄이고 왼쪽 조금 갭 더 늘려줘볼래'): 지금 위치 칸은 400px · 화면 가운데, 왼쪽 글자와 28px 넘게 떨어진다. 칸 양옆 빈자리를 눌러도 전처럼 버튼판이 열린다
   async function s233() {
     const t = T(), r = {}, bad = [], q = (x) => document.querySelector(x), app = q('#app');
     const keepStyle = app.getAttribute('style'), keepNight = t.store.get('nightMode'), keepVol = t.prefs.vol;
@@ -3540,6 +3541,37 @@
       const nbg = rgba(cs(nbEl).backgroundColor), ncol = rgba(cs(endEl).color);
       chk('night', Math.max(nbg[0], nbg[1], nbg[2]) < 90 && nbg[3] > .5 && ncol[0] > 230 && ncol[1] >= 90 && /255, 255, 255/.test(cs(fill).backgroundImage + cs(fill).backgroundColor),
         { bar: cs(nbEl).backgroundColor, end: cs(endEl).color, fill: (cs(fill).backgroundImage + ' ' + cs(fill).backgroundColor).slice(0, 100) });
+      // (5) 지금 위치 칸: 지금 차 화면 폭(1010)과 예전 폭(804)에서 보통 글자(a) · 긴 글자(b) · 긴 글자에 경유지까지(c). 자리가 모자라면 오른쪽 빈자리 → 칸 순으로 줄고 아무것도 겹치지 않는다
+      t.setNightMode('off'); t.closeTray(); await sleep(230);
+      const size = async (w, h) => { app.style.width = w + 'px'; app.style.height = h + 'px'; window.dispatchEvent(new Event('resize')); t.fitColumn(); await sleep(60); };
+      const put = (a1, b1, c1) => { q('#nbRemain').textContent = a1; q('#nbTime').textContent = b1; q('#nbEta').textContent = c1; };
+      const lay = () => {
+        const A = app.getBoundingClientRect(), rm = rect(q('#nbRemain')), L = rect(viaEl) || rect(q('#nbEta')), p = rect(roadEl), e = rect(endEl);
+        return { pill: rd1(p.width), left: rd1(p.left - L.right), right: rd1(e.left - p.right), mid: rd1((p.left + p.right) / 2 - (A.left + A.right) / 2), edge: [rd1(rm.left - A.left), rd1(A.right - e.right)] };
+      };
+      const g = {};
+      for (const [w, h] of [[1010, 809], [804, 638]]) {
+        await size(w, h);
+        t.nav.via = []; t.renderNav();
+        put('12.4km', '27분', '01:52 도착'); g[w + 'a'] = lay();
+        put('123.4km', '1시간 48분', '12:48 도착'); g[w + 'b'] = lay();
+        t.nav.via = [{ name: '시험 경유지', lat: W.lat, lng: W.lng }]; t.renderNav();
+        put('123.4km', '1시간 48분', '12:48 도착'); g[w + 'c'] = lay();
+        t.nav.via = []; t.renderNav();
+      }
+      chk('locPill', Object.values(g).every((x) => x.left >= 27.5 && x.right >= 7.5 && x.pill <= 400.5 && Math.abs(x.edge[0] - 36) < 1 && Math.abs(x.edge[1] - 36) < 1) &&
+        g['1010a'].pill >= 399 && Math.abs(g['1010a'].mid) <= 1 && g['1010a'].left >= 60 && g['1010b'].pill >= 399 && g['1010c'].pill >= 370 && g['804a'].pill >= 350 && g['804b'].pill >= 300 && g['804c'].pill >= 180, g);
+      // 칸 양옆 빈자리도 버튼판을 연다 (v460 까지 칸이 있던 자리). 남은 거리 글자와 띠 양 끝은 아니고, 띠가 누름을 받으므로 뒤의 지도가 눌리지 않는다
+      await size(1010, 809);
+      const nb2 = rect(nbEl), p2 = rect(roadEl), t2 = rect(q('#nbEta')), yy = nb2.top + nb2.height / 2, taps = {};
+      const tapAt = async (k, x) => { t.closeTray(); await sleep(230); const e = hit(x, yy); e.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: x, clientY: yy })); taps[k] = (e === nbEl ? 'bar' : e.id || e.tagName) + (q('#navTray').hidden ? '' : '+tray'); };
+      await tapAt('gapL', p2.left - 10); await tapAt('gapR', p2.right + 20); await tapAt('text', t2.left + 8); await tapAt('edgeL', nb2.left + 4); await tapAt('edgeR', nb2.right - 4);
+      t.closeTray(); await sleep(230);
+      const card = q('#routeCard'), card0 = card.hidden; card.hidden = false; await tapAt('underCard', p2.left - 10); card.hidden = card0;   // 경로 고르기 카드가 떠 있는 동안은 눌리지 않는다
+      chk('locTap', taps.gapL === 'bar+tray' && taps.gapR === 'bar+tray' && taps.text === 'nbEta' && taps.edgeL === 'bar' && taps.edgeR === 'bar' && !/tray/.test(taps.underCard) && t.nav.active, taps);
+      // 휴대폰 세로(560px 이하)에서 경유지가 있으면 남은 시간 · 도착 시각을 뺀다 ('안내 종료'가 화면 밖으로 밀리던 것). 시험 창은 넓어 규칙이 있는지만 본다
+      const media = [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch (e) { return []; } }).filter((x) => x.media && /max-width:\s*560px/.test(x.media.mediaText));
+      chk('phoneVia', media.some((m) => [...m.cssRules].some((x) => /#nbTime/.test(x.selectorText) && /#nbEta/.test(x.selectorText) && /nb-via/.test(x.selectorText) && x.style.display === 'none')), media.length + ' media rules');
     } finally {
       t.volSet(keepVol == null ? 1 : keepVol, true);
       t.setNightMode(keepNight === 'on' || keepNight === 'off' ? keepNight : 'auto');
@@ -4087,7 +4119,7 @@
     { id: 'S231', name: "S231 the going-side board is enlarged where Naver draws it tiny (v453, driver 2026-12-27 '가는 쪽 판 키우기': boards follow Naver's position and size, so far-away boards left the going-side name at 4.5–7.9 px): at fifteen places (서울교 · 녹사평역 · 탄천IC · 양화대교북단 · 성산대교북단 · 장안지하차도 · 중랑교 · 가양대교북단 · 반포 고가 옆길 둘, since v454 성수대교북단 둘 · 성수대교남단 · 양화교 '김포공항, 행주대교', and since v456 목동교, where the board is raised above the gantry because it cannot grow in its place) only the going-side board (sign flag gb) is larger than Naver's — exactly one per card, text at least 8.6 px, nothing spills out of it, it stays inside the picture, covers no text, number or arrow of the other boards and plates, is drawn above them and is not dimmed; the other boards keep Naver's size", fn: s231 },
     { id: 'S230', name: "S230 the recording's look in the real app (v452, driver 2026-12-26 sent a screen recording '이런느낌의 UI 가능?', then '내가 말한거 반영을 안한건가..?'): settings pick lists are sliding segmented buttons that still drive the select and its onchange (night map, route option) and follow the moon button, accent colour green/blue is remembered, pill switch with a glass thumb while pressed, − / + stepper, round sheets and map buttons; a hand-made day↔night change sweeps top to bottom but changes at once on the test page, while driving 20 km/h+, and when day/night stays the same", fn: s230 },
     { id: 'S232', name: "S232 the recording's look on the driving screen (v455, driver 2026-12-27 '바꿔 줘' to '길안내 중 화면의 아래 띠와 주행 정보 칸도 같은 느낌으로 바꿀까요?'): the bottom bar keeps its place and size (full-width row, 40 px, at the very bottom — v282) but is a glass bar (v455 drew it as a floating pill; v457 docked it again) with the current-road pill and a red pill 안내 종료 whose touch area is not the screen corner; the trip box keeps its place, size and translucency with rounder corners and an accent compass badge; guidance content (turn panel, route strip) keeps its own shape", fn: s232 },
-    { id: 'S233', name: "S233 bottom bar docked again, bigger 안내 종료, waypoint pin and 경유지 넘어가기, Apple-like glass volume (v457, driver 2026-12-27 '경유 표시가 안보이고 다음 안내 누를 수 있게 해주고 안내 종료가 오른쪽 끝에 있어서 누르기가 쉽지 않네 주소를 조금 줄이던가 해주고 하단바는 전으로 붙이고 디자인은 그대로 살려 줘 … 음량 쪽 디자인도 리퀴드글래스 처럼 … 애플 느낌'): the bar is flush with the bottom and sides (no floating pill) and keeps its glass; 안내 종료 is at least 116x32, more than 28 px in from the right edge, pressable over the whole bar height; with a waypoint the map carries one 경유 pin and the bar an orange 경유지 넘어가기 that stays during junction time and, pressed, re-plans without the waypoint; the volume box is a card-less frosted capsule with a white fill and a speaker glyph that follows the level, same handling and text size", fn: s233 },
+    { id: 'S233', name: "S233 bottom bar docked again, bigger 안내 종료, waypoint pin and 경유지 넘어가기, Apple-like glass volume (v457, driver 2026-12-27 '경유 표시가 안보이고 다음 안내 누를 수 있게 해주고 안내 종료가 오른쪽 끝에 있어서 누르기가 쉽지 않네 주소를 조금 줄이던가 해주고 하단바는 전으로 붙이고 디자인은 그대로 살려 줘 … 음량 쪽 디자인도 리퀴드글래스 처럼 … 애플 느낌'): the bar is flush with the bottom and sides (no floating pill) and keeps its glass; 안내 종료 is at least 116x32, more than 28 px in from the right edge, pressable over the whole bar height; with a waypoint the map carries one 경유 pin and the bar an orange 경유지 넘어가기 that stays during junction time and, pressed, re-plans without the waypoint; the volume box is a card-less frosted capsule with a white fill and a speaker glyph that follows the level, same handling and text size; v461 (driver 2026-12-28 '현재 위치 폭 줄이고 왼쪽 조금 갭 더 늘려줘볼래'): the location pill is 400 px in the middle of the screen, at least 28 px from the text on its left, and the empty bar on both sides of it still opens the button tray", fn: s233 },
     { id: 'S234', name: "S234 voice guidance levels 없음 · 최소 · 중간 · 많음 (v459, driver 2026-12-27 '안내 멘트 너무 많이 알려주는데 없음 - 최소 - 중간 - 많음 식으로 좀 해줘 뭔가 지금은 많음인거 같긴 해'): the same 6 km drive at 90 km/h (speed camera at 1.5 km, right turn at 3.5 km, destination) speaks start + camera + 1 km + 300 m + at the turn + arrival at 많음 (= v458), drops the 1 km prompt at 중간, speaks each turn once (300 m) and no start line at 최소, and at 없음 says nothing — the camera still alerts by beep, turns/start/arrival make no substitute beep; sentences are identical at every level; a turn that never got its 300 m prompt is spoken once at the turn at 최소; the settings pick list replaces the 음성 안내 switch and drives prefs/storage/chips", fn: s234 },
     { id: 'S236', name: "S236 settings in tabs and a UI size setting (v459, driver 2026-12-27 '지금도 뭔가 시원해서 좋은데 그냥 UI 크기 설정할 수 있게 설정에 넣어주고 설정쪽 너무 스크롤 내려서 보는건 못찾을 수 있으니까 좀 좋은 스타일로다가 잘 보여줘봐'): a tab list on the left (name + what is inside) and only the chosen tab's groups on the right, every control lives in exactly one tab, user tabs need no scrolling, the close button is always at the top right, 내 신고 only with the operator token and 개발자 only with the dev menu, the last tab is remembered; the sheet is see-through glass that blurs the map itself and picked things (tab, segment thumb, talk chip, car icon) are neutral bright pieces, not accent-coloured, with a differently coloured round icon per tab (driver 2026-12-27 '초록색 기반보다는 음.. 애플느낌 … 자연스러운걸로'); the search, trip log and written feedback windows wear the same glass by day and night, with the head and the close button fixed while the list scrolls and no green anywhere (v460, driver '바꿔 줘'); UI 크기 기본 · 크게 · 더 크게 — unframed it stores the choice and goes to zoom.html (settings reopen on 화면), framed it asks the frame in place for 크게 ↔ 더 크게, and 기본 clears the stored value and reopens the app outside the frame; zoom.html and the head script of index.html share the same sizes and limits", fn: s236 },
     { id: 'S225', name: "S225 개화지하차도: the two guides at the same point show their own picture traced from Naver (v449, driver 2026-12-26 '이어서 해 줘') — left two lanes into the underpass, middle two lanes beside it, bus-lane words, four sign boards", fn: s225 },
