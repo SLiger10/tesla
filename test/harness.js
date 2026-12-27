@@ -1109,6 +1109,8 @@
   //   다른 판 · 이름 띠의 글 · 번호 · 화살표를 덮지 않고(옆 판의 빈 가장자리만 덮는다) 다른 판 위에 그려지며 흐리게 하지 않는다. 가는 쪽이 아닌 판의 칸은 네이버 그대로
   //   v454 넷 더 (같은 일의 둘째 묶음 — v450 전부터 가는 쪽 판이 작던 곳): 성수대교북단 '한남대교, 용비교, 강변북로(천호대교)' 그림 둘 5.8 → 9.4px · 성수대교남단 '동부간선도로, 성수대교' 7.9 → 8.6px ·
   //   양화교교차로 지나 '김포공항, 행주대교' 7.9 → 9.4px
+  //   v456 하나 더 (운전자 2026-12-27 '올려서 키우기'): 목동교 '서부간선도로, 성산대교' — 가는 쪽 판은 문형의 넷째 작은 판(3.4px)이라 제자리에서는 옆 판을 덮어야 커진다.
+  //   문형 위에 큰 판으로 올렸다 (10.1px). 문형의 작은 판 넷은 네이버 그대로 — 올린 판은 그 판들보다 위에 있고 하나도 가리지 않는다 (목록 여섯째 값 'up')
   async function s231() {
     const t = T(), r = {}, bad = [], q = (x) => document.querySelector(x), qa = (x) => [...document.querySelectorAll(x)];
     const R = (e) => e.getBoundingClientRect(), vis = (e) => !!e && e.getClientRects().length > 0 && R(e).width > 0;
@@ -1116,17 +1118,18 @@
     const fs = (e) => +parseFloat(getComputedStyle(e).fontSize).toFixed(1);
     const inside = (e) => { const b = R(e); return [...e.children].every((c) => { const p = R(c); return !p.width || !p.height || (p.left >= b.left - 0.5 && p.right <= b.right + 0.5 && p.top >= b.top - 0.5 && p.bottom <= b.bottom + 0.5); }) && e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1; };
     const hit = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
-    // [그림, 시험 경로, 안내 글, 가는 쪽 판의 글, 안내 지점 몇 m 앞에서 보나 (없으면 100)]
+    // [그림, 시험 경로, 안내 글, 가는 쪽 판의 글, 안내 지점 몇 m 앞에서 보나 (없으면 100), 'up' = 문형 위로 올린 판 (남는 판들보다 위)]
     const L = [['ysy1', 'route-seoulgyo-yeongdeungpo.json', "여의도(서울교)에서 '영등포역'", '영등포역'], ['nsp1', 'route-noksapyeong-namsan.json', "녹사평역에서 '남산2·3호터널'", '남산2·3터널'],
       ['agc1', 'route-banpo-anyang.json', "'안양, 과천' 방면", '안양과천'], ['gbo1', 'route-banpo-gwacheon.json', "'과천, 반포대교' 방면", '과천반포대교'],
       ['jrg1', 'route-jungnanggyo-guri.json', "중랑교에서 '구리' 방면", '구리'], ['yhg1', 'route-yanghwa-n-mangwon.json', "양화대교북단에서 '강변북로(망원동·성산대교)'", '강변북로(망원동,성산대교)'],
       ['jaj1', 'route-jangan-straight.json', '장안지하차도에서 직진', '용마산길장안교'], ['sdi1', 'route-seongsan-n-ilsan.json', "성산대교북단에서 '강변북로(일산)'", '강변북로(일산)'],
       ['tc2', 'route-tancheon-ic-s.json', "탄천IC에서 '용인, 한국잡월드, 분당구청'", '용인한국잡월드분당구청'], ['gyq1', 'route-gayang-n-olympic.json', "가양대교북단에서 '올림픽대로, 가양대교'", '올림픽대로가양대교'],
       ['mr22', 'route-seongsu-bridge-n2.json', "용비교, 강변북로(천호대교)'", '한남대교용비교강변북로(천호대교)', 135], ['mr23', 'route-seongsu-bridge-n.json', "용비교, 강변북로(천호대교)'", '한남대교용비교강변북로(천호대교)', 135],
-      ['mr21', 'route-seongsu-bridge-n.json', "'동부간선도로, 성수대교'", '동부간선도로성수대교', 38], ['ghj2', 'route-yanghwagyo-gimpo-haengju.json', "'김포공항, 행주대교' 방면", '김포공항행주대교']];
+      ['mr21', 'route-seongsu-bridge-n.json', "'동부간선도로, 성수대교'", '동부간선도로성수대교', 38], ['ghj2', 'route-yanghwagyo-gimpo-haengju.json', "'김포공항, 행주대교' 방면", '김포공항행주대교'],
+      ['md1', 'route-mokdonggyo-seobu.json', "목동교에서 '서부간선도로, 성산대교'", '서부간선도로성산대교', 100, 'up']];
     try {
       await waitFor(() => t.jdData.loaded, 15000);
-      for (const [id, f, s, want, at] of L) {
+      for (const [id, f, s, want, at, up] of L) {
         await showJx(f, s, at || 100); await sleep(120);
         const card = q('#juncCard'), pic = q('#juncSvg'), im = q('#juncSvg img.jv-day');
         const o = { shown: vis(card) && !card.hidden && !!im && im.getAttribute('src').indexOf('jxs_' + id + '_') >= 0 };
@@ -1139,11 +1142,13 @@
           o.cover = B.filter((e) => e !== g).flatMap((e) => [...e.querySelectorAll('.sg-row b, .sg-arrow svg, .sg-road, .sg-shield, .sg-ln, svg.jx-diag')]).concat(qa('#juncSvg .jx-tab')).filter((e) => vis(e) && hit(R(e), b)).map((e) => e.textContent.trim().slice(0, 10) || e.tagName);
           o.z = getComputedStyle(g).zIndex; o.dim = Math.min(...[...g.children].map((c) => +getComputedStyle(c).opacity));
           o.others = B.filter((e) => e !== g && e.querySelector('.sg-row b')).map((e) => fs(e.querySelector('.sg-row b')));
+          // 'up': 올린 판은 남는 판(문형의 작은 판) 모두보다 위에 있고 어느 판과도 겹치지 않는다 — 같은 글의 작은 판이 문형에 그대로 있다
+          if (up) { const X = qa('#juncCard .jx-xb').filter(vis); o.up = X.length > 0 && X.every((e) => b.bottom <= R(e).top + 0.5) && B.every((e) => e === g || !hit(R(e), b)) && X.some((e) => names(e) === want); }
         }
-        const ok = o.shown && o.n === 1 && o.txt === want && o.fs >= 8.6 && o.in && o.pic && !o.cover.length && o.z === '3' && o.dim === 1;
+        const ok = o.shown && o.n === 1 && o.txt === want && o.fs >= 8.6 && o.in && o.pic && !o.cover.length && o.z === '3' && o.dim === 1 && (!up || o.up === true);
         r[id] = ok ? 'ok ' + o.fs : o; if (!ok) bad.push(id);
       }
-      // 깃발 gb 는 이 열네 곳의 가는 쪽 판에만
+      // 깃발 gb 는 이 열다섯 곳의 가는 쪽 판에만
       const src = await (await fetch(new URL('../app.js', location.href), { cache: 'no-store' })).text();
       r.gb = (src.match(/, '(?:[a-z]+ )*gb'\]/g) || []).length; if (r.gb !== L.length) bad.push('gb');
     } finally { t.endNav(); await resetApp(); softReset(); }
@@ -3594,13 +3599,13 @@
     { id: 'S181', name: "S181 docked bottom bar and the v282 layout (driver photos 2026-11-28: '간격을 좀 띄어주고', '가운데 떠있는걸 독바처럼 좀 내리는게', '잘못된 정보 신고를 제보로 빨간색', '의견을 오른쪽으로', '얘 UI가 너무 공간을 크게 차지', turn arrow '확대를 해도 이정도 느낌으로만'): while guiding at 804x638 the bottom bar spans the full width at the very bottom (40 px, numbers, place, 안내 종료 in one row); the map credit, trip card, GPS and 의견 sit above it; 의견 is 10 px left of the trip card, bottom-aligned, right of the left column; the left column ends at least 24 px above the bar; the chips are 8 px under the top buttons when those show; the report button reads '제보' on red; the card rows are compact (destination <= 34 px, 이어서 <= 32 px); above zoom 17 the turn arrow keeps its zoom-17 screen length; after the end the bar is the small pill again", fn: s181 },
     { id: 'S204', name: "S204 driver recordings 2026-12-21 (v380): going north on 분당수서간도시고속화도로 into 백현지하도로 the surface rear camera #22313 (60, on the side road where Naver's check turned right) is not given — the same route named 분당수서로 (on the surface) still gets it; a route that leaves the 양재대로 60 section before its end camera never opens the section (no card, no '구간단속 시작'), a reroute off the section road closes it at once, and a route that dodges onto a side road and rejoins before the end camera keeps it open", fn: s204 },
     { id: 'S203', name: "S203 cameras the Naver app alerts but route-section names or level flags used to drop (v365, Seoul tour 2026-12-17, emulator badges vs our route list): (a) a surface camera standing BEFORE an underpass entry guide is kept (남부순환로 50, entry 39 m ahead), one after the guide is still dropped; (b) a camera whose road is the route section itself and is an underground road is kept after the entry (서부간선지하도로 80); (c) on a stretch with no section name a bridge-level signal camera on the route line (<= 6 m, same direction) is kept (여의동로 50), 10 m to the side it is dropped; (d) within 80 m after a section that starts at a viaduct entry guide a camera of the previous road is not dropped for its name (한남대로 60, 10.5 m to the side), 130 m after it is, and so is one after a section start with no entry guide; (e) a slow signal camera 25 m before the end of a fast-road section whose next section is the camera's road is kept (사가정로 50 after the 동부간선도로 exit), 300 m before the end or with another road name it is dropped", fn: s203 },
-    { id: 'S218', name: "S218 small sign boards keep their text inside, and far small boards are there as on Naver (v442, driver 2026-12-26 marked two cards in red — 목동교: Naver has four small far boards on the gantry and one big board, the app had one wide board with its text spilling; 성수대교남단: the two small boards over the ramp were missing): 목동교 shows five boards '양화대교 | 국회의사당 영등포구청 | 성산대교 | 서부간선도로 성산대교 | ① 서부간선도로 안양', 성수대교남단 four with road numbers 51 · 88, 중랑교 '구리 ↗' no longer has its text on the arrow — every board's text, badge and arrow stay inside the board", fn: s218 },
+    { id: 'S218', name: "S218 small sign boards keep their text inside, and far small boards are there as on Naver (v442, driver 2026-12-26 marked two cards in red — 목동교: Naver has four small far boards on the gantry and one big board, the app had one wide board with its text spilling; 성수대교남단: the two small boards over the ramp were missing): 목동교 shows five boards '양화대교 | 국회의사당 영등포구청 | 성산대교 | 서부간선도로 성산대교 | ① 서부간선도로 안양' (since v456 also the going-side one '서부간선도로 성산대교 ↗' once more, large, above the gantry), 성수대교남단 four with road numbers 51 · 88, 중랑교 '구리 ↗' no longer has its text on the arrow — every board's text, badge and arrow stay inside the board", fn: s218 },
     { id: 'S217', name: "S217 nine guides where Naver paints a different lane than the place's first picture now show their own picture (v441, driver 2026-12-26 '모든 분기점이나 알려주는 그림이 맞는지도 대조해줘야 해'): 안양·과천 고가 옆길, 장한평역 출구, 강변북로·난지한강공원 옆길, 성산대교북단 마포구청 옆길, 장안지하차도 동부간선도로, 목동아파트(넷째 차로), 가양대교남단 강서구청, 올림픽대교북단 천호대교, 홍은사거리 녹번역 — each shows jxs_<place> at its own guide with Naver's lane names, board texts inside the boards, the two diagram boards, the name plates placed in their boxes, and a picture at a sideless branch guide (54)", fn: s217 },
     { id: 'S216', name: "S216 a picture with four sign boards (v440, driver 2026-12-26 '그려 줘' — 판교IC '분당' toll plaza): the place's picture jxs_pgb1 shows with all four boards '분당 | 판교 | 분당 | 수지 서판교' fitting inside, the blue oval '판교', nine lane names and no exit-number tab; after the guide the picture goes away as on Naver; a two-board place afterwards keeps no leftover boards", fn: s216 },
     { id: 'S214', name: "S214 a place's picture shows only at the guide it was drawn for (v438, driver 2026-12-26 '모든 분기점이나 알려주는 그림이 맞는지도 대조해줘야 해'): checked against 63,000 Naver frames from the tours — ten pictures were showing at another guide of the same spot, with the wrong lanes painted. 반포대교북단 '과천, 반포대교' side road shows jxs_gbo1 but '안양, 과천' at the same spot does not (v441: it shows its own jxs_agc1); 목동 with '목동아파트' left turn right after does not show jxs_mda1 (v441: its own jxs_mda2); 판교분기점 mainline exit keeps jxs_1020 and the new '일산, 평촌' left branch shows jxs_pgl1 with both number tabs", fn: s214 },
     { id: 'S215', name: "S215 seven places on the driver's own roads show the picture traced from Naver at that place (v439, driver 2026-12-26 '35곳부터 그려 줘'): 양재IC ×2, 서용인분기점 ×2, 하남IC ×2, 기흥IC — day and night picture in Naver's lane colour, lane names, both sign boards, exit-number tab, road-number badges upright; 양재IC's 양재-lane picture is not used when the route goes on to 과천", fn: s215 },
     { id: 'S219', name: "S219 the nine other places on the driver's own roads and 송파IC '송파' show the picture traced from Naver at that place (v443, driver 2026-12-26 '지금 돌려'): 성남IC, 판교IC, 팔당대교IC, 하남IC, 하남분기점 ×2, 신갈분기점, 평촌IC, 여수사거리 — day and night picture in Naver's lane colour, lane names, sign boards (drawn arrow boards, two small extra boards, four ↓), exit tabs; 송파IC has no picture when the route does not go on to 위례", fn: s219 },
-    { id: 'S231', name: "S231 the going-side board is enlarged where Naver draws it tiny (v453, driver 2026-12-27 '가는 쪽 판 키우기': boards follow Naver's position and size, so far-away boards left the going-side name at 4.5–7.9 px): at fourteen places (서울교 · 녹사평역 · 탄천IC · 양화대교북단 · 성산대교북단 · 장안지하차도 · 중랑교 · 가양대교북단 · 반포 고가 옆길 둘, and since v454 성수대교북단 둘 · 성수대교남단 · 양화교 '김포공항, 행주대교') only the going-side board (sign flag gb) is larger than Naver's — exactly one per card, text at least 8.6 px, nothing spills out of it, it stays inside the picture, covers no text, number or arrow of the other boards and plates, is drawn above them and is not dimmed; the other boards keep Naver's size", fn: s231 },
+    { id: 'S231', name: "S231 the going-side board is enlarged where Naver draws it tiny (v453, driver 2026-12-27 '가는 쪽 판 키우기': boards follow Naver's position and size, so far-away boards left the going-side name at 4.5–7.9 px): at fifteen places (서울교 · 녹사평역 · 탄천IC · 양화대교북단 · 성산대교북단 · 장안지하차도 · 중랑교 · 가양대교북단 · 반포 고가 옆길 둘, since v454 성수대교북단 둘 · 성수대교남단 · 양화교 '김포공항, 행주대교', and since v456 목동교, where the board is raised above the gantry because it cannot grow in its place) only the going-side board (sign flag gb) is larger than Naver's — exactly one per card, text at least 8.6 px, nothing spills out of it, it stays inside the picture, covers no text, number or arrow of the other boards and plates, is drawn above them and is not dimmed; the other boards keep Naver's size", fn: s231 },
     { id: 'S230', name: "S230 the recording's look in the real app (v452, driver 2026-12-26 sent a screen recording '이런느낌의 UI 가능?', then '내가 말한거 반영을 안한건가..?'): settings pick lists are sliding segmented buttons that still drive the select and its onchange (night map, route option) and follow the moon button, accent colour green/blue is remembered, pill switch with a glass thumb while pressed, − / + stepper, round sheets and map buttons; a hand-made day↔night change sweeps top to bottom but changes at once on the test page, while driving 20 km/h+, and when day/night stays the same", fn: s230 },
     { id: 'S232', name: "S232 the recording's look on the driving screen (v455, driver 2026-12-27 '바꿔 줘' to '길안내 중 화면의 아래 띠와 주행 정보 칸도 같은 느낌으로 바꿀까요?'): the bottom bar keeps its place and size (full-width row, 40 px, at the very bottom — v282) but shows as a floating glass pill with the current-road pill and a red pill 안내 종료 whose touch area spans the pill, not the screen corner; the trip box keeps its place, size and translucency with rounder corners and an accent compass badge; guidance content (turn panel, route strip) keeps its own shape", fn: s232 },
     { id: 'S225', name: "S225 개화지하차도: the two guides at the same point show their own picture traced from Naver (v449, driver 2026-12-26 '이어서 해 줘') — left two lanes into the underpass, middle two lanes beside it, bus-lane words, four sign boards", fn: s225 },
@@ -10072,6 +10077,8 @@
   // S218 (v442, 운전자가 2026-12-26 카드 두 장에 빨갛게 표시 — 목동교 · 성수대교남단): 작은 표지판
   //   (a) 목동교 '서부간선도로, 성산대교': 네이버처럼 멀리 문형의 작은 판 넷 + 큰 판 — '양화대교 | 국회의사당 영등포구청 | 성산대교 | 서부간선도로 성산대교 | ① 서부간선도로 안양'
   //       (넓은 판 하나에 '국회의사당 영등포구청' 을 적어 글자가 판 밖으로 넘치던 것). 큰 판 번호는 국도 타원 ①
+  //       v456 (운전자 2026-12-27 '올려서 키우기'): 가는 쪽 판 '서부간선도로 성산대교 ↗' 은 문형의 넷째 작은 판(3.4px)이라 읽을 수 없다 — 문형 위에 큰 판(gb)으로 하나 더 그린다.
+  //       그 판을 뺀 다섯은 v442 그대로 (문형의 작은 판 넷 + 큰 판) — 아래 검사는 올린 판(gb)을 빼고 본 것이 예전과 같은지, 올린 판의 글이 맞는지를 본다
   //   (b) 성수대교남단 '김포공항, 종합운동장': 판 넷 — '51 구룡터널 도산공원 | 김포공항 88 종합운동장 | 88 종합운동장 ↖ | 김포공항 88 ↗' (오른쪽 작은 둘이 빠져 있었다)
   //   (c) 중랑교 '구리': 작은 판 '구리 ↗' 의 글자가 화살표에 겹치지 않는다
   //   (a)~(c) 모든 판: 글자 · 번호 · 화살표가 판 안에 들고(넘침 없음) 글자 묶음과 화살표가 겹치지 않는다
@@ -10100,6 +10107,7 @@
       o.road = B.map((e) => e.querySelectorAll('.sg-road').length).join(''); o.shield = card.querySelectorAll('.jx-board .sg-shield').length;
       o.bl = B.map((e) => (e.classList.contains('jx-bl') ? 1 : 0)).join(''); o.xb = card.querySelectorAll('.jx-xb').length;
       o.w = B.map((e) => Math.round(e.getBoundingClientRect().width)).join(',');
+      o.gb = B.map((e) => (e.classList.contains('jx-gb') ? 1 : 0)).join('');   // v456 가는 쪽 판 (네이버보다 크게 그린 판)
       return o;
     };
     const L = [['md1', 'route-mokdonggyo-seobu.json', /목동교에서 '서부간선도로, 성산대교' 방면으로/], ['sjh1', 'route-seongsu-south-gimpo.json', /성수대교남단에서 '김포공항, 종합운동장' 방면으로/],
@@ -10121,8 +10129,10 @@
       softReset();
     }
     const A = r.md1 || {}, B2 = r.sjh1 || {}, C = r.jrg1 || {};
-    const ok = A.shown && A.nextOk && /^jxs_md1_day/.test(A.src) && A.txt === '양화대교|국회의사당 영등포구청|성산대교|서부간선도로 성산대교|서부간선도로 안양' && A.fit && A.xb === 3 && A.tiny.slice(0, 4) === '1111' &&
-      A.arw === '11111' && A.road === '00001' && A.shield === 0 &&
+    // v456: 올린 가는 쪽 판(gb)을 뺀 판들 (왼쪽부터) · 올린 판의 글
+    const ngb = (x, sep) => String(x || '').split(sep).filter((_, i) => (A.gb || '')[i] !== '1').join(sep), gbTxt = String(A.txt || '').split('|').filter((_, i) => (A.gb || '')[i] === '1').join('|');
+    const ok = A.shown && A.nextOk && /^jxs_md1_day/.test(A.src) && ngb(A.txt, '|') === '양화대교|국회의사당 영등포구청|성산대교|서부간선도로 성산대교|서부간선도로 안양' && gbTxt === '서부간선도로 성산대교' && A.fit && A.xb === 4 &&
+      ngb(A.tiny, '').slice(0, 4) === '1111' && A.arw === '111111' && ngb(A.road, '') === '00001' && A.shield === 0 &&
       B2.shown && B2.nextOk && /^jxs_sjh1_day/.test(B2.src) && B2.txt === '구룡터널 도산공원|김포공항 종합운동장|종합운동장|김포공항' && B2.fit && B2.xb === 2 && B2.road === '1111' && B2.arw === '1111' && B2.bl === '1010' &&
       C.shown && C.nextOk && /^jxs_jrg1_day/.test(C.src) && C.txt === '의정부 청량리역|구리' && C.fit && C.arw.slice(-1) === '1';
     return { pass: !!ok, detail: JSON.stringify(r) };
