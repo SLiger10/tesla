@@ -8,6 +8,7 @@
  *  1. Copies index.html's <style>/<link rel=stylesheet> into this page's head and its <body> markup
  *     (minus scripts) into this body, then adds a fixed results panel on top.
  *  2. Before the app loads: localStorage tnc.voice='0', tnc.beep='0', removes tnc.key / tnc.recent / tnc.cams
+ *     (v459: voice off means the 안내 멘트 level '없음', so on this page the app takes the level as 많음 — app.js talk.test; S234 turns that off)
  *     (Leaflet/OSM fallback map, silent, camera alerts on). The previous values are restored when the run ends.
  *     navigator.geolocation is replaced by a silent stub so real GPS never mixes with synthetic fixes.
  *  3. window.fetch stub: same-origin requests under /test/ (e.g. the app's relative 'data/cameras.json')
@@ -3226,6 +3227,7 @@
     try {
       t.setNightMode('off');
       q('#setBtn').click();
+      t.setTab('map');   // v459: 설정이 갈래로 나뉘었다 — 야간 지도는 '지도', 경로 옵션은 '길안내', 날씨 스위치는 '화면' 갈래
       await sleep(80);
       // 1) 고르기 칸 → 선택 버튼. 값은 여전히 select 가 갖는다
       const nb = seg('optNight'), rb = seg('optRoute');
@@ -3234,17 +3236,19 @@
       chk('segNames', names(nb) === '자동|항상 어둡게|항상 밝게' && names(rb) === '추천|빠른 길|편한 길|무료 도로', [names(nb), names(rb)]);
       chk('segOpen', segAt('optNight') === '2:off' && segAt('optRoute') === [...q('#optRoute').options].findIndex((o) => o.value === t.prefs.routeOpt) + ':' + t.prefs.routeOpt, [segAt('optNight'), segAt('optRoute')]);
       // 글자가 칸 안에 든다 (2026-12-03 '글씨가 작아' — 줄이지 않고도)
-      const spill = [...document.querySelectorAll('#sheet .fx-seg button')].filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent);
+      const spill = [];   // v459: 갈래마다 보이는 선택 버튼을 잰다 (끝은 '지도' 갈래 — 아래 야간 지도 확인이 이어진다)
+      for (const k of ['sound', 'screen', 'guide', 'map']) { t.setTab(k); spill.push(...[...document.querySelectorAll('#sheet .fx-seg button')].filter((b) => b.offsetWidth && b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent)); }
       const fs = nb ? parseFloat(getComputedStyle(nb.querySelector('button')).fontSize) : 0;
-      chk('segFits', !spill.length && fs >= 15 && nb.scrollWidth <= nb.clientWidth + 1, { spill, fs });
+      chk('segFits', !spill.length && fs >= 15 && nb.clientWidth > 200 && nb.scrollWidth <= nb.clientWidth + 1, { spill, fs, w: nb.clientWidth });
       // 누르면 값이 바뀌고 원래 하던 일(onchange)이 그대로 불린다
       nb.querySelector('button[data-v="on"]').click();
       chk('segNight', q('#optNight').value === 'on' && isNight() && t.store.get('nightMode') === 'on' && segAt('optNight') === '1:on',
         { v: q('#optNight').value, night: isNight(), saved: t.store.get('nightMode'), at: segAt('optNight') });
-      // 손잡이가 고른 칸 위에 온다
-      await sleep(700);
-      const th = nb.querySelector('.fx-th').getBoundingClientRect(), on = nb.querySelector('button[data-v="on"]').getBoundingClientRect();
-      chk('segThumb', Math.abs(th.left - on.left) < 3 && Math.abs(th.width - on.width) < 3, [Math.round(th.left), Math.round(on.left), Math.round(th.width), Math.round(on.width)]);
+      // 손잡이가 고른 칸 위에 온다 (v459: 0.7초로 못 박지 않고 자리 잡을 때까지 — 갓 연 페이지는 화면이 느리게 그려져 S230 만 돌리면 v458 에서도 떨어졌다)
+      const thAt = () => { const a = nb.querySelector('.fx-th').getBoundingClientRect(), b = nb.querySelector('button[data-v="on"]').getBoundingClientRect(); return [a.left, b.left, a.width, b.width]; };
+      const thOk = () => { const m = thAt(); return Math.abs(m[0] - m[1]) < 3 && Math.abs(m[2] - m[3]) < 3; };
+      await waitFor(thOk, 5000, 40);
+      chk('segThumb', thOk(), thAt().map((x) => Math.round(x)));
       // 지도 위 달·해 버튼으로 바꿔도 선택 버튼이 따라온다
       q('#nightBtn').click();   // 항상 어둡게 → 항상 밝게
       chk('segFollowsBtn', q('#optNight').value === 'off' && !isNight() && segAt('optNight') === '2:off', { v: q('#optNight').value, night: isNight(), at: segAt('optNight') });
@@ -3261,6 +3265,8 @@
       chk('accentGreen', !root.dataset.accent && t.store.get('accent') === null && ag.getAttribute('aria-checked') === 'true' && ab.getAttribute('aria-checked') === 'false' && ac() === '#03c75a',
         { attr: root.dataset.accent || '', saved: t.store.get('accent'), ac: ac() });
       // 3) 스위치: 알약 모양, 누르는 동안 손잡이가 유리알처럼 (.fx-g) · 과속 경고음 값 올리고 내리기 글자
+      t.setTab('screen');
+      await waitFor(() => Math.abs(q('#sheet .sheet-card').getBoundingClientRect().width - q('#sheet .sheet-card').offsetWidth) < .5, 5000, 40);   // 창이 튀며 뜨는 움직임이 끝난 뒤에 잰다
       const sw = q('#optWeather').closest('.tgl'), box = sw.querySelector('i').getBoundingClientRect();
       sw.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
       const g1 = sw.classList.contains('fx-g');
@@ -3550,6 +3556,261 @@
     return { pass: !bad.length, detail: JSON.stringify({ bad, ...r }) };
   }
 
+  // S234 (v459, 운전자 2026-12-27 '안내 멘트 너무 많이 알려주는데 없음 - 최소 - 중간 - 많음 식으로 좀 해줘 뭔가 지금은 많음인거 같긴 해'):
+  //   같은 길(곧은 6km — 1.5km 에 과속 카메라, 3.5km 에 우회전, 끝이 목적지)을 시속 90 으로 네 단계로 달려 무엇을 말했는지 센다.
+  //   많음 = v458 까지와 똑같다(출발 · 카메라 · 1km 앞 · 300m 앞 · 바로 앞 · 도착), 중간 = 1km 앞이 빠진다, 최소 = 회전은 300m 앞 한 번이고 출발 말이 없다,
+  //   없음 = 말이 없고 카메라만 경고음으로 남는다 (회전 · 출발 · 도착은 말 대신 울리던 '띵'도 없다). 문장은 한 글자도 바뀌지 않는다 (녹음 조각 그대로).
+  //   최소에서 300m 안내를 못 한 회전(출발하자마자 80m 앞)은 바로 앞에서 한 번 말한다. 설정의 고르기 칸 · 저장 값 · 칩도 본다
+  async function s234() {
+    const t = T(), r = {}, bad = [], q = (x) => document.querySelector(x);
+    const keep = { voice: t.prefs.voice, talk: t.prefs.talk, sv: t.store.get('voice'), st: t.store.get('talk'), beep: t.prefs.beep, sb: t.store.get('beep'), test: t.talk.test };
+    t.talk.test = false;   // 시험 화면은 늘 '많음'으로 보게 해 두었다(app.js talk.test) — 여기서만 실제 단계 규칙으로
+    const chk = (k, ok, v) => { r[k] = ok ? 'ok' : v; if (!ok) bad.push(k); };
+    const O = dest(NAV_ORIGIN, 90, 63000);
+    const fakes = [];
+    let base0 = null;
+    const build = (turnM, lenM, mps, startM) => {
+      const raw = [];
+      for (let k = 0; k <= lenM / 10; k++) raw.push(dest(O, 0, (startM || 0) + 10 * k));
+      const path = raw.map((p) => [round6(p.lng), round6(p.lat)]), P = path.map((x) => ({ lat: x[1], lng: x[0] }));
+      const cum = [0];
+      for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + hav(P[i - 1], P[i]));
+      const it = Math.round(turnM / 10), total = cum[cum.length - 1];
+      const guide = [{ i: it, t: 3, s: '시험사거리에서 우회전', d: r0(cum[it]), ms: r0(cum[it] / mps * 1000) }, { i: P.length - 1, t: 88, s: '목적지', d: r0(total - cum[it]), ms: r0((total - cum[it]) / mps * 1000) }];
+      return { route: { distance: r0(total), duration: r0(total / mps * 1000), tollFare: 0, fuelPrice: 0, path, guide, sections: [{ i: 0, n: P.length, name: '멘트시험로', speed: 80, cong: 1 }] },
+        P, cum, total, dest: { name: '멘트 시험', addr: '', lat: P[P.length - 1].lat, lng: P[P.length - 1].lng } };
+    };
+    const drive = async (R, mps, step) => {
+      await resetApp(); softReset();
+      t.alertLog.length = 0;
+      await planAndStart(R);
+      for (let s = step; s <= R.total + 4 * step && t.nav.active; s += step) { const a = pointAt(R, s); feed(a.p, mps, a.h); }
+      const log = t.alertLog.slice(), texts = log.map((e) => e.text), pick = (re) => texts.filter((x) => re.test(x));
+      const o = { start: pick(/^경로 안내를 시작합니다\. /), cam: pick(/미터 앞, .*단속 카메라\. 제한속도 100입니다\.$/), far: pick(/^1킬로미터 앞, 시험사거리에서 우회전$/), m300: pick(/^\d+미터 앞, 시험사거리에서 우회전$/),
+        now: pick(/^시험사거리에서 우회전$/), arrive: pick(/^목적지에 도착했습니다\. 안내를 종료합니다\.$/), ended: !t.nav.active };
+      o.n = [o.start.length, o.cam.length, o.far.length, o.m300.length, o.now.length, o.arrive.length].join('');
+      // 목적지도 안내 하나다: 많음은 1km 앞 · 300m 앞 · 바로 앞, 중간은 300m 앞 · 바로 앞, 최소는 300m 앞 한 번. 그 밖의 말은 없어야 한다
+      const counted = new Set([].concat(o.start, o.cam, o.far, o.m300, o.now, o.arrive));
+      o.goal = texts.filter((x) => !counted.has(x) && /목적지/.test(x));
+      o.other = texts.filter((x) => !counted.has(x) && !/목적지/.test(x) && /우회전|경로 안내|새 경로|교통 상황|미터 앞,|킬로미터 앞,/.test(x));
+      return o;
+    };
+    try {
+      // 고르는 표: 종류마다 '이 단계부터 말한다'
+      const F = t.TALK_FROM;
+      chk('table', F.cam === 1 && F.sec === 1 && F.turn300 === 1 && F.offRoute === 1 && F.arrive === 1 && F.turnNow === 2 && F.lane === 2 && F.start === 2 && F.reroute === 2 && F.turnFar === 3 && F.traffic === 3 && F.confirm === 3, F);
+      // 과속 카메라 하나 (제한 100 — 시속 90 은 넘지 않는다. 말은 '…미터 앞, … 단속 카메라. 제한속도 100입니다.')
+      base0 = t.cams.rows.length;
+      const cp = dest(O, 0, 1500), c = [round6(cp.lat), round6(cp.lng), 100, 1, 0, 0, 0, -1, 4, 1];
+      c.eb = 0; c.e2 = 0; c.lv = 0; c.sl = c[0]; c.sg = c[1]; c.on = '';
+      { const i = t.cams.rows.length; t.cams.rows.push(c); fakes.push(i); const k = Math.floor(c[0] / 0.01) + ':' + Math.floor(c[1] / 0.01); if (!t.cams.grid.has(k)) t.cams.grid.set(k, []); t.cams.grid.get(k).push(i); }
+      t.cams.userBase = null; t.applyUserSpots();
+      t.prefs.beep = true;
+      const R = build(3500, 6000, 25);
+      const by = {};
+      for (const lv of [3, 2, 1, 0]) { r.set = t.setTalk(lv); by[lv] = await drive(R, 25, 25); }
+      // 단계마다 말한 수: [출발, 카메라, 1km 앞, 300m 앞, 바로 앞, 도착]
+      const gl = (o) => o.goal.map((x) => (/^1킬로미터 앞, /.test(x) ? 'far' : /^\d+미터 앞, /.test(x) ? '300' : 'now')).join(',');
+      chk('many', by[3].n === '111111' && by[3].ended && !by[3].other.length && gl(by[3]) === 'far,300,now', by[3]);
+      chk('mid', by[2].n === '110111' && by[2].ended && !by[2].other.length && gl(by[2]) === '300,now', by[2]);
+      chk('min', by[1].n === '010101' && by[1].ended && !by[1].other.length && gl(by[1]) === '300', by[1]);
+      chk('none', by[0].n === '010000' && by[0].ended && !by[0].other.length && gl(by[0]) === '', by[0]);
+      // 문장은 단계가 달라도 똑같다 (줄일 뿐 바꾸지 않는다)
+      chk('sameWords', by[3].m300[0] === '300미터 앞, 시험사거리에서 우회전' && by[1].m300[0] === by[3].m300[0] && by[2].now[0] === by[3].now[0] && by[0].cam[0] === by[3].cam[0] && by[1].arrive[0] === by[3].arrive[0],
+        { m3: by[3].m300, m1: by[1].m300, cam0: by[0].cam, cam3: by[3].cam });
+      // 300m 안내를 못 한 회전(출발하자마자 80m 앞, 시속 43): 최소에서도 바로 앞에서 한 번은 말한다. 없음은 조용하다
+      const N = build(80, 600, 12, 2500);   // 카메라(1.5km)를 지난 곳에서 출발 — 카메라 안내가 섞이지 않게
+      t.setTalk(1); const near1 = await drive(N, 12, 10);
+      t.setTalk(0); const near0 = await drive(N, 12, 10);
+      chk('minNear', near1.n === '000011' && !near1.other.length, near1);
+      chk('noneNear', near0.n === '000000' && !near0.goal.length && !near0.other.length, near0);
+      // 설정: '음성 안내' 스위치 자리에 없음 · 최소 · 중간 · 많음. 값 · 저장 · 칩 · 설명
+      t.setTalk(3);
+      t.openSettings('sound');
+      await sleep(60);
+      const sel = q('#optTalk'), seg = sel && sel.nextElementSibling, names = seg ? [...seg.querySelectorAll('button')].map((b) => b.textContent).join('|') : '';
+      const on = () => [...document.querySelectorAll('#talkList .tk.on')].map((x) => x.textContent), all = [...document.querySelectorAll('#talkList .tk')].length;
+      const st = () => ({ v: sel.value, lv: t.talkLevel(), voice: t.prefs.voice, talk: t.prefs.talk, sv: t.store.get('voice'), st: t.store.get('talk'), on: on().length, i: seg.style.getPropertyValue('--i').trim(), hint: text('#talkHint') });
+      chk('ui', !q('#optVoice') && !!seg && seg.classList.contains('fx-seg') && names === '없음|최소|중간|많음' && all === 7 && getComputedStyle(seg).display !== 'none', { names, all, voice: !!q('#optVoice') });
+      const s3 = st();
+      chk('uiMany', s3.v === '3' && s3.lv === 3 && s3.voice && s3.sv === null && s3.st === null && s3.on === 7 && s3.i === '3', s3);
+      seg.querySelector('button[data-v="1"]').click();
+      const s1 = st();
+      chk('uiMin', s1.v === '1' && s1.lv === 1 && s1.voice && s1.talk === 1 && s1.sv === null && s1.st === '1' && s1.on === 3 && s1.i === '1' && on().join('/') === '단속 카메라 · 구간단속/회전 300m 앞/경로 이탈 · 도착', Object.assign({ list: on() }, s1));
+      seg.querySelector('button[data-v="2"]').click();
+      const s2 = st();
+      chk('uiMid', s2.lv === 2 && s2.st === '2' && s2.on === 5 && s2.i === '2', s2);
+      seg.querySelector('button[data-v="0"]').click();
+      const s0 = st();
+      chk('uiNone', s0.v === '0' && s0.lv === 0 && !s0.voice && s0.sv === '0' && s0.on === 0 && s0.i === '0' && /경고음으로/.test(s0.hint), s0);
+      // 경고음까지 끄면 설명이 '소리가 나지 않아요'
+      q('#optBeep').checked = false; q('#optBeep').dispatchEvent(new Event('change', { bubbles: true }));
+      const quiet = text('#talkHint');
+      q('#optBeep').checked = true; q('#optBeep').dispatchEvent(new Event('change', { bubbles: true }));
+      chk('uiQuiet', /소리가 나지 않아요/.test(quiet) && /경고음으로/.test(text('#talkHint')) && t.prefs.beep === true, { quiet, back: text('#talkHint') });
+      // 글자는 줄이지 않는다 (2026-12-03 '글씨가 작아'): 고르는 글자 16px, 칩 15px 이상, 칸 밖으로 넘치지 않는다
+      const fsSeg = parseFloat(getComputedStyle(seg.querySelector('button')).fontSize), fsTk = parseFloat(getComputedStyle(q('#talkList .tk')).fontSize);
+      const spill = [...seg.querySelectorAll('button'), ...document.querySelectorAll('#talkList .tk')].filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent);
+      chk('uiText', fsSeg >= 16 && fsTk >= 15 && !spill.length, { fsSeg, fsTk, spill });
+    } finally {
+      q('#sheet').hidden = true;
+      t.prefs.voice = keep.voice; t.prefs.talk = keep.talk; t.store.set('voice', keep.sv); t.store.set('talk', keep.st);
+      t.prefs.beep = keep.beep; t.store.set('beep', keep.sb); t.talk.test = keep.test;
+      t.renderTalk(); t.updateSoundPill();
+      if (base0 !== null) {
+        for (const i of fakes.slice().reverse()) { const c = t.cams.rows[i]; if (!c) continue; const k = Math.floor(c[0] / 0.01) + ':' + Math.floor(c[1] / 0.01); const a = t.cams.grid.get(k); if (a) { const j = a.indexOf(i); if (j >= 0) a.splice(j, 1); } t.camMiss.near.delete(i); t.camState.passed.delete(i); t.camState.saidById.delete(i); }
+        t.cams.rows.length = base0; t.cams.userBase = null; t.applyUserSpots();
+      }
+      await resetApp(); softReset();
+    }
+    return { pass: !bad.length, detail: JSON.stringify({ bad, ...r }) };
+  }
+
+  // S236 (v459, 운전자 2026-12-27 '지금도 뭔가 시원해서 좋은데 그냥 UI 크기 설정할 수 있게 설정에 넣어주고 설정쪽 너무 스크롤 내려서 보는건 못찾을 수 있으니까
+  //   좀 좋은 스타일로다가 잘 보여줘봐'): 설정이 갈래(왼쪽 목록) + 고른 갈래의 내용(오른쪽)이다 — 갈래를 누르면 그 묶음만 보이고, 모든 칸이 꼭 한 갈래에 있고,
+  //   사용자 갈래는 넘겨 보지 않아도 다 보이고, 닫기는 오른쪽 위에 늘 있다. '내 신고'는 운영자 차에서만, '개발자'는 메뉴를 연 기기에서만 목록에 나온다.
+  //   UI 크기: 기본 · 크게 · 더 크게. 틀 없이 열려 있을 때 키우면 값을 적고 틀(zoom.html)로 옮기고, 틀 안에서 크게 ↔ 더 크게는 그 자리에서 틀에게 시킨다.
+  //   틀 안에서 기본으로 돌리면 값을 지우고 틀을 벗어나 다시 연다 (틀 없는 화면이 예전 그대로다)
+  async function s236() {
+    const t = T(), r = {}, bad = [], q = (x) => document.querySelector(x), qa = (x) => [...document.querySelectorAll(x)];
+    const keep = { ui: t.store.get('uiScale'), host: t.ui.host, went: t.ui.went, tab: t.setTabs.cur, tok: t.store.get('adminToken') };
+    const chk = (k, ok, v) => { r[k] = ok ? 'ok' : v; if (!ok) bad.push(k); };
+    const tabs = () => qa('#sheet .set-tabs button').filter((b) => !b.hidden && getComputedStyle(b).display !== 'none').map((b) => b.dataset.tab).join(',');
+    const inTab = (id) => { const el = document.getElementById(id), g = el && el.closest('.set-group'); return g ? g.dataset.tab : ''; };
+    const shown = (id) => { const el = document.getElementById(id), g = el && el.closest('.set-group'); return !!g && getComputedStyle(g).display !== 'none'; };
+    const segOf = (id) => { const b = q('#' + id).nextElementSibling; return b && b.classList.contains('fx-seg') ? b : null; };
+    let setOpen = null;
+    try { setOpen = sessionStorage.getItem('tnc.setOpen'); } catch (e) { /* */ }
+    try {
+      t.store.set('adminToken', null); t.store.set('uiScale', null); t.ui.host = null;
+      t.setTabs.cur = 'sound';
+      q('#setBtn').click();
+      const card = q('#sheet .settings'), body = q('#sheet .set-body');
+      await waitFor(() => Math.abs(card.getBoundingClientRect().width - card.offsetWidth) < .5, 5000, 40);   // 창이 튀며 뜨는 움직임이 끝난 뒤에 잰다
+      // 1) 갈래 목록: 시험 화면은 ?debug 라 '개발자'가 보인다. '내 신고'는 운영자 토큰이 있을 때만
+      const list0 = tabs();
+      t.store.set('adminToken', 'x'.repeat(24)); t.renderDevMenu();
+      const listOp = tabs();
+      t.store.set('adminToken', null); t.renderDevMenu();
+      chk('tabs', list0 === 'sound,screen,cams,guide,map,info,dev' && listOp === 'sound,screen,cams,guide,map,mine,info,dev' && tabs() === list0, { list0, listOp, back: tabs() });
+      chk('names', qa('#sheet .set-tabs button').map((b) => b.querySelector('b').textContent).join('|') === '소리|화면|단속 · 경고|길안내|지도|내 신고|정보|개발자' &&
+        qa('#sheet .set-tabs button small').every((x) => x.textContent.length > 3), qa('#sheet .set-tabs button').map((b) => b.textContent));
+      // 2) 모든 칸이 꼭 한 갈래에. 갈래를 누르면 그 갈래 칸만 보이고 제목 · 고른 표시 · 손잡이가 따라온다
+      const want = { sound: ['optTalk', 'talkList', 'optBeep'], screen: ['optUiScale', 'optSpeedo', 'optClock', 'optWeather'], cams: ['optCams', 'camKmhUp', 'optSigCams', 'optBumps', 'optParking', 'optSigns'],
+        guide: ['optJunction', 'optLanes', 'optRest', 'optRoute', 'optAutoGo'], map: ['optNight', 'optHup', 'optTraffic', 'optGl', 'optStopNorth', 'optTilt', 'carIcons'],
+        info: ['optShare', 'optPassStats', 'optRouteShare', 'camCount', 'verText'], dev: ['adminInput', 'proxyInput', 'soundTest', 'diagToggle', 'demoBtn', 'devHide'] };
+      const stray = Object.keys(want).flatMap((k) => want[k].filter((id) => inTab(id) !== k).map((id) => id + ':' + inTab(id)));
+      const loose = qa('#sheet .set-body .set-group').filter((g) => !g.dataset.tab).length + qa('#sheet input, #sheet select').filter((x) => !x.closest('.set-group')).length;
+      chk('homes', !stray.length && loose === 0 && inTab('mySpotList') === 'mine', { stray, loose });
+      const per = {};
+      for (const k of Object.keys(want)) {
+        q('#sheet .set-tabs button[data-tab="' + k + '"]').click();
+        const b = q('#sheet .set-tabs button[aria-selected="true"]'), th = q('#sheet .set-th');
+        const mine = want[k].every(shown), others = Object.keys(want).filter((x) => x !== k).flatMap((x) => want[x]).filter(shown);
+        const ok = mine && !others.length && qa('#sheet .set-tabs button[aria-selected="true"]').length === 1 && b.dataset.tab === k && text('#setTitle') === b.querySelector('b').textContent &&
+          card.dataset.tab === k && t.setTabs.cur === k && th.style.getPropertyValue('--y') === b.offsetTop + 'px' && th.style.getPropertyValue('--h') === b.offsetHeight + 'px' && body.scrollTop === 0;
+        // 넘겨 보지 않아도 된다 (개발자 갈래 빼고) — 창이 차 화면만 할 때(카드 높이 690 이상)
+        const over = body.scrollHeight - body.clientHeight;
+        per[k] = ok && (k === 'dev' || card.clientHeight < 690 || over <= 1) ? 'ok' : { mine, others, title: text('#setTitle'), sel: b.dataset.tab, y: th.style.getPropertyValue('--y'), top: b.offsetTop, over };
+      }
+      chk('each', Object.values(per).every((x) => x === 'ok'), per);
+      // 묶음이 하나뿐인 갈래는 묶음 제목을 숨긴다 (위의 큰 제목 하나로). 둘인 갈래(화면 · 길안내)는 묶음 제목이 보인다
+      t.setTab('cams'); const solo = getComputedStyle(q('#sheet .set-group[data-tab="cams"] > h3')).display;
+      t.setTab('guide'); const duo = qa('#sheet .set-group[data-tab="guide"] > h3').map((h) => getComputedStyle(h).display + ':' + h.textContent).join('|');
+      chk('titles', solo === 'none' && duo === 'block:길안내 화면|block:경로', { solo, duo });
+      // 손잡이가 정말 고른 갈래 위에 온다 (움직임이 끝난 뒤)
+      t.setTab('map');
+      const tAt = () => { const b = q('#sheet .set-tabs button[data-tab="map"]').getBoundingClientRect(), a = q('#sheet .set-th').getBoundingClientRect(); return [a.left - b.left, a.top - b.top, a.width - b.width, a.height - b.height]; };
+      await waitFor(() => tAt().every((d) => Math.abs(d) < 2), 5000, 40);
+      chk('thumb', tAt().every((d) => Math.abs(d) < 2), tAt().map(r0));
+      // 3) 모양: 왼쪽 목록 + 오른쪽 내용, 누르기 넉넉한 갈래 칸(높이 56 이상), 갈래 글자 17px · 딸린 글자 13px 이상, 닫기는 오른쪽 위 동그라미(44 이상)
+      const cr = card.getBoundingClientRect(), nr = q('#sheet .set-nav').getBoundingClientRect(), mr = q('#sheet .set-main').getBoundingClientRect(), xr = q('#closeSheet').getBoundingClientRect();
+      const b0 = q('#sheet .set-tabs button[data-tab="sound"]'), fsB = parseFloat(getComputedStyle(b0.querySelector('b')).fontSize), fsS = parseFloat(getComputedStyle(b0.querySelector('small')).fontSize);
+      const wide = cr.width > 720;
+      const inL = nr.left - cr.left, inT = nr.top - cr.top;   // 갈래 목록은 창 안쪽에 조금 띄운 유리 칸 (v459 유리)
+      chk('look', wide && inL >= 4 && inL <= 16 && inT >= 4 && inT <= 16 && Math.abs(nr.right - mr.left) < 2 && nr.width >= 200 && mr.width > nr.width * 1.5 && b0.getBoundingClientRect().height >= 56 && fsB >= 17 && fsS >= 13 &&
+        xr.width >= 44 && xr.height >= 44 && xr.right <= cr.right && xr.top >= cr.top && xr.top - cr.top < 40 && cr.right - xr.right < 40 && q('#closeSheet').getAttribute('aria-label') === '닫기',
+        { card: [cr.width, cr.height].map(r0), nav: r0(nr.width), inset: [inL, inT].map(r0), main: r0(mr.width), tabH: r0(b0.getBoundingClientRect().height), fsB, fsS, x: [xr.width, xr.height, cr.right - xr.right, xr.top - cr.top].map(r0) });
+      // 3b) 유리 (v459, 운전자 2026-12-27 '초록색 기반보다는 음.. 애플느낌 … 자연스러운걸로' + 유리 화면 사진): 창은 비치는 유리(뒤 흐림은 창이 직접 하고 가림막은 흐리지 않는다),
+      //     고른 것 — 고른 갈래 · 고르기 칸 손잡이 · 말하는 것 칩 · 차 아이콘 — 은 강조 색을 칠하지 않은 밝은 조각이고 고른 글자는 본문 색.
+      //     갈래 아이콘은 갈래마다 다른 색 동그라미이고 고르든 안 고르든 같다
+      const rgba = (s) => { const m = /rgba?\(([^)]+)\)/.exec(s || ''); if (!m) return null; const p = m[1].split(',').map((x) => parseFloat(x)); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; };
+      const grey = (s) => { const c = rgba(s); return !!c && c[3] > 0 && Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2]) <= 14; };
+      const noAc = (s) => !/3, 199, 90|36, 120, 242|59, 140, 255/.test(s || '');
+      const gcs = (el) => getComputedStyle(el);
+      const keepV = t.prefs.voice, keepT = t.prefs.talk;
+      t.setTalk(3);   // 말하는 것 칩에 불이 들어온 상태로 본다 (끝나면 되돌린다)
+      t.setTab('sound');
+      const segEl = q('#optTalk').nextElementSibling, segTh = segEl.querySelector('.fx-th'), segOn = segEl.querySelector('button[aria-checked="true"]');
+      const tkOn = q('#talkList .tk.on'), icOf = (k) => gcs(q('#sheet .set-tabs button[data-tab="' + k + '"] .sn-ic'));
+      const icSel = icOf('sound').backgroundImage;
+      const ics = qa('#sheet .set-tabs button').map((b) => gcs(b.querySelector('.sn-ic')));
+      const gl = {
+        card: (rgba(gcs(card).backgroundColor) || [0, 0, 0, 1])[3], blur: /blur\(/.test(gcs(card).backdropFilter || ''), veil: gcs(q('#sheet')).backdropFilter || 'none',
+        seg: gcs(segTh).backgroundImage + ' ' + gcs(segTh).backgroundColor, segSh: gcs(segTh).boxShadow, segInk: gcs(segOn).color, ink: gcs(card).color,
+        tab: gcs(q('#sheet .set-th')).backgroundColor, tabSh: gcs(q('#sheet .set-th')).boxShadow, tk: tkOn ? gcs(tkOn).backgroundColor : '', tkInk: tkOn ? gcs(tkOn).color : '',
+        icRound: ics.every((s) => s.borderTopLeftRadius === '50%'), icKinds: new Set(ics.map((s) => s.backgroundImage)).size, icN: ics.length };
+      t.setTalk(keepT); if (!keepV) t.setTalk(0);
+      t.setTab('map');
+      gl.icSame = icOf('sound').backgroundImage === icSel && /gradient/.test(icSel);
+      const ciOn = q('#carIcons .ci.on');
+      gl.ci = ciOn ? gcs(ciOn).backgroundColor : ''; gl.ciEdge = ciOn ? gcs(ciOn).borderTopColor + ' ' + gcs(ciOn).boxShadow : '';
+      chk('glass', gl.card >= .5 && gl.card <= .85 && gl.blur && gl.veil === 'none' &&
+        /^none /.test(gl.seg) && grey(gl.seg) && noAc(gl.segSh) && gl.segInk === gl.ink &&
+        grey(gl.tab) && noAc(gl.tabSh) && grey(gl.tk) && gl.tkInk === gl.ink &&
+        gl.icRound && gl.icKinds === gl.icN && gl.icN >= 6 && gl.icSame && grey(gl.ci) && noAc(gl.ciEdge),
+        Object.assign({}, gl, { segSh: gl.segSh.slice(0, 60), tabSh: gl.tabSh.slice(0, 60), ciEdge: gl.ciEdge.slice(0, 60) }));
+      // 4) 닫고 다시 열면 보던 갈래 그대로. 개발자 메뉴를 숨기면 '정보' 갈래로 돌아온다
+      q('#closeSheet').click();
+      const closed = q('#sheet').hidden;
+      q('#setBtn').click();
+      await sleep(40);
+      chk('remember', closed && !q('#sheet').hidden && t.setTabs.cur === 'map' && shown('optNight') && !shown('optTalk'), { closed, cur: t.setTabs.cur });
+      // 5) UI 크기 — 틀 없이 열려 있을 때: 고르는 칸은 '기본', 키우면 값을 적고 설정의 '화면' 갈래를 다시 열라고 적은 뒤 틀(zoom.html)로 간다 (시험 화면에서는 갈 주소만 적는다)
+      t.setTab('screen');
+      const us = segOf('optUiScale'), g = q('#uiScaleGroup');
+      const usNames = us ? [...us.querySelectorAll('button')].map((b) => b.textContent).join('|') : '';
+      chk('uiSeg', t.ui.can() && !g.hidden && shown('optUiScale') && usNames === '기본|크게|더 크게' && q('#optUiScale').value === '1' && t.ui.cur() === '' && t.ui.stored() === '',
+        { can: t.ui.can(), hidden: g.hidden, usNames, v: q('#optUiScale').value, zMax: t.ui.zMax() });
+      t.ui.went = '';
+      us.querySelector('button[data-v="xl"]').click();
+      let flag = null;
+      try { flag = sessionStorage.getItem('tnc.setOpen'); sessionStorage.removeItem('tnc.setOpen'); } catch (e) { /* */ }
+      chk('uiEnter', t.store.get('uiScale') === 'xl' && /^zoom\.html(\?|#|$)/.test(t.ui.went) && !/noframe/.test(t.ui.went) && flag === 'screen' && /[?&]debug/.test(t.ui.went), { saved: t.store.get('uiScale'), went: t.ui.went, flag });
+      // 6) 틀 안(가짜 틀): 지금 크기가 고르는 칸에 보이고, 크게 ↔ 더 크게는 틀에게 그 자리에서 시킨다 (다른 주소로 가지 않는다).
+      //    기본으로 돌리면 값을 지우고 틀 바깥 창을 앱 주소(zoom.html 아님)로 다시 연다 — 설정 '화면' 갈래를 다시 보여 주라고 적어 둔다
+      const calls = [];
+      const fake = { ver: 1, key: 'xl', z: 1.2562, size: () => [1010, 809, 1.56], set: (k) => { calls.push(k); fake.key = k; return 1; }, ready: () => {} };
+      t.ui.host = fake; t.ui.went = '';
+      t.ui.render();
+      const f0 = { v: q('#optUiScale').value, cur: t.ui.cur(), can: t.ui.can(), zMax: Math.round(t.ui.zMax() * 1000) / 1000, ctx: t.eventBody('info', {}) };
+      chk('uiFramed', f0.v === 'xl' && f0.cur === 'xl' && f0.can && f0.zMax === 1.295 && f0.ctx.ui === 'xl' && String(f0.ctx.top) === '1010,809,1.56', { v: f0.v, cur: f0.cur, zMax: f0.zMax, ui: f0.ctx.ui, top: f0.ctx.top });
+      us.querySelector('button[data-v="l"]').click();
+      const f1 = { calls: calls.join(','), saved: t.store.get('uiScale'), cur: t.ui.cur(), went: t.ui.went };
+      us.querySelector('button[data-v="1"]').click();
+      let flag2 = null;
+      try { flag2 = sessionStorage.getItem('tnc.setOpen'); sessionStorage.removeItem('tnc.setOpen'); } catch (e) { /* */ }
+      const f2 = { calls: calls.join(','), saved: t.store.get('uiScale'), went: t.ui.went, flag: flag2 };
+      chk('uiLive', f1.calls === 'l' && f1.saved === 'l' && f1.cur === 'l' && f1.went === '', f1);
+      chk('uiLeave', f2.calls === 'l' && f2.saved === null && /^https?:\/\/[^?#]+\/(\?|#|$)/.test(f2.went) && !/zoom\.html|noframe/.test(f2.went) && /[?&]debug/.test(f2.went) && f2.flag === 'screen', f2);
+      // 7) 틀 페이지와 맨 위 스크립트가 같은 값 · 같은 조건을 쓴다 (크게 1.13 · 더 크게 1.2564, 안쪽 780×560 아래로는 키우지 않는다, 크롬 128 이상).
+      //    틀은 앱이 오래 안 뜰 때에도 ?noframe 을 붙여 연다 (붙이지 않으면 값이 남아 있어 맨 위 스크립트가 다시 틀로 보내 맴돈다)
+      const zh = await (await realFetch(new URL('../zoom.html', location.href).href, { cache: 'no-store' })).text();
+      const ih = await (await realFetch(new URL('../index.html', location.href).href, { cache: 'no-store' })).text();
+      chk('files', /var Z = \{ l: 1\.13, xl: 1\.2564 \};/.test(zh) && /MIN_W = 780, MIN_H = 560/.test(zh) && /\+cm\[1\] < 128/.test(zh) && /__tncHost/.test(zh) && /tnc\.uiScale/.test(zh) && /tnc\.uiFail/.test(zh) &&
+        /bare\('noload', 2\)/.test(zh) && /how \? 'noframe' : ''/.test(zh) &&
+        /localStorage\.getItem\('tnc\.uiScale'\)/.test(ih) && /w > 0 && h > 0 && Math\.min\(w \/ 780, h \/ 560\) < 1\.08/.test(ih) && /\+m\[1\] < 128/.test(ih) && /location\.replace\('zoom\.html'/.test(ih) && /noframe/.test(ih),
+        { zoom: zh.length, index: ih.length });
+    } finally {
+      t.ui.host = keep.host; t.ui.went = keep.went; t.store.set('uiScale', keep.ui); t.store.set('adminToken', keep.tok);
+      try { if (setOpen === null) sessionStorage.removeItem('tnc.setOpen'); else sessionStorage.setItem('tnc.setOpen', setOpen); } catch (e) { /* */ }
+      t.renderDevMenu(); t.ui.render();
+      t.setTabs.cur = keep.tab;
+      q('#sheet').hidden = true;
+    }
+    return { pass: !bad.length, detail: JSON.stringify({ bad, ...r }) };
+  }
+
   const SCENARIOS = [
     { id: 'S1', name: 'S1 section enforcement', fn: s1 },
     { id: 'S2', name: 'S2 direction filtering', fn: s2 },
@@ -3750,6 +4011,8 @@
     { id: 'S230', name: "S230 the recording's look in the real app (v452, driver 2026-12-26 sent a screen recording '이런느낌의 UI 가능?', then '내가 말한거 반영을 안한건가..?'): settings pick lists are sliding segmented buttons that still drive the select and its onchange (night map, route option) and follow the moon button, accent colour green/blue is remembered, pill switch with a glass thumb while pressed, − / + stepper, round sheets and map buttons; a hand-made day↔night change sweeps top to bottom but changes at once on the test page, while driving 20 km/h+, and when day/night stays the same", fn: s230 },
     { id: 'S232', name: "S232 the recording's look on the driving screen (v455, driver 2026-12-27 '바꿔 줘' to '길안내 중 화면의 아래 띠와 주행 정보 칸도 같은 느낌으로 바꿀까요?'): the bottom bar keeps its place and size (full-width row, 40 px, at the very bottom — v282) but is a glass bar (v455 drew it as a floating pill; v457 docked it again) with the current-road pill and a red pill 안내 종료 whose touch area is not the screen corner; the trip box keeps its place, size and translucency with rounder corners and an accent compass badge; guidance content (turn panel, route strip) keeps its own shape", fn: s232 },
     { id: 'S233', name: "S233 bottom bar docked again, bigger 안내 종료, waypoint pin and 경유지 넘어가기, Apple-like glass volume (v457, driver 2026-12-27 '경유 표시가 안보이고 다음 안내 누를 수 있게 해주고 안내 종료가 오른쪽 끝에 있어서 누르기가 쉽지 않네 주소를 조금 줄이던가 해주고 하단바는 전으로 붙이고 디자인은 그대로 살려 줘 … 음량 쪽 디자인도 리퀴드글래스 처럼 … 애플 느낌'): the bar is flush with the bottom and sides (no floating pill) and keeps its glass; 안내 종료 is at least 116x32, more than 28 px in from the right edge, pressable over the whole bar height; with a waypoint the map carries one 경유 pin and the bar an orange 경유지 넘어가기 that stays during junction time and, pressed, re-plans without the waypoint; the volume box is a card-less frosted capsule with a white fill and a speaker glyph that follows the level, same handling and text size", fn: s233 },
+    { id: 'S234', name: "S234 voice guidance levels 없음 · 최소 · 중간 · 많음 (v459, driver 2026-12-27 '안내 멘트 너무 많이 알려주는데 없음 - 최소 - 중간 - 많음 식으로 좀 해줘 뭔가 지금은 많음인거 같긴 해'): the same 6 km drive at 90 km/h (speed camera at 1.5 km, right turn at 3.5 km, destination) speaks start + camera + 1 km + 300 m + at the turn + arrival at 많음 (= v458), drops the 1 km prompt at 중간, speaks each turn once (300 m) and no start line at 최소, and at 없음 says nothing — the camera still alerts by beep, turns/start/arrival make no substitute beep; sentences are identical at every level; a turn that never got its 300 m prompt is spoken once at the turn at 최소; the settings pick list replaces the 음성 안내 switch and drives prefs/storage/chips", fn: s234 },
+    { id: 'S236', name: "S236 settings in tabs and a UI size setting (v459, driver 2026-12-27 '지금도 뭔가 시원해서 좋은데 그냥 UI 크기 설정할 수 있게 설정에 넣어주고 설정쪽 너무 스크롤 내려서 보는건 못찾을 수 있으니까 좀 좋은 스타일로다가 잘 보여줘봐'): a tab list on the left (name + what is inside) and only the chosen tab's groups on the right, every control lives in exactly one tab, user tabs need no scrolling, the close button is always at the top right, 내 신고 only with the operator token and 개발자 only with the dev menu, the last tab is remembered; the sheet is see-through glass that blurs the map itself and picked things (tab, segment thumb, talk chip, car icon) are neutral bright pieces, not accent-coloured, with a differently coloured round icon per tab (driver 2026-12-27 '초록색 기반보다는 음.. 애플느낌 … 자연스러운걸로'); UI 크기 기본 · 크게 · 더 크게 — unframed it stores the choice and goes to zoom.html (settings reopen on 화면), framed it asks the frame in place for 크게 ↔ 더 크게, and 기본 clears the stored value and reopens the app outside the frame; zoom.html and the head script of index.html share the same sizes and limits", fn: s236 },
     { id: 'S225', name: "S225 개화지하차도: the two guides at the same point show their own picture traced from Naver (v449, driver 2026-12-26 '이어서 해 줘') — left two lanes into the underpass, middle two lanes beside it, bus-lane words, four sign boards", fn: s225 },
     { id: 'S224', name: "S224 ten more places (Daejeon, Daegu, Suncheon, Busan, Changnyeong, Hamyang, Seoul) show the picture traced from Naver at that very place (v448, driver 2026-12-26 '이어서 해 줘') — day and night picture in Naver's lane colour (창녕분기점 in two colours), lane names, sign boards, exit strips", fn: s224 },
     { id: 'S221', name: "S221 sign boards and exit-number plates follow Naver's screen at that place (v450, driver 2026-12-26 '모든 분기점이나 알려주는 그림이 맞는지도 대조해줘야 해'; every picture card was compared with Naver, 264 places fixed): 하남분기점 — the left board stacks its names and holds the blue '서울양양 60' cell under them; 판교분기점 — board text at least 17 px (driver 12/3 '글씨가 작아': text size before shields); 서하남교차로 — a row holding only the shield; 서용인분기점 — two plates with the number cell flush at the outer end, nothing clipped; 양재IC — the plate spans the board; 여수사거리 — one small far board; 팔탄분기점 · 마성IC — side-by-side plates keep readable text (the left plate grows leftwards instead of shrinking to 5 px); nothing spills out of any board", fn: s221 },
@@ -7208,6 +7471,7 @@
   //   (b) 새로 열린 것처럼(메모리만 비움) → 50m 옆 첫 위치에서 경로 카드·길찾기 요청 없이 같은 목적지로 안내 계속, 구간단속 시작 시각 그대로
   //       ·간 거리 1.5km + 50m, 배율 15 유지, '안내를 이어 갑니다', 소리가 막혀 있으면 '소리 꺼짐' 알약
   //   (c) 남긴 경로가 없으면 조용히 다시 찾아 이어 감(카드 없이)  (d) 30분 넘은 것은 버림  (e) 안내를 끝내면 지움  (f) 닫힐 때(pagehide)도 남김
+  //   (g) v459: 안내 항목에 경로를 되가리키는 계산 표시(_mkFor · _pxFor)가 붙은 뒤에 경로를 다시 적어도 적힌다 (전에는 JSON 으로 못 바꿔 경로가 지워졌다)
   async function s131() {
     const t = T(), r = {}, L = t.live, prevOn = L.on, prevUnlocked = t.sound.unlocked, prevVoice = t.prefs.voice;
     const raw = [];
@@ -7284,6 +7548,17 @@
       const old = got(); old.t = Date.now() - 31 * 60000; localStorage.setItem('tnc.live', JSON.stringify(old));
       r.d = { loaded: !!t.liveLoad(), left: localStorage.getItem('tnc.live') };
       t.endNav();
+      // (g) 계산 표시가 붙은 경로도 적힌다
+      softReset();
+      await planAndStart(R);
+      for (let s = 15; s <= 300; s += 15) go(s);
+      const g0 = t.nav.route.guide[0];
+      g0._mk = false; g0._mkFor = t.nav.route; g0._px = null; g0._pxFor = t.nav.route;
+      t.liveRouteSave(); t.liveSave(true);
+      const sv2 = got(), raw2 = localStorage.getItem('tnc.liveRoute') || '', ld = t.liveLoad();
+      let k2 = null; try { k2 = JSON.parse(raw2).k; } catch (e) { /* 안 적힘 */ }
+      r.g = { rk: !!(sv2 && sv2.rk && k2 === sv2.rk), pts: ld && ld.route ? ld.route.path.length : 0, clean: !!raw2 && !/_mkFor|_pxFor|"_mk"|"_px"/.test(raw2), kept: g0._mkFor === t.nav.route };
+      t.endNav();
     } finally {
       L.pending = null;
       t.liveClear();
@@ -7293,8 +7568,9 @@
       stub.reset();
       softReset();
     }
-    const a = r.a || {}, b = r.b || {}, c = r.c || {}, d = r.d || {}, e = r.e || {}, f = r.f || {};
-    const ok = a.saved && a.dest === '후진 시험' && a.rk && a.pts === 31 && a.sec === 1500 && a.zoom === 15 &&
+    const a = r.a || {}, b = r.b || {}, c = r.c || {}, d = r.d || {}, e = r.e || {}, f = r.f || {}, g = r.g || {};
+    const ok = g.rk && g.pts === 31 && g.clean && g.kept &&
+      a.saved && a.dest === '후진 시험' && a.rk && a.pts === 31 && a.sec === 1500 && a.zoom === 15 &&
       b.active && b.dest === '후진 시험' && !b.card && b.calls === 0 && b.secT0 && b.secDone >= 1540 && b.secDone <= 1560 && b.zoom === 15 && b.manual &&
       /안내를 이어 갑니다/.test(b.toast) && b.pill && !b.pending &&
       f.saved && f.dest === '후진 시험' && e.live === null && e.route === null &&
@@ -12653,7 +12929,7 @@
     const ok = r.pub.sent >= 1 && !r.pub.trace && !r.pub.kmh && r.pub.heading === 0 && r.pub.near && !r.pub.auth &&
       r.op.trace && r.op.auth && r.off.ret === null && r.off.sent === 0 && r.off.label === '✓ 저장' && /운영자 토큰/.test(r.diagMsg) &&
       !r.ui.key && !r.ui.tunnelSw && r.ui.dev && r.ui.plainChecks === 0 && r.ui.toggles >= 16 && !r.ui.paren.length && r.ui.share && r.ui.ver &&
-      r.ui.groups === '소리/단속·경고/길안내 화면/지도/경로/내 신고/정보/개발자 메뉴' && !r.ui.srcText && r.ui.credit;
+      r.ui.groups === '소리/UI 크기/화면 표시/단속·경고/길안내 화면/경로/지도/내 신고/정보/개발자 메뉴' && !r.ui.srcText && r.ui.credit;   // v459: 갈래 차례대로 (v452 '화면 표시', v459 'UI 크기')
     return { pass: !!ok, detail: JSON.stringify(r) };
   }
 

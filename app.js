@@ -33,6 +33,9 @@
 
   const prefs = {
     voice: store.get('voice') !== '0',
+    // v459 (운전자 2026-12-27 '안내 멘트 너무 많이 알려주는데 없음 - 최소 - 중간 - 많음 식으로 좀 해줘 뭔가 지금은 많음인거 같긴 해'):
+    //   안내 멘트 단계 1 최소 · 2 중간 · 3 많음(기본 — 예전 그대로). '없음'은 위 voice 를 끈 것이다. 무엇을 말하는지는 아래 TALK_FROM
+    talk: (() => { const v = parseInt(store.get('talk'), 10); return v >= 1 && v <= 3 ? v : 3; })(),
     beep: store.get('beep') !== '0',
     cams: store.get('cams') !== '0',
     signalCams: store.get('sigcam') === '1', // 신호 전용 카메라 알림 (기본 끔)
@@ -84,7 +87,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-458'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-459'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -756,6 +759,28 @@
     const spoke = speak(text, urgent, () => beep(beeps || 1));
     logAlert(spoke ? 'voice' : 'beep', unmark(text));
     if (!spoke) beep(beeps || 1);
+  }
+  // ---------- v459 안내 멘트 단계 (운전자 2026-12-27 '안내 멘트 너무 많이 알려주는데 없음 - 최소 - 중간 - 많음 식으로 좀 해줘 뭔가 지금은 많음인거 같긴 해') ----------
+  // 문장은 그대로 두고 말하는 횟수만 줄인다 (녹음 조각도 그대로 쓴다). 단계: 0 없음 · 1 최소 · 2 중간 · 3 많음(기본 — v458 까지와 똑같다).
+  // 안내 종류마다 '이 단계부터 말한다' (TALK_FROM):
+  //   1 최소: 회전 300m 앞에서 한 번(그때 못 했으면 바로 앞에서 한 번) · 단속 카메라 · 구간단속 시작/끝 · 경로 이탈 · 도착
+  //   2 중간: + 회전 바로 앞 · 앞 출구를 지난 뒤의 '맨 오른쪽 차로' · 출발 · 새 경로
+  //   3 많음: + 회전 1km 앞(시속 60 넘을 때) · 톨게이트 2km 앞 · 도착 시간 변경 · 내가 누른 것의 확인 말(선택한 경로 · 다른 경로 · 안내 종료)
+  // 0 없음(= 음성 안내 끔): 말하지 않는다. 단속 카메라 · 구간단속은 예전처럼 경고음으로 알리고(설정 '경고음'), 그 밖의 안내는 말 대신 울리던 '띵'도 없이 조용하다
+  //   (v458 까지는 음성을 끄면 회전 · 출발 · 도착 안내마다 '띵'이 대신 울렸다).
+  // 낮은 단계라 빠진 안내도 조용하다 — 경고음으로 바꾸지 않는다. 말이 안 나오는 브라우저에서 경고음으로 대신하는 것은 그 단계에서 말할 안내뿐이다.
+  // 단속 카메라 · 구간단속은 say/sayCam 을 그대로 부른다 (없음에서도 경고음이 나게). 그 밖은 sayIf 로
+  const TALK_FROM = { cam: 1, sec: 1, turn300: 1, offRoute: 1, arrive: 1, turnNow: 2, lane: 2, start: 2, reroute: 2, turnFar: 3, traffic: 3, confirm: 3 };
+  // 시험 화면(test/)은 조용히 돌리려고 음성 · 경고음을 꺼 둔 채(tnc.voice='0') 무엇을 말했을지를 기록(alertLog)으로 본다. 거기서는 단계를 '많음'으로 본다
+  //   — 그러지 않으면 '없음'이 되어 기록이 비고(S25 · S161 · S180 · S183 · S194 가 떨어졌다), 말하지 않는 것을 보는 시험은 저절로 통과한다.
+  //   실제 규칙으로 보려면 talk.test = false (S234)
+  const talk = { test: testPage };
+  const talkLevel = () => (talk.test ? 3 : prefs.voice ? prefs.talk : 0);
+  const talkOn = (kind) => talkLevel() >= (TALK_FROM[kind] || 1);
+  function sayIf(kind, text, beeps, urgent) {
+    if (!talkOn(kind)) return false;
+    say(text, beeps, urgent);
+    return true;
   }
 
   // ---------- v278 음성 조각 (운전자 '걍 MeloTTS로 다 가자', 기능 깃발 — 기본 끔) ----------
@@ -6301,12 +6326,12 @@
       // 교통 갱신은 조용히. 도착 예정이 3분 넘게 바뀔 때만 알려 준다
       const diff = beforeMs == null ? 0 : r.duration - beforeMs;
       if (Math.abs(diff) >= 180000) {
-        say('교통 상황을 반영했습니다. 도착 예정이 ' + Math.round(Math.abs(diff) / 60000) + '분 ' + (diff > 0 ? '늦어졌습니다.' : '빨라졌습니다.'), 1);
+        sayIf('traffic', '교통 상황을 반영했습니다. 도착 예정이 ' + Math.round(Math.abs(diff) / 60000) + '분 ' + (diff > 0 ? '늦어졌습니다.' : '빨라졌습니다.'), 1);
       }
     } else {
       nav.option = option; // 이후 교통 갱신도 새로 잡은 추천 경로 기준으로
       const viaNow = reroute === 'via' && nav.via && nav.via[0];
-      say(viaNow ? '경유지를 거쳐 가는 경로로 안내합니다.' : '새 경로로 안내합니다.', 1);
+      sayIf('reroute', viaNow ? '경유지를 거쳐 가는 경로로 안내합니다.' : '새 경로로 안내합니다.', 1);
       toast((viaNow ? '경유지 ' + viaNow.name + ' 경유 · ' : '새 경로로 안내합니다 · ' + (ALT_LABEL[option] || '추천') + ' · ') +
         fmtDist(r.distance || nav.total) + ' · ' + fmtMin(r.duration), '', 4000);
     }
@@ -6430,7 +6455,7 @@
     setRoute(a, nav.dest, true);
     nav.option = a.option || nav.option;
     if (state.fix) navUpdate(state.fix);
-    say('다른 경로로 안내합니다.', 1);
+    sayIf('confirm', '다른 경로로 안내합니다.', 1);
     toast('다른 경로로 바꿨어요.', '', 2500);
   }
   // 사실상 같은 경로(거리·시간이 거의 같음)는 하나로 합치고 이름을 이어 붙인다
@@ -6477,7 +6502,7 @@
     nav.comparing = false; nav.compareBase = null; nav.alts = null; nav.altIdx = 0;
     drawAltLines();
     $('#routeCard').hidden = true;
-    if (keep && changed) say('선택한 경로로 안내합니다.', 1);
+    if (keep && changed) sayIf('confirm', '선택한 경로로 안내합니다.', 1);
   }
   function showRouteCard() {
     const r = nav.route, cmp = !!nav.comparing;
@@ -6657,7 +6682,7 @@
     setFollowing(true);
     if (mapA) { mapA.setZoom(speedZoom(state.speedKmh)); zoomCtl.manualUntil = 0; }
     if (state.fix) navUpdate(state.fix);
-    if (!quiet) say(routeStartSpeech(nav.dest.name, nav.total, nav.route.duration), 1);
+    if (!quiet) sayIf('start', routeStartSpeech(nav.dest.name, nav.total, nav.route.duration), 1);
     liveRouteSave(); liveSave(true);   // v200: 새로 열려도 이어 가게
     renderNav();
   }
@@ -6756,7 +6781,7 @@
     report('info', { msg: 'arrived near', why, d: Math.round(nav.nearD), remain: Math.round(Math.max(0, (nav.total || 0) - (nav.along || 0))), onRoute: !!nav.onRoute,
       kmh: Math.round(state.speedKmh), rr: nav.rerouteN || 0 });
     routeArrived(t || Date.now());
-    say('목적지 부근입니다. 안내를 종료합니다.', 2, true);
+    sayIf('arrive', '목적지 부근입니다. 안내를 종료합니다.', 2, true);
     endNav();
     toast(name + ' 부근입니다 · 안내를 마칩니다', '', 5000);
   }
@@ -7355,7 +7380,7 @@
           offM: Math.round(state.odo - (nav.offOdo || state.odo)), onCount: on0, sinceSet: Math.round((f.t - (nav.setAt || f.t)) / 1000),
           setKind: nav.setKind || '', along: Math.round(nav.along), quick, ep: again ? 0 : 1, held: nav.heldN, rej: nav.heldRej });
       }
-      if (!again) { say('경로를 벗어났습니다. 다시 탐색합니다.', 1, true); nav.offEp = true; nav.offEpAt = f.t; }
+      if (!again) { sayIf('offRoute', '경로를 벗어났습니다. 다시 탐색합니다.', 1, true); nav.offEp = true; nav.offEpAt = f.t; }
       toast(again ? '지금 위치에 맞춰 경로를 다시 찾는 중…' : '경로를 벗어나 같은 목적지로 다시 찾는 중… (추천 경로)', '', 4000);
       planRoute(nav.dest, true);
     }
@@ -7376,7 +7401,7 @@
     if (nav.remain < 30 || (nav.remain < 300 && haversine(f, nav.dest) < 35)) {
       const name = nav.dest.name;
       routeArrived(f.t);   // v229: 주행 기록 — 도착 뒤 1분 서 있으면 끝
-      say('목적지에 도착했습니다. 안내를 종료합니다.', 2, true);
+      sayIf('arrive', '목적지에 도착했습니다. 안내를 종료합니다.', 2, true);
       endNav();
       toast(name + '에 도착했습니다.', '', 5000);
       return;
@@ -7450,21 +7475,22 @@
     const text = turnSpeech(g);
     if (toll && dg <= 2050 && dg > 1500 && !said.k2) {
       said.k2 = true;
-      say('2킬로미터 앞, ' + text, 1);
+      sayIf('turnFar', '2킬로미터 앞, ' + text, 1);
     } else if (fast && dg <= 1100 && dg > 700 && !said.k1) {
       said.k1 = true;
-      say('1킬로미터 앞, ' + text, 1);
+      sayIf('turnFar', '1킬로미터 앞, ' + text, 1);
     } else if (dg <= 320 && dg > (fast ? 160 : 90) && !said.m300) {
       said.m300 = true;
       const lane = toll ? '' : passSpeech(g);
       if (lane) said.lane = true;
-      say(spokenDist(Math.round(dg / 100) * 100 || 100) + ' 앞, ' + text + soonSpeech(g) + (lane ? '. ' + lane : ''), 1);
+      if (sayIf('turn300', spokenDist(Math.round(dg / 100) * 100 || 100) + ' 앞, ' + text + soonSpeech(g) + (lane ? '. ' + lane : ''), 1)) said.spoke = true;
     } else if (dg <= (fast ? 160 : 90) && !said.now) {
+      const had = !!said.spoke;   // v459: '최소'는 회전마다 한 번 — 300m 안내를 말했으면 바로 앞에서는 다시 말하지 않는다
       said.now = true; said.m300 = true;
-      if (!toll) say(text + soonSpeech(g), 1, true); // 톨게이트는 바로 앞에서 다시 말하지 않는다
+      if (!toll && (talkOn('turnNow') || (!had && talkOn('turn300')))) say(text + soonSpeech(g), 1, true); // 톨게이트는 바로 앞에서 다시 말하지 않는다
     } else if (said.m300 && !said.lane && !said.now && !toll && dg > (fast ? 200 : 120)) {
       const lane = passSpeech(g);   // 300m 안내를 앞 출구보다 먼저 했으면(성남IC 228m) 그 출구를 지나는 때 따로
-      if (lane) { said.lane = true; say(lane, 1); }
+      if (lane) { said.lane = true; sayIf('lane', lane, 1); }
     }
   }
   // v246: 이번 안내 뒤 300m 안에 이어지는 회전을 음성에 붙인다 — ', 이어서 30미터 앞 왼쪽 방향' (10m 단위, 둘째까지)
@@ -13409,10 +13435,15 @@
   const LIVE_MAX_MS = 30 * 60000;
   const live = { on: !testPage, at: 0, rk: '', pending: null };
   function liveClear() { store.set('live', null); store.set('liveRoute', null); live.rk = ''; }
+  // v459: 안내 항목에 붙는 계산 표시(밑줄로 시작 — _mkFor · _fsFor · _sfFor · _pxFor 는 경로 자신을 되가리킨다)는 빼고 적는다.
+  //   그 표시가 붙은 뒤에는 JSON 으로 바꾸지 못해(돌고 도는 참조) 적어 둔 경로까지 지워졌고, 다시 열리면 경로를 새로 찾았다
+  //   (실제 지도에서 경로를 넣고 바로 안내를 시작하면 늘 그랬다. /events 12-24~27 'live resume' 16번 가운데 4번이 경로 없이 다시 찾음 — 이 까닭인지는 기록만으로 알 수 없다).
+  //   표시는 쓸 때 다시 계산된다
+  const liveRouteJson = (k, route) => JSON.stringify({ k, r: route }, (key, v) => (key.charCodeAt(0) === 95 ? undefined : v));
   function liveRouteSave() {
     if (!live.on || state.demoTimer || !nav.active || !nav.route) return;
     live.rk = Math.random().toString(36).slice(2, 8);
-    try { localStorage.setItem(NS + 'liveRoute', JSON.stringify({ k: live.rk, r: nav.route })); } catch (e) { live.rk = ''; store.set('liveRoute', null); }   // 저장소가 차면 경로 없이(다시 찾기)
+    try { localStorage.setItem(NS + 'liveRoute', liveRouteJson(live.rk, nav.route)); } catch (e) { live.rk = ''; store.set('liveRoute', null); }   // 저장소가 차면 경로 없이(다시 찾기)
   }
   function liveSave(force) {
     if (!live.on || state.demoTimer || live.pending) return;   // 이어 갈 상태가 남아 있으면(아직 위치 전) 덮어쓰지 않는다
@@ -14311,8 +14342,8 @@
   })();
   $('#ntUpdate').onclick = () => { closeTray(); goUpdate(); };
   $('#updBtn').onclick = goUpdate;
-  $('#navEnd').onclick = () => { endNav(); say('안내를 종료합니다.', 1); };
-  $('#nbEnd').onclick = (e) => { e.stopPropagation(); endNav(); say('안내를 종료합니다.', 1); };   // v263 아래 가운데 띠
+  $('#navEnd').onclick = () => { endNav(); sayIf('confirm', '안내를 종료합니다.', 1); };
+  $('#nbEnd').onclick = (e) => { e.stopPropagation(); endNav(); sayIf('confirm', '안내를 종료합니다.', 1); };   // v263 아래 가운데 띠
   // v263: '의견' 버튼은 왼쪽 아래 모서리로, GPS 는 오른쪽 아래 주행 기록 카드 맨 위 줄로 (테슬라 모드만 쓴다)
   (() => {
     const trip = $('.trip'), fw = $('.fbwrap'), fp = $('#fbPanel'), gps = $('.gps'), hd = $('.trip > .heading');
@@ -15223,7 +15254,7 @@
       return true;
     },
     init() {
-      feel.seg($('#optNight')); feel.seg($('#optRoute'));
+      feel.seg($('#optNight')); feel.seg($('#optRoute')); feel.seg($('#optTalk')); feel.seg($('#optUiScale'));
       feel.press($('#sheet'));
       document.querySelectorAll('.fx-accent button').forEach((b) => { b.onclick = () => feel.setAccent(b.dataset.ac); });
       feel.applyAccent();
@@ -15231,6 +15262,141 @@
   };
   feel.init();
   // ---------- 영상 느낌 끝 ----------
+
+  // ---------- v459 설정 갈래 (운전자 2026-12-27 '설정쪽 너무 스크롤 내려서 보는건 못찾을 수 있으니까 좀 좋은 스타일로다가 잘 보여줘봐') ----------
+  // 왼쪽 갈래 목록에서 고른 갈래(data-tab)의 묶음만 오른쪽에 보인다. 묶음이 숨겨진 갈래('내 신고' — 운영자 차만, '개발자' — 메뉴를 연 기기만,
+  // 'UI 크기' — 키울 수 있는 화면만)는 목록에서도 빠진다. 마지막에 본 갈래는 앱을 다시 열 때까지 기억한다
+  const setTabs = { cur: 'sound' };
+  function placeSetThumb(instant) {
+    const box = $('#sheet .set-tabs'), th = box && box.querySelector('.set-th'), b = box && box.querySelector('button[aria-selected="true"]');
+    if (!th || !b || !b.offsetWidth) return;   // 창이 닫혀 있으면 잴 수 없다 — 열 때 다시 부른다
+    if (instant) th.style.transition = 'none';
+    th.style.setProperty('--x', b.offsetLeft + 'px'); th.style.setProperty('--y', b.offsetTop + 'px');
+    th.style.setProperty('--w', b.offsetWidth + 'px'); th.style.setProperty('--h', b.offsetHeight + 'px');
+    if (instant) { void th.offsetWidth; th.style.transition = ''; }
+    // 좁은 화면(갈래가 가로 한 줄): 고른 갈래가 보이게 민다
+    if (box.scrollWidth > box.clientWidth + 1) box.scrollLeft = Math.max(0, b.offsetLeft - (box.clientWidth - b.offsetWidth) / 2);
+  }
+  function setTab(k, instant) {
+    const card = $('#sheet .settings');
+    if (!card) return '';
+    const groups = Array.from(card.querySelectorAll('.set-body .set-group'));
+    const has = (key) => groups.some((g) => g.dataset.tab === key && !g.hidden);
+    if (!has(k)) k = has(setTabs.cur) ? setTabs.cur : 'sound';
+    setTabs.cur = k; card.dataset.tab = k;
+    const shown = groups.filter((g) => g.dataset.tab === k && !g.hidden);
+    groups.forEach((g) => { g.classList.toggle('on', g.dataset.tab === k); g.classList.toggle('solo', shown.length === 1 && shown[0] === g); });
+    let name = '설정';
+    card.querySelectorAll('.set-tabs button').forEach((b) => {
+      const on = b.dataset.tab === k;
+      b.hidden = !has(b.dataset.tab);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      if (on) name = b.querySelector('b').textContent;
+    });
+    $('#setTitle').textContent = name;
+    card.querySelector('.set-body').scrollTop = 0;
+    placeSetThumb(instant);
+    return k;
+  }
+  document.querySelectorAll('#sheet .set-tabs button').forEach((b) => { b.onclick = () => setTab(b.dataset.tab); });
+  window.addEventListener('resize', () => { if (!$('#sheet').hidden) placeSetThumb(true); });
+
+  // ---------- v459 안내 멘트 단계 고르기 (판단은 위 TALK_FROM · talkOn) ----------
+  // 고른 단계에서 말하는 것에 불이 들어오는 칩. [이름, 이 단계부터 말한다] — 낮은 단계 것부터 놓아 불이 왼쪽부터 차례로 켜진다
+  const TALK_ITEMS = [['단속 카메라 · 구간단속', 1], ['회전 300m 앞', 1], ['경로 이탈 · 도착', 1], ['회전 바로 앞', 2], ['출발 · 새 경로', 2], ['회전 1km 앞', 3], ['도착 시간 변경', 3]];
+  const TALK_HINT = ['', '꼭 필요한 것만 한 번씩 말해요.', '회전은 300m 앞과 바로 앞, 두 번 말해요.', '1km 앞부터 미리 여러 번 말해요.'];
+  function renderTalk() {
+    const lv = talkLevel(), box = $('#talkList'), hint = $('#talkHint');
+    if (!box || !hint) return;
+    hint.textContent = lv ? TALK_HINT[lv] : (prefs.beep ? '말로 안내하지 않아요. 단속 카메라와 구간단속만 경고음으로 알려요.' : '말로 안내하지 않아요. 경고음도 꺼져 있어 소리가 나지 않아요.');
+    if (!box.children.length) box.innerHTML = TALK_ITEMS.map((x) => '<span class="tk" data-from="' + x[1] + '">' + x[0] + '</span>').join('');
+    Array.from(box.children).forEach((el) => el.classList.toggle('on', lv >= +el.dataset.from));
+    const sel = $('#optTalk');
+    if (sel) { sel.value = String(lv); feel.sync(sel); }
+  }
+  function setTalk(lv) {
+    lv = Math.max(0, Math.min(3, parseInt(lv, 10) || 0));
+    prefs.voice = lv > 0; store.set('voice', prefs.voice ? null : '0');
+    if (lv > 0) { prefs.talk = lv; store.set('talk', lv === 3 ? null : String(lv)); }   // 없음으로 두어도 마지막 단계는 남겨 둔다
+    renderTalk(); updateSoundPill();
+    return talkLevel();
+  }
+
+  // ---------- v459 UI 크기 (운전자 2026-12-27 '지금도 뭔가 시원해서 좋은데 그냥 UI 크기 설정할 수 있게 설정에 넣어주고') ----------
+  // 기본(지금 크기 그대로) · 크게(1.13배) · 더 크게(1.2564배 — 테슬라 브라우저가 2026-12-25 에 바뀌기 전의 크기, 1010×809 → 804×644).
+  // 키우는 법: 앱을 틀(zoom.html) 안의 iframe 으로 띄우고 그 iframe 에 CSS zoom 을 준다 — 틀 안에서는 화면 폭이 그만큼 좁고 촘촘한 화면으로 보여
+  //   글자 · 버튼 · 그림이 함께 커지고 배치 규칙(@media)도 그 폭대로 맞는다. <html> 에 zoom 을 주는 법은 좌표가 섞이고 지도 끌기가 어긋나 쓰지 않는다.
+  // 기본은 틀 없이 그대로 연다 (v458 까지와 같다). 값은 이 기기에만 (tnc.uiScale = 'l' | 'xl', 없으면 기본).
+  //   · 틀 없이 열려 있을 때 키우면: 하던 길안내를 적어 두고(v200) 틀로 옮겨 다시 연다 — 설정의 '화면' 갈래가 다시 열린다
+  //   · 틀 안에서 크게 ↔ 더 크게: 그 자리에서 바로 바뀐다
+  //   · 틀 안에서 기본으로: 틀을 벗어나 다시 연다 — 틀 없는 화면이 v458 까지 써 온 그대로라, 틀 안에서 무엇이 안 되더라도 '기본'을 누르면 풀린다
+  //   · 처음 열 때: index.html 맨 위 스크립트가 값을 보고 틀로 보낸다. 틀이 앱을 못 띄우면 틀 없이 다시 연다 (zoom.html 의 지킴이)
+  const ui = {
+    host: null,      // 틀 안에서 열렸으면 바깥 창의 __tncHost { ver, key, z, size(), set(key), ready(ver) }
+    went: '',        // 시험 화면에서는 옮겨 가지 않고 갈 주소만 적는다
+    stored() { const v = store.get('uiScale'); return v === 'l' || v === 'xl' ? v : ''; },
+    // 지금 실제로 적용된 크기 — 틀 안일 때만 커져 있다 ('' 기본 · 'l' 크게 · 'xl' 더 크게)
+    cur() { const h = ui.host; return h && (h.key === 'l' || h.key === 'xl') ? h.key : ''; },
+    // 바깥 창 크기 [폭, 높이, 화소 비] — 틀 안이면 틀 바깥 창
+    outer() {
+      const h = ui.host;
+      try { if (h && h.size) return h.size(); } catch (e) { /* 아래로 */ }
+      return [innerWidth, innerHeight, devicePixelRatio];
+    },
+    zMax() { const o = ui.outer(); return Math.min(o[0] / 780, o[1] / 560); },
+    // 이 화면에서 키울 수 있나 (index.html 맨 위 스크립트와 같은 조건): 틀 안이면 된다. 아니면 크롬 128 이상(iframe 의 zoom 이 안쪽 화면까지 키우는 판)의
+    //   컴퓨터형 브라우저이고, 키워도 안쪽이 780×560 보다 작아지지 않을 때. 휴대폰 · 다른 브라우저 · 남의 틀 안에서는 칸을 숨긴다
+    can() {
+      if (ui.host) return true;
+      try { if (window.top !== window) return false; } catch (e) { return false; }
+      const m = /Chrome\/(\d+)/.exec(navigator.userAgent);
+      if (!m || +m[1] < 128 || /Mobile|Android|iPhone|iPad/.test(navigator.userAgent)) return false;
+      return ui.zMax() >= 1.08;
+    },
+    go(url) { ui.went = url; if (!testPage) location.replace(url); },
+    goTop(url) { ui.went = url; if (!testPage) window.top.location.replace(url); },
+    // 다시 열기 전에: 하던 길안내 · 주행 기록을 적어 두고(v200), 다시 열리면 설정의 '화면' 갈래를 보여 주라고 적는다
+    keepForReload() {
+      try { liveSave(true); saveTripNow(true); saveCurTrip(); } catch (e) { /* 적어 두지 못해도 옮긴다 */ }   // 경로는 바뀔 때 이미 적어 둔다 (liveRouteSave)
+      try { sessionStorage.setItem('tnc.setOpen', 'screen'); } catch (e) { /* 저장소 막힘 */ }
+    },
+    query() {
+      const q = new URLSearchParams(location.search);
+      q.delete('noframe'); q.delete('ui');
+      const qs = q.toString();
+      return (qs ? '?' + qs : '') + location.hash;
+    },
+    set(v) {
+      v = v === 'l' || v === 'xl' ? v : '';
+      if (v === ui.cur() && v === ui.stored()) return 'same';
+      store.set('uiScale', v || null);
+      report('info', { msg: 'ui scale', to: v || '1', framed: !!ui.host });
+      if (ui.host) {
+        if (!v) {   // 기본: 틀을 벗어나 다시 연다
+          ui.keepForReload();
+          ui.goTop(new URL('./' + ui.query(), location.href).href);
+          return 'leave';
+        }
+        try { ui.host.set(v); } catch (e) { return 'error'; }
+        setTimeout(ui.settle, 80); setTimeout(ui.settle, 600);   // 안쪽 화면 크기가 바뀐다 — 지도와 창을 다시 맞춘다
+        return 'live';
+      }
+      if (!v) return 'same';
+      if (!ui.can()) return 'no';
+      ui.keepForReload();
+      ui.go('zoom.html' + ui.query());
+      return 'enter';
+    },
+    settle() { queueLayout(); if (!$('#sheet').hidden) placeSetThumb(true); },
+    render() {
+      const g = $('#uiScaleGroup'), sel = $('#optUiScale');
+      if (!g || !sel) return;
+      g.hidden = !ui.can();
+      sel.value = ui.cur() || '1';
+      feel.sync(sel);
+    },
+  };
+  try { if (window.parent !== window && window.parent.__tncHost) ui.host = window.parent.__tncHost; } catch (e) { /* 다른 출처의 틀 안: 틀 없음으로 */ }
 
   // ---------- 야간 지도: 자동(해가 지면 어둡게) / 항상 밤 / 항상 낮 ----------
   // 해의 높이(고도)를 지금 위치와 시각으로 계산한다 (NOAA 간이식, 오차 1분 안팎). 해가 지평선 아래 2° 보다 내려가면 밤
@@ -15335,8 +15501,7 @@
       st.textContent = '연결 실패: ' + e.message;
     }
   }
-  $('#setBtn').onclick = () => {
-    $('#optVoice').checked = prefs.voice;
+  function openSettings(tab) {
     $('#optBeep').checked = prefs.beep;
     $('#optCams').checked = prefs.cams;
     $('#optSigCams').checked = prefs.signalCams;
@@ -15373,11 +15538,13 @@
     $('#verText').textContent = APP_VERSION;
     renderDevMenu();
     updateDemoBtn();
+    renderTalk(); ui.render();
     feel.syncAll(); feel.applyAccent();
     sheet.hidden = false;
-    $('.settings').scrollTop = 0;
+    setTab(tab || setTabs.cur, true);   // 보이게 한 뒤에 부른다 (고른 갈래 손잡이 자리를 재야 한다)
     if (devMenuOn()) checkProxy();
-  };
+  }
+  $('#setBtn').onclick = () => openSettings();
   // v172: 개발자 메뉴 — '정보'의 버전 글자를 5번 톡 누르면 열린다(이 기기에 기억). 메뉴 맨 아래 '개발자 메뉴 숨기기'로 닫는다.
   // 서버 주소·진단·데모·아이콘 관리·소리 테스트·운영자 토큰. 공개 사용자는 토큰이 없으니 열어도 해가 없다
   const devTap = { n: 0, at: 0 };
@@ -15387,6 +15554,7 @@
     $('#mineGroup').hidden = !isOp();   // v341: '내 신고' 목록은 운영자 차에서만 (일반 사용자 설정에서는 숨김)
     $('#adminState').textContent = isOp() ? '들어 있음 (이 기기)' : '없음';
     $('#devIdText').textContent = devId;
+    setTab(setTabs.cur, true);   // v459: 갈래 목록도 맞춘다 (숨은 묶음의 갈래는 목록에서 빠진다)
   }
   $('#verText').onclick = () => {
     const now = Date.now();
@@ -15394,12 +15562,12 @@
     devTap.at = now;
     if (devTap.n < 5) return;
     devTap.n = 0;
-    if (devMenuOn()) { $('#devMenu').scrollIntoView({ block: 'start' }); return; }
+    if (devMenuOn()) { setTab('dev'); return; }
     store.set('dev', '1'); renderDevMenu(); checkProxy();
     toast('개발자 메뉴를 열었어요.', '', 2500);
-    $('#devMenu').scrollIntoView({ block: 'start' });
+    setTab('dev');   // v459: '개발자' 갈래로
   };
-  $('#devHide').onclick = () => { store.set('dev', null); renderDevMenu(); toast('개발자 메뉴를 숨겼어요. 버전 글자를 5번 누르면 다시 열려요.', '', 3000); };
+  $('#devHide').onclick = () => { store.set('dev', null); renderDevMenu(); setTab('info'); toast('개발자 메뉴를 숨겼어요. 버전 글자를 5번 누르면 다시 열려요.', '', 3000); };
   $('#adminSave').onclick = () => {
     const v = $('#adminInput').value.trim();
     $('#adminInput').value = '';
@@ -15565,8 +15733,12 @@
     toast('주행 기록을 지웠어요.', '', 2500);
   };
   sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.hidden = true; });
-  $('#optVoice').onchange = (e) => { prefs.voice = e.target.checked; store.set('voice', prefs.voice ? null : '0'); updateSoundPill(); };
-  $('#optBeep').onchange = (e) => { prefs.beep = e.target.checked; store.set('beep', prefs.beep ? null : '0'); updateSoundPill(); };
+  $('#optTalk').onchange = (e) => { setTalk(e.target.value); };   // v459: 없음 · 최소 · 중간 · 많음 (없음 = 음성 안내 끔)
+  $('#optBeep').onchange = (e) => { prefs.beep = e.target.checked; store.set('beep', prefs.beep ? null : '0'); updateSoundPill(); renderTalk(); };
+  $('#optUiScale').onchange = (e) => {
+    const res = ui.set(e.target.value === '1' ? '' : e.target.value);
+    if (res === 'no' || res === 'error') { toast('이 화면에서는 크기를 바꿀 수 없어요.', 'bad', 3000); ui.render(); }
+  };
   $('#optNight').onchange = (e) => { const m = e.target.value; feel.theme(m, () => setNightMode(m)); };
   $('#optJunction').onchange = (e) => {
     prefs.junction = e.target.checked; store.set('junction', prefs.junction ? null : '0');
@@ -15711,6 +15883,8 @@
     map: mapA === NaverAdapter ? 'naver' : (mapA ? 'osm' : 'none'),
     kmh: Math.round(state.speedKmh), nav: nav.active, demo: !!state.demoTimer, drive: view.drive,
     gps: $('#gpsText').textContent, screen: [innerWidth, innerHeight, devicePixelRatio],
+    // v459: UI 크기를 키운 차는 screen 이 틀 안쪽 값(예: 804×644 @1.96)이다 — 고른 크기와 바깥 창 크기를 함께 적는다
+    ui: ui.cur() || undefined, top: ui.host ? ui.outer() : undefined,
   });
   applyNight();
   applyTesla();
@@ -15777,7 +15951,7 @@
       forksData, setForkData, loadForks, ensureRouteForks, forkLane,
       clData, setColorLines, loadColorLines, ensureRouteColorLines, colorLineAhead,
       signs, signState, setSignData, loadSigns, evalSigns, SIGN_TYPES, road, localOnRoute, routeNamesAt, sameStreet, bumpRoad, signRoad,
-      STT, dict, nearArrivalWhy, arriveNear, nearDist, setParkEntr, parkEntr, parkEntrNear, nearEndCheck, tickClock, applyShow, toured, setToured, touredAt, touredCell, evalNewRoad, hideNewRoad, tripLog, loadTrips, finishTrip, renderTrips, wxIcon, renderWeather, weather, guideText, dirNames, juncSignHtml, kindSide, textSide, turnKind0, iconKind, findParking, parkLabel, expwayNo, routeRoadAt, jxGoNo, camMiss, camMissCheck, store, goMe, pageCtl, speak, ttsSeen, routeFit, carBehindStart, spotLimit, limitKnown, camWanted, tts, ttsStatus, ttsNotice, renderVoiceState, resumeVisible, camLabel, finalLeg, goalSideIco, legOf, findGate, spotUnchecked, camSpoken, checkTripCover, tripHeight, camSrc, camsNear, fbStep, placeColorRow, schoolTimes, setSchoolTimes, loadSchoolTimes, schoolLimitAt, applySchoolTimes, fb, fbStart, fbCancel, fbSend, fbTick, fbPayload, fbSupport, fbP, fbA, fbPanelOpen, fbPanelClose, fbPreset, fbRecToggle, fbRecStop, fbAudioFlush, fbTextOpen, fbTextSend, fbTextClose, fbAutoRec, arrowSpan, checkSt, sendCheck, checkPoll, checksLoad, reportWrongCard, live, liveSave, liveLoad, liveClear, resumeLive, maybeResume, probeAutoplay, MANUAL_ZOOM_MS, routePointAt, tnDark, inTunnelNow, tunnelDarkTick, namedTunnelAt, isOp, adminToken, renderDevMenu, devMenuOn, authHeaders, placeCredit, updateAttrib, applyNight, nightMode, userReport, uploadDiag, diag, camFixes, sharedFixes, sharedSpots, applyCamFixes, diagnoseMiss, fixFromMiss, loadSharedFixes, devId, turnZones, turnZoneAt, mySpots, driverSpots, addMySpot, removeMySpot, mySpotStatus, applyUserSpots, renderMySpots, isUserSpot, sameRoad, camLevelOk, highwaySpans, onHighwayAt, pathTangent, camOnExpwy, hwSideCam, routeSegNear, fastSideCam, tooFastForCam, tooFastOnRoute, camShort, camBand, sameSpotAhead, camSignSlot, camSignImg, sideAlt, offerSideAlt, takeSideAlt, clearSideAlt, sideBranch, curv, passCam, tunnelCamTick, routeTunnelAt, camRange, outbox, outboxFlush, reportSure, camLoad, renderCamStatus, camNoMap, camFlag, camFlagAdd, renderCamFlags, soonChain, soonSpeech, SOON_M, exitedBefore, juncSplitAt, juncWanted, jxSplit2, mainKeep, JX2_LANES, jxCity, jxRoadShort, jxForkGeo, jxHoldPrev, JX_SPOT, jxSpotAt, jxSpotPic, juncPic, jxSpotCfg, jxNoPicAt, SEC_JOIN_RULE, loneSecEnd, quietSecEnd, juncOther, jdData, setJuncDest, loadJuncDest, camFlagUndo, camFlagToday, undoWrongCard, clearConfirmedFlags, CAM_FLAG_CLEAR, secLen, pickCam, camDist, routeTrusted, updateSoundPill, sound: { get unlocked() { return audioUnlocked; }, set unlocked(v) { audioUnlocked = v; } }, camNoUnflag, camUserNo, hdgFix, fixLog, ensureRouteCams, passWhy, pruneTurnCams, camDirOk, routeNet, routeUpstream, laneGuideM, findBuilding, sunPosStored, eventBody, routeArrived, routeIdleCheck, routeStartup, routeHide, tripEndGap, routeHeading, startsReversed, ROUTE_AHEAD, renderJunction, juncState, fitColumn, colBottom, renderSideBadge, roadLimit, setJxTime, foldState: lay, FOLD_STEPS, applyChips, vc, vcPlan, vcLoadList, vcSpeak, vcUse, vcNum, NM, unmark, markGuide, turnSpeech, camSpeech, routeStartSpeech, soonSpeech, SOON_ACT, guideSentence, straightForkSide, passHold, PASS_HOLD_M,
+      STT, dict, nearArrivalWhy, arriveNear, nearDist, setParkEntr, parkEntr, parkEntrNear, nearEndCheck, tickClock, applyShow, toured, setToured, touredAt, touredCell, evalNewRoad, hideNewRoad, tripLog, loadTrips, finishTrip, renderTrips, wxIcon, renderWeather, weather, guideText, dirNames, juncSignHtml, kindSide, textSide, turnKind0, iconKind, findParking, parkLabel, expwayNo, routeRoadAt, jxGoNo, camMiss, camMissCheck, store, goMe, pageCtl, speak, ttsSeen, routeFit, carBehindStart, spotLimit, limitKnown, camWanted, tts, ttsStatus, ttsNotice, renderVoiceState, resumeVisible, camLabel, finalLeg, goalSideIco, legOf, findGate, spotUnchecked, camSpoken, checkTripCover, tripHeight, camSrc, camsNear, fbStep, placeColorRow, schoolTimes, setSchoolTimes, loadSchoolTimes, schoolLimitAt, applySchoolTimes, fb, fbStart, fbCancel, fbSend, fbTick, fbPayload, fbSupport, fbP, fbA, fbPanelOpen, fbPanelClose, fbPreset, fbRecToggle, fbRecStop, fbAudioFlush, fbTextOpen, fbTextSend, fbTextClose, fbAutoRec, arrowSpan, checkSt, sendCheck, checkPoll, checksLoad, reportWrongCard, live, liveSave, liveRouteSave, liveLoad, liveClear, resumeLive, maybeResume, probeAutoplay, MANUAL_ZOOM_MS, routePointAt, tnDark, inTunnelNow, tunnelDarkTick, namedTunnelAt, isOp, adminToken, renderDevMenu, devMenuOn, authHeaders, placeCredit, updateAttrib, applyNight, nightMode, userReport, uploadDiag, diag, camFixes, sharedFixes, sharedSpots, applyCamFixes, diagnoseMiss, fixFromMiss, loadSharedFixes, devId, turnZones, turnZoneAt, mySpots, driverSpots, addMySpot, removeMySpot, mySpotStatus, applyUserSpots, renderMySpots, isUserSpot, sameRoad, camLevelOk, highwaySpans, onHighwayAt, pathTangent, camOnExpwy, hwSideCam, routeSegNear, fastSideCam, tooFastForCam, tooFastOnRoute, camShort, camBand, sameSpotAhead, camSignSlot, camSignImg, sideAlt, offerSideAlt, takeSideAlt, clearSideAlt, sideBranch, curv, passCam, tunnelCamTick, routeTunnelAt, camRange, outbox, outboxFlush, reportSure, camLoad, renderCamStatus, camNoMap, camFlag, camFlagAdd, renderCamFlags, soonChain, soonSpeech, SOON_M, exitedBefore, juncSplitAt, juncWanted, jxSplit2, mainKeep, JX2_LANES, jxCity, jxRoadShort, jxForkGeo, jxHoldPrev, JX_SPOT, jxSpotAt, jxSpotPic, juncPic, jxSpotCfg, jxNoPicAt, SEC_JOIN_RULE, loneSecEnd, quietSecEnd, juncOther, jdData, setJuncDest, loadJuncDest, camFlagUndo, camFlagToday, undoWrongCard, clearConfirmedFlags, CAM_FLAG_CLEAR, secLen, pickCam, camDist, routeTrusted, updateSoundPill, sound: { get unlocked() { return audioUnlocked; }, set unlocked(v) { audioUnlocked = v; } }, camNoUnflag, camUserNo, hdgFix, fixLog, ensureRouteCams, passWhy, pruneTurnCams, camDirOk, routeNet, routeUpstream, laneGuideM, findBuilding, sunPosStored, eventBody, routeArrived, routeIdleCheck, routeStartup, routeHide, tripEndGap, routeHeading, startsReversed, ROUTE_AHEAD, renderJunction, juncState, fitColumn, colBottom, renderSideBadge, roadLimit, setJxTime, foldState: lay, FOLD_STEPS, applyChips, vc, vcPlan, vcLoadList, vcSpeak, vcUse, vcNum, NM, unmark, markGuide, turnSpeech, camSpeech, routeStartSpeech, soonSpeech, SOON_ACT, guideSentence, straightForkSide, passHold, PASS_HOLD_M,
       tripStore: { save: (l) => store.set('trips', l ? JSON.stringify(l) : null) },
       ownZoom, syncZoomGestures, manualZoom, pickAt, closePick, pickTarget, describeAt, placeNear, catTail, queryVariants, regionOf, nameTier, rankPlaces, looksAddr,
       orderByDist, orderAlerts, afterWord,
@@ -15786,6 +15960,23 @@
       syncVia, skipVia, viaPinEl, viaUi,
       volSet, volGain: () => (outNode() ? master.g.gain.value : null), volMk: () => (outNode() && master.mk ? master.mk.gain.value : null), freeRest, loadRestAhead, setRestAhead, evalFreeRest,
       feel,
+      ui, setTab, setTabs, openSettings, renderTalk, setTalk, talk, talkOn, talkLevel, sayIf, TALK_FROM, TALK_ITEMS,
     };
   }
+  // v459: 틀(zoom.html) 안에서 열렸으면 다 떴다고 알린다 — 알리지 않으면 틀이 틀 없이 다시 연다.
+  //   크기를 바꾸느라 다시 열린 것이면 설정의 그 갈래를 다시 보여 준다. 틀이 앱을 못 띄워 틀 없이 열린 것이면(?noframe) 한 번 알린다
+  window.__tncUp = APP_VERSION;   // 틀이 페이지가 온 뒤에 이 값으로 앱이 떴는지 본다
+  if (ui.host) { try { ui.host.ready(APP_VERSION); } catch (e) { /* 틀이 받지 않음 */ } }
+  try {
+    const why = sessionStorage.getItem('tnc.uiWhy');   // 틀이 앱을 못 띄워 틀 없이 다시 연 이유 (nozoom · noapp · browser — 실패로 센다, noload — 1분 넘게 안 떠서 이번만)
+    if (why) { sessionStorage.removeItem('tnc.uiWhy'); report('info', { msg: 'ui frame failed', why, left: ui.stored() || '1' }); }
+    // 틀 없이 다시 열린 주소(?noframe)는 주소 칸에서 지운다 — 브라우저가 이 주소를 기억해 두면 다음에도 틀 없이 열려, 고른 크기가 말없이 계속 안 먹는다.
+    //   지워 두면 다음에 열 때 다시 틀을 써 보고, 또 안 되면 틀이 실패로 세어(두 번째에 값을 지운다) 기본 크기로 정리된다
+    if (params.has('noframe') && !ui.host && !testPage) history.replaceState(history.state, '', location.pathname + ui.query());
+    const tab = sessionStorage.getItem('tnc.setOpen');
+    if (tab) {
+      sessionStorage.removeItem('tnc.setOpen');
+      if (!testPage) setTimeout(() => { openSettings(tab); if (!ui.host && params.has('noframe')) toast('이 화면에서는 크기를 키우지 못해 기본 크기로 열었어요.', 'bad', 4500); }, 400);
+    }
+  } catch (e) { /* 저장소 막힘 */ }
 })();
