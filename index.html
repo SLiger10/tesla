@@ -2369,8 +2369,8 @@
      · 입히는 곳: 설정 · 검색 · 주행 기록 · 글 의견 창, 지도 버튼, 알림, 아래 버튼판 · 음량 막대, 경로 고르기 · 고른 자리 카드, 위치 안내 카드,
        길안내 중 화면의 아래 띠 · 주행 정보 칸 (v455)
      · 그대로 두는 곳: 길안내 내용(안내 칸 · 분기점 그림 · 표지판 · 차로 · 단속 카드 · 속도 띠 · 다음 안내 칩 · 오른쪽 경로 막대) — 네이버 화면대로
-     · 강조 색(--fx-ac): 초록(기본) / 파랑(영상) — 설정 '화면 표시 › 강조 색'. 스위치 · 주 버튼 · 체크 표시에만 쓴다
-       (v459: 설정의 고르기 칸 손잡이 · 고른 갈래 · 고른 차 아이콘은 색을 칠하지 않고 밝은 유리 조각으로 — 아래 '설정: 비치는 유리')
+     · 강조 색(--fx-ac): 초록(기본) / 파랑(영상) — 설정 '화면 표시 › 강조 색'. 스위치 · 체크 표시와 지도 위 카드의 주 버튼(안내 시작 · 여기로 안내)에 쓴다
+       (v459: 설정의 고르기 칸 손잡이 · 고른 갈래 · 고른 차 아이콘은 색을 칠하지 않고 밝은 유리 조각으로 — 아래 '설정: 비치는 유리'. v460: 창 안의 주 버튼 — 검색 · 보내기 — 도 밝은 유리 조각)
      · 움직임: 살짝 튀었다 자리 잡는다(--fx-sp). '움직임 줄이기'를 켠 기기에서는 모두 끈다 */
   :root {
     --fx-ac: #03c75a; --fx-ac2: #34dd85; --fx-ac-ink: #00a64a; --fx-ac-rgb: 3, 199, 90;
@@ -2407,9 +2407,9 @@
   body:has(#app.tesla) .sheet-card button { border-radius: 26px; transition: transform .4s var(--fx-sp), background .2s, color .2s, box-shadow .2s; }
   body:has(#app.tesla) .sheet-card button:active { transform: scale(.96); }
   body:has(#app.tesla) .sheet-card .row > button { font-weight: 700; }
-  body:has(#app.tesla) .sheet-card button.primary {
-    background: linear-gradient(180deg, var(--fx-ac2), var(--fx-ac) 60%); color: #fff;
-    box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, .55), 0 6px 16px rgba(var(--fx-ac-rgb), .32);
+  body:has(#app.tesla) .sheet-card button.primary {   /* v460: 초록 칠 대신 옆 버튼보다 밝고 살짝 떠 있는 유리 조각 */
+    background: var(--gl-pick); color: var(--text);
+    box-shadow: inset 0 1px 0 var(--gl-rim), inset 0 0 0 1px var(--gl-edge), var(--gl-sh);
   }
   body:has(#app.tesla) .sheet-card button.result, body:has(#app.tesla) .sheet-card button.qchip, body:has(#app.tesla) .sheet-card button.star { border-radius: 18px; }
   body:has(#app.tesla) .sheet-card button.trip-head { border-radius: 0; }
@@ -2419,13 +2419,14 @@
   body:has(#app.tesla) .sheet-card button.qchip.unset { background: var(--fx-in); box-shadow: none; }
   body:has(#app.tesla) .qchip:not(.unset) .qic { background: rgba(var(--fx-ac-rgb), .16); color: var(--fx-ac); }
   /* 글 넣는 칸: 알약 모양, 안으로 살짝 들어간 느낌 */
+  /* v460: 유리 창 위에서는 유리에 파인 칸(--gl-track). 고르면 초록 테 대신 칸이 밝아지고 가는 회색 테 하나 */
   body:has(#app.tesla) .sheet-card input:not([type=checkbox]) {
-    border-radius: 27px; padding: 14px 20px; border: 0; background: var(--fx-in);
-    box-shadow: inset 0 2px 5px var(--fx-inset), inset 0 -1px 1px var(--fx-edge);
+    border-radius: 27px; padding: 14px 20px; border: 0; background: var(--gl-track, var(--fx-in));
+    box-shadow: inset 0 1px 3px var(--fx-inset);
   }
-  body:has(#app.tesla) .sheet-card input:not([type=checkbox]):focus { outline: none; box-shadow: inset 0 2px 5px var(--fx-inset), 0 0 0 3px rgba(var(--fx-ac-rgb), .3); }
-  body:has(#app.tesla) #fbTextSheet textarea { border-radius: 18px; border-color: transparent; background: var(--fx-in); box-shadow: inset 0 2px 5px var(--fx-inset); }
-  body:has(#app.tesla) #fbTextSheet textarea:focus { outline: none; box-shadow: inset 0 2px 5px var(--fx-inset), 0 0 0 3px rgba(var(--fx-ac-rgb), .3); }
+  body:has(#app.tesla) .sheet-card input:not([type=checkbox]):focus { outline: none; background: var(--gl-pane); box-shadow: inset 0 0 0 1.5px var(--gl-ring); }
+  body:has(#app.tesla) #fbTextSheet textarea { border-radius: 18px; border-color: transparent; background: var(--gl-track, var(--fx-in)); color: inherit; box-shadow: inset 0 1px 3px var(--fx-inset); }
+  body:has(#app.tesla) #fbTextSheet textarea:focus { outline: none; background: var(--gl-pane); box-shadow: inset 0 0 0 1.5px var(--gl-ring); }
 
   /* ----- 설정: 묶음 카드 */
   .settings .set-group { margin-top: 14px; padding: 4px 18px 12px; border-radius: 22px; background: var(--gl-pane, var(--fx-in)); box-shadow: inset 0 1px 0 var(--gl-rim, transparent), inset 0 0 0 1px var(--gl-line, transparent); }
@@ -2509,20 +2510,20 @@
      · 고른 것(갈래 · 고르기 칸 손잡이 · 말하는 것 칩 · 차 아이콘): 색을 칠하지 않고 밝은 유리 조각
      · 색은 작은 곳에만: 갈래 아이콘 동그라미(갈래마다 다른 색), 켜진 스위치, 칩의 체크
      · 작은 글자(--muted)는 유리 위에서도 읽히게 조금 진하게 */
-  .sheet-card.settings {
+  .sheet-card, body:has(#app.tesla) .sheet-card {   /* v460: 설정만 쓰던 값을 네 창(설정 · 검색 · 주행 기록 · 글 의견)이 같이 쓴다 */
     --gl-card: rgba(230, 234, 241, .68); --gl-pane: rgba(255, 255, 255, .6); --gl-pick: rgba(255, 255, 255, .95);
     --gl-rim: rgba(255, 255, 255, .92); --gl-edge: rgba(255, 255, 255, .5); --gl-line: rgba(70, 80, 100, .08); --gl-track: rgba(100, 110, 130, .17); --gl-ring: rgba(60, 70, 90, .42);
     --gl-sh: 0 3px 10px rgba(40, 52, 76, .16), 0 1px 2px rgba(40, 52, 76, .1);
     --muted: #6d7583;
   }
-  body:has(#map.night) .sheet-card.settings {
+  body:has(#map.night) .sheet-card {
     --gl-card: rgba(22, 25, 31, .68); --gl-pane: rgba(255, 255, 255, .07); --gl-pick: rgba(255, 255, 255, .2);
     --gl-rim: rgba(255, 255, 255, .26); --gl-edge: rgba(255, 255, 255, .12); --gl-line: rgba(255, 255, 255, .07); --gl-track: rgba(0, 0, 0, .28); --gl-ring: rgba(255, 255, 255, .55);
     --gl-sh: 0 3px 10px rgba(0, 0, 0, .32);
     --muted: #a7aeb8;
   }
-  body:has(#app.tesla) #sheet { -webkit-backdrop-filter: none; backdrop-filter: none; }
-  body:has(#app.tesla) .sheet-card.settings {
+  body:has(#app.tesla) .sheet { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  body:has(#app.tesla) .sheet-card {
     background-color: var(--gl-card);
     -webkit-backdrop-filter: blur(30px) saturate(175%); backdrop-filter: blur(30px) saturate(175%);
     box-shadow: inset 0 1.5px 1px var(--gl-rim), inset 0 0 0 1px var(--gl-edge), 0 22px 60px var(--fx-sh2);
@@ -2562,7 +2563,7 @@
   .set-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   .set-head { flex: none; display: flex; align-items: center; gap: 12px; padding: 16px 16px 6px 26px; }
   .set-head h3 { flex: 1; min-width: 0; margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
-  body:has(#app.tesla) .settings .set-x, .settings .set-x {
+  body:has(#app.tesla) .sheet-card .set-x, .sheet-card .set-x {
     flex: none; width: 46px; height: 46px; min-height: 0; padding: 0; border-radius: 50%; display: grid; place-items: center; background: var(--gl-pane); color: inherit;
     box-shadow: inset 0 1px 0 var(--gl-rim), inset 0 0 0 1px var(--gl-line), 0 2px 8px rgba(40, 52, 76, .1);
   }
@@ -2620,6 +2621,59 @@
     .set-head h3 { font-size: 21px; }
     .set-body { padding: 0 12px 14px; }
   }
+
+  /* ----- 검색 · 주행 기록 · 글 의견 창도 같은 유리로 (v460, 운전자 2026-12-27: 설정을 유리로 바꾼 뒤 '검색 · 주행 기록 · 의견 창도 같은 유리 모양으로 바꿀까요?' 에 '바꿔 줘')
+     · 창 · 가림막 · 색 값(--gl-*)은 위 '설정: 비치는 유리'를 네 창이 같이 쓴다
+     · 머리(늘 보임 — 검색 칸 · 제목, 오른쪽에 닫기 ✕)와 내용(넘치면 내용만 넘겨 본다)으로 나눴다. 예전에는 창 전체가 넘어가 닫기가 맨 아래에 있었다
+     · 줄 · 칸 · 버튼은 밝은 유리 칸, 주 버튼(검색 · 보내기)은 그보다 더 밝고 떠 있는 조각. 초록 칠(주 버튼 · 집 칸 · 지금 주행 테두리 · '과속 없음' 딱지 · 글 칸의 테)은 뺐다
+     · 색은 작은 곳에만: 집(파랑) · 회사(주황) 동그라미, 즐겨찾기 별, '과속' 딱지(빨강), 지금 주행 중 점(초록) */
+  .sheet-card.sh-glass { display: flex; flex-direction: column; overflow: hidden; padding: 18px 18px 0; }
+  .sh-head { flex: none; display: flex; align-items: center; gap: 10px; }
+  .sh-glass .sh-head h2 { flex: 1; min-width: 0; margin: 0 0 0 6px; }
+  .sh-body { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -18px; padding: 14px 18px 18px; }
+  .sh-body > :first-child { margin-top: 0; }
+  .sh-glass .results > * { flex: none; }   /* 목록이 창보다 길면 줄여 넣지 않고 넘겨 본다 — 없으면 옆으로 미는 줄(.qcats)이 납작하게 눌려 안 보인다 */
+  .sh-glass .hint, .sh-glass .rtitle, #fbTextSheet .fbt-note, #fbTextSheet .fbt-stt { margin-left: 6px; margin-right: 6px; }   /* 제목과 왼쪽 줄을 맞춘다 */
+  .sh-glass .rtitle { font-size: 14px; }
+  #fbTextSheet .fbt-note { font-size: 14px; color: var(--muted); }
+  body:has(#app.tesla) .sh-body::-webkit-scrollbar { width: 7px; height: 7px; }
+  body:has(#app.tesla) .sh-body::-webkit-scrollbar-track { background: transparent; margin: 4px 0 18px; }
+  body:has(#app.tesla) .sh-body::-webkit-scrollbar-thumb { background: rgba(128, 136, 148, .45); border-radius: 4px; border: 2px solid transparent; background-clip: padding-box; }
+  body:has(#app.tesla) .sh-body::-webkit-scrollbar-button { display: none; }
+  /* 누르는 것 · 줄: 밝은 유리 칸, 누르는 동안 더 밝게 (주 버튼 · 닫기 ✕ 는 저마다의 규칙이 이긴다) */
+  body:has(#app.tesla) .sh-glass button { background: var(--gl-pane); box-shadow: inset 0 1px 0 var(--gl-rim), inset 0 0 0 1px var(--gl-line); }
+  body:has(#app.tesla) .sh-glass button:not(.trip-head):not(.tev):active { background: var(--gl-pick); }
+  body:has(#app.tesla) .sh-glass button.star { background: var(--gl-pane); }
+  body:has(#app.tesla) .sh-glass button.trip-head { box-shadow: none; }
+  body:has(#app.tesla) .sh-glass button.tev { box-shadow: none; }
+  /* 검색 칸: 왼쪽에 돋보기 */
+  .searchrow.sh-head { position: relative; }
+  .searchrow.sh-head::before {
+    content: ''; position: absolute; left: 17px; top: 50%; width: 21px; height: 21px; margin-top: -10.5px; pointer-events: none; background: var(--muted);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.8'/%3E%3Cpath d='m15.6 15.6 5 5'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.8'/%3E%3Cpath d='m15.6 15.6 5 5'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  body:has(#app.tesla) .sheet-card .searchrow input:not([type=checkbox]) { padding-left: 46px; }
+  /* 자주 찾는 종류: 좁은 화면에서 옆으로 밀 때 창 가장자리까지 이어진다 */
+  .sh-glass .qcats { margin-left: -18px; margin-right: -18px; padding-left: 18px; padding-right: 18px; }
+  /* 검색: 집 · 회사 칸도 유리 칸 — 색은 동그라미에만 (정하지 않은 것은 회색) */
+  body:has(#app.tesla) .sh-glass button.qchip, body:has(#app.tesla) .sh-glass button.qchip.unset { background: var(--gl-pane); box-shadow: inset 0 1px 0 var(--gl-rim), inset 0 0 0 1px var(--gl-line); }
+  body:has(#app.tesla) .sheet-card.sh-glass .qchip .qic {
+    color: #fff; background: linear-gradient(180deg, var(--c2, #aeb2ba), var(--c1, #8e8e93)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .42), 0 1px 3px rgba(30, 40, 60, .2);
+  }
+  .sh-glass .qchip[data-q=home]:not(.unset) .qic { --c1: #0a7aff; --c2: #4da6ff; }
+  .sh-glass .qchip[data-q=work]:not(.unset) .qic { --c1: #ff9500; --c2: #ffb84d; }
+  body:has(#app.tesla) .sh-glass .ftag { color: inherit; background: var(--gl-track); }
+  /* 주행 기록: 주행마다 유리 칸. 지금 주행은 초록 테두리 대신 밝은 조각 + 작은 초록 점. '과속 없음'은 조용한 회색, '과속'만 빨강 */
+  body:has(#app.tesla) .sh-glass .tripc { background: var(--gl-pane); box-shadow: inset 0 1px 0 var(--gl-rim), inset 0 0 0 1px var(--gl-line); }
+  body:has(#app.tesla) .sh-glass .tripc.live { background: var(--gl-pick); box-shadow: inset 0 1px 0 var(--gl-rim), inset 0 0 0 1px var(--gl-edge), var(--gl-sh); }
+  .sh-glass .tripc.live .tc-top b::before {
+    content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; vertical-align: 1px; background: #34c759; box-shadow: 0 0 0 3px rgba(52, 199, 89, .22);
+  }
+  .sh-glass .tc-events { border-top-color: var(--gl-line); }
+  body:has(#app.tesla) .sh-glass .okb { background: var(--gl-track); color: var(--muted); }
+  /* 글 의견: 창이 좁다 */
+  #fbTextSheet .sh-body > textarea { display: block; }
 
   /* ----- 지도 버튼: 동그란 유리 버튼, 검색은 알약. 누르면 살짝 커졌다 돌아온다 */
   #app.tesla .btn { border-radius: 50%; }
@@ -3044,34 +3098,40 @@
 </div>
 
 <div id="searchSheet" class="sheet" hidden>
-  <div class="sheet-card" role="dialog" aria-label="목적지 검색">
-    <div class="searchrow">
+  <!-- v460: 유리 창. 머리(검색 칸 · 검색 · 닫기 ✕)는 늘 보이고, 목록(#results)만 넘겨 본다 — 예전 맨 아래 '닫기' 는 ✕ 로 -->
+  <div class="sheet-card sh-glass" role="dialog" aria-label="목적지 검색">
+    <div class="searchrow sh-head">
       <input id="q" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="장소 이름이나 주소">
       <button id="qBtn" class="primary">검색</button>
+      <button id="searchClose" type="button" class="set-x" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
-    <div id="results" class="results"></div>
-    <div class="row end"><button id="searchClose">닫기</button></div>
+    <div id="results" class="results sh-body"></div>
   </div>
 </div>
 
 <!-- v282 글로 의견 (운전자 '음성으로 하면 사생활 침해당했다 생각할 수 있으니 텍스트로 남길 수 있는'): 의견 버튼판의 '글로' 칸 -->
 <div id="fbTextSheet" class="sheet" hidden>
-  <div class="sheet-card" role="dialog" aria-label="텍스트로 의견 보내기">
-    <h2>텍스트로 보내기</h2>
-    <textarea id="fbText" maxlength="500" rows="3" placeholder="예: 이 카메라는 실제로 50m 앞에 있어요"></textarea>
-    <p id="fbTextStt" class="fbt-stt" hidden></p>
-    <p class="fbt-note">글자만 보내요. 녹음하지 않아요. '의견'을 누른 때의 위치와 떠 있던 안내가 함께 가요.</p>
-    <div class="row end"><button id="fbTextCancel" type="button">취소</button><button id="fbTextRedo" type="button" hidden>다시</button><button id="fbTextSend" type="button" class="primary">보내기</button></div>
+  <div class="sheet-card sh-glass" role="dialog" aria-label="텍스트로 의견 보내기">
+    <header class="sh-head"><h2>텍스트로 보내기</h2></header>
+    <div class="sh-body">
+      <textarea id="fbText" maxlength="500" rows="3" placeholder="예: 이 카메라는 실제로 50m 앞에 있어요"></textarea>
+      <p id="fbTextStt" class="fbt-stt" hidden></p>
+      <p class="fbt-note">글자만 보내요. 녹음하지 않아요. '의견'을 누른 때의 위치와 떠 있던 안내가 함께 가요.</p>
+      <div class="row end"><button id="fbTextCancel" type="button">취소</button><button id="fbTextRedo" type="button" hidden>다시</button><button id="fbTextSend" type="button" class="primary">보내기</button></div>
+    </div>
   </div>
 </div>
 
 <!-- 주행 기록: 주행마다 거리·시간·속도, 누르면 과속한 곳 목록 -->
 <div id="tripSheet" class="sheet" hidden>
-  <div class="sheet-card" role="dialog" aria-label="주행 기록">
-    <h2>주행 기록</h2>
-    <p id="tripSum" class="hint"></p>
-    <div id="tripList" class="trips"></div>
-    <div class="row end"><button id="tripClear">기록 지우기</button><button id="tripClose" class="primary">닫기</button></div>
+  <!-- v460: 유리 창. 제목과 닫기 ✕ 는 늘 보이고 목록만 넘겨 본다. '기록 지우기' 는 예전처럼 목록 맨 아래 -->
+  <div class="sheet-card sh-glass" role="dialog" aria-label="주행 기록">
+    <header class="sh-head"><h2>주행 기록</h2><button id="tripClose" type="button" class="set-x" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+    <div class="sh-body">
+      <p id="tripSum" class="hint"></p>
+      <div id="tripList" class="trips"></div>
+      <div class="row end"><button id="tripClear" type="button">기록 지우기</button></div>
+    </div>
   </div>
 </div>
 
@@ -3261,8 +3321,8 @@
 <div id="fxAurora" aria-hidden="true"></div>
 
 <!-- 버전을 붙여 새 index.html 이 예전 app.js(브라우저 캐시)와 섞여 로딩되지 않게 한다. 배포 때마다 올린다. -->
-<script src="icons.js?v=2026.11.16-459"></script>
-<script src="img/ai/picks.js?v=2026.11.16-459"></script>
-<script src="app.js?v=2026.11.16-459"></script>
+<script src="icons.js?v=2026.11.16-460"></script>
+<script src="img/ai/picks.js?v=2026.11.16-460"></script>
+<script src="app.js?v=2026.11.16-460"></script>
 </body>
 </html>

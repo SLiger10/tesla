@@ -87,7 +87,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-459'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-460'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -5368,11 +5368,13 @@
   // 검색 용도: 'dest' 목적지, 'via' 길안내 중 경유지 고르기
   let searchFor = 'dest';
   const Q_PLACEHOLDER = $('#q').placeholder;
+  // v460: 검색 칸은 늘 보이고 목록만 넘어간다. 새 목록(처음 화면 · 새 검색 결과)은 맨 위부터 보인다 — 아니면 넘겨 둔 자리에 그대로 있어 맨 위 결과가 가려진다. ☆ 를 고쳐 다시 그릴 때는 보던 자리 그대로
+  const listTop = () => { $('#results').scrollTop = 0; };
   function openSearch(mode) {
     searchFor = mode === 'via' ? 'via' : 'dest';
     $('#q').placeholder = searchFor === 'via' ? '경유지 검색 (장소 이름이나 주소)' : Q_PLACEHOLDER;
     $('#searchSheet').hidden = false;
-    renderStart();
+    renderStart(); listTop();
     setTimeout(() => $('#q').focus(), 50);
   }
   function closeSearch() { $('#searchSheet').hidden = true; }
@@ -5548,7 +5550,7 @@
     rankPlaces(places, q, via);
     rankPlaces(addrs, q, via);
     const secs = [{ title: via ? '경로 가까운 곳' : '장소', items: places.slice(0, 15) }, { title: '주소', items: addrs }];
-    renderSections(looksAddr(q) ? secs.reverse() : secs, '결과가 없습니다.');
+    renderSections(looksAddr(q) ? secs.reverse() : secs, '결과가 없습니다.'); listTop();
     if (hint) $('#results').insertAdjacentHTML('beforeend', '<div class="empty">' + esc(hint) + '</div>');
   }
   // 입력하는 동안 0.45초 멈추면 자동으로 찾는다 (2글자부터)
@@ -5558,7 +5560,7 @@
     const v = $('#q').value.trim();
     if (v.length < 2) {
       searchSeq++;
-      renderStart();
+      renderStart(); listTop();
       return;
     }
     qTimer = setTimeout(() => doSearch(true), 450);
@@ -15720,7 +15722,7 @@
       };
     });
   }
-  $('#tripBtn').onclick = () => { saveCurTrip(); renderTrips(); $('#tripSheet').hidden = false; };
+  $('#tripBtn').onclick = () => { saveCurTrip(); renderTrips(); $('#tripSheet').hidden = false; $('#tripSheet .sh-body').scrollTop = 0; };
   $('#tripClose').onclick = () => { $('#tripSheet').hidden = true; };
   $('#tripSheet').addEventListener('click', (e) => { if (e.target === $('#tripSheet')) $('#tripSheet').hidden = true; });
   // 지우기는 두 번 눌러야 (잘못 눌러 기록을 날리지 않게)

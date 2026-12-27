@@ -3801,6 +3801,83 @@
         /bare\('noload', 2\)/.test(zh) && /how \? 'noframe' : ''/.test(zh) &&
         /localStorage\.getItem\('tnc\.uiScale'\)/.test(ih) && /w > 0 && h > 0 && Math\.min\(w \/ 780, h \/ 560\) < 1\.08/.test(ih) && /\+m\[1\] < 128/.test(ih) && /location\.replace\('zoom\.html'/.test(ih) && /noframe/.test(ih),
         { zoom: zh.length, index: ih.length });
+      // 8) 검색 · 주행 기록 · 글 의견 창도 같은 유리 (v460, 운전자 2026-12-27: '검색 · 주행 기록 · 의견 창도 같은 유리 모양으로 바꿀까요?' 에 '바꿔 줘').
+      //    창 · 가림막은 설정과 같은 유리. 머리(검색 칸 · 제목)와 닫기 ✕ 는 내용을 끝까지 넘겨도 제자리이고 내용만 넘어간다 — 창 전체는 넘어가지 않는다.
+      //    초록(강조 색) 칠 · 테두리 · 글자가 한 군데도 없고, 주 버튼(검색 · 보내기)과 지금 주행은 옆 칸보다 밝은 조각이다. 작은 글씨는 14px 이상. 낮 · 밤 모두 본다
+      q('#sheet').hidden = true;
+      const green = (s) => (String(s || '').match(/rgba?\([^)]+\)/g) || []).some((x) => { const c = rgba(x); return c[3] > 0 && c[1] - Math.max(c[0], c[2]) > 25; });
+      const tint = (root) => [...root.querySelectorAll('*')].flatMap((el) => {
+        const s = gcs(el), o = ['backgroundColor', 'backgroundImage', 'boxShadow', 'color'].filter((p) => !noAc(s[p]) || green(s[p]));
+        if (['Top', 'Right', 'Bottom', 'Left'].some((d) => parseFloat(s['border' + d + 'Width']) > 0 && green(s['border' + d + 'Color']))) o.push('border');
+        return o.map((p) => (el.id || el.getAttribute('class') || el.tagName) + ':' + p);
+      });
+      const alpha = (el) => (rgba(gcs(el).backgroundColor) || [0, 0, 0, 1])[3];
+      const fs = (el) => (el ? parseFloat(gcs(el).fontSize) : 0);
+      const win = async (sel) => {
+        const sh = q(sel), cd = sh.querySelector('.sheet-card'), hd = cd.querySelector('.sh-head'), bd = cd.querySelector('.sh-body'), x = cd.querySelector('.set-x'), s = gcs(cd);
+        await waitFor(() => Math.abs(cd.getBoundingClientRect().width - cd.offsetWidth) < .5, 5000, 40);
+        const top0 = hd.getBoundingClientRect().top, over = bd.scrollHeight - bd.clientHeight;
+        const flat = [...bd.children, ...bd.querySelectorAll('.trips > *')].filter((c) => c.getClientRects().length && c.scrollHeight > c.clientHeight + 1).map((c) => c.getAttribute('class') || c.id || c.tagName);   // 창보다 긴 목록에서 눌려 납작해진 줄
+        bd.scrollTop = 99999;
+        const moved = bd.scrollTop, top1 = hd.getBoundingClientRect().top, cr1 = cd.getBoundingClientRect(), xr1 = x ? x.getBoundingClientRect() : null;
+        const o = { glass: s.backgroundColor === gcs(card).backgroundColor && s.backdropFilter === gcs(card).backdropFilter && /blur\(/.test(s.backdropFilter || '') && (gcs(sh).backdropFilter || 'none') === 'none',
+          fixed: Math.abs(top1 - top0) < .5 && cd.scrollTop === 0 && cd.scrollHeight - cd.clientHeight <= 1 && !flat.length, flat, over, moved: r0(moved),
+          x: xr1 ? xr1.width >= 44 && xr1.height >= 44 && cr1.right - xr1.right < 40 && xr1.top - cr1.top < 40 && x.getAttribute('aria-label') === '닫기' && x.getClientRects().length > 0 : null, green: tint(cd).slice(0, 6) };
+        bd.scrollTop = 0;
+        return o;
+      };
+      const favs0 = t.store.get('favs'), rec0 = t.store.get('recent'), trips0 = t.loadTrips(), cur0 = t.tripLog.cur, night0 = t.store.get('nightMode'), canned0 = stub.canned['/search'], ws = {}, wbad = [];
+      const place = (n) => ({ name: '시험 장소 ' + n, addr: '서울 시험로 ' + n, category: '시험', lat: 37.5 + n / 1000, lng: 127 + n / 1000 });
+      try {
+        t.store.set('favs', JSON.stringify({ home: place(0), work: null, list: Array.from({ length: 16 }, (_, k) => place(k + 1)) }));
+        t.store.set('recent', null);
+        const D = Date.now(), H = 3600000;
+        const trip = (k, ev) => ({ start: D - (k + 1) * 5 * H, lastMove: D - (k + 1) * 5 * H + H / 2, dist: 9000 + k, drive: H / 2, max: 80, from: '가', dest: '나', events: ev });
+        t.tripStore.save([trip(0, [{ t: D - 5 * H, kmh: 93, limit: 80, label: '과속 단속', lat: 37.5, lng: 127 }])].concat(Array.from({ length: 15 }, (_, k) => trip(k + 1, []))));
+        t.tripLog.cur = Object.assign(trip(-1, []), { start: D - 60000, lastMove: D });
+        for (const m of ['off', 'on']) {
+          t.setNightMode(m);
+          const w = {};
+          q('#q').value = ''; t.openSearch('dest');
+          w.search = await win('#searchSheet');
+          const go = q('#qBtn'), row = q('#results .result'), hm = q('#results .qchip[data-q="home"]'), wk = q('#results .qchip[data-q="work"]');
+          w.searchOk = w.search.glass && w.search.fixed && w.search.over > 50 && w.search.moved > 50 && w.search.x === true && !w.search.green.length &&
+            grey(gcs(go).backgroundColor) && gcs(go).backgroundImage === 'none' && alpha(go) > alpha(row) + .1 && gcs(go).color === gcs(q('#searchSheet .sheet-card')).color &&
+            q('#results .qcats').offsetHeight >= q('#results .qcat').offsetHeight && q('#results .qcat').offsetHeight >= 40 &&   /* 창이 열리며 커지는 동안(fxPop)에도 같은 값 */
+            grey(gcs(hm).backgroundColor) && gcs(hm).backgroundColor === gcs(wk).backgroundColor && /gradient/.test(gcs(hm.querySelector('.qic')).backgroundImage) &&
+            gcs(hm.querySelector('.qic')).backgroundImage !== gcs(wk.querySelector('.qic')).backgroundImage && fs(q('#results .rtitle')) >= 14;
+          if (!w.searchOk) w.searchV = { go: gcs(go).backgroundColor, row: gcs(row).backgroundColor, hm: gcs(hm).backgroundColor, wk: gcs(wk).backgroundColor, cap: fs(q('#results .rtitle')) };
+          // 새 목록은 맨 위부터: 넘겨 둔 채 다시 열거나 새로 찾아도 맨 위 줄이 보인다. ☆ 를 눌러 다시 그릴 때는 보던 자리 그대로
+          const lst = q('#results'), topOf = {};
+          lst.scrollTop = 300; t.openSearch('dest'); topOf.reopen = lst.scrollTop;
+          lst.scrollTop = 300; [...lst.querySelectorAll('.favmenu')].pop().querySelector('[data-a="fav"]').click(); topOf.star = r0(lst.scrollTop);
+          stub.canned['/search'] = { items: Array.from({ length: 15 }, (_, k) => place(k + 1)) };
+          lst.scrollTop = 300; q('#q').value = '시험 장소'; await t.doSearch(); topOf.found = lst.scrollTop; topOf.n = lst.querySelectorAll('.result').length;
+          q('#q').value = ''; stub.canned['/search'] = canned0;
+          w.searchTop = topOf.reopen === 0 && topOf.star === 300 && topOf.found === 0 && topOf.n >= 10; if (!w.searchTop) w.topV = topOf;
+          q('#searchClose').click(); w.searchShut = q('#searchSheet').hidden;
+          t.renderTrips(); q('#tripSheet').hidden = false;
+          w.trips = await win('#tripSheet');
+          const lv = q('#tripList .tripc.live'), ot = q('#tripList .tripc:not(.live)'), ov = rgba(gcs(q('#tripList .ovb')).color);
+          w.tripsOk = w.trips.glass && w.trips.fixed && w.trips.over > 50 && w.trips.moved > 50 && w.trips.x === true && !w.trips.green.length && !!lv &&
+            grey(gcs(lv).backgroundColor) && alpha(lv) > alpha(ot) + .1 && gcs(q('#tripList .okb')).color === gcs(q('#tripSum')).color && ov[0] - Math.max(ov[1], ov[2]) > 60;
+          if (!w.tripsOk) w.tripsV = { live: lv && gcs(lv).backgroundColor, other: gcs(ot).backgroundColor, okb: gcs(q('#tripList .okb')).color, ovb: ov };
+          q('#tripClose').click(); w.tripsShut = q('#tripSheet').hidden;
+          q('#fbTextSheet').hidden = false;
+          w.text = await win('#fbTextSheet');
+          const snd = q('#fbTextSend'), cn = q('#fbTextCancel');
+          w.textOk = w.text.glass && w.text.fixed && w.text.over <= 1 && !w.text.green.length && grey(gcs(snd).backgroundColor) && gcs(snd).backgroundImage === 'none' && alpha(snd) > alpha(cn) + .1 && fs(q('#fbTextSheet .fbt-note')) >= 14;
+          if (!w.textOk) w.textV = { snd: gcs(snd).backgroundColor, cn: gcs(cn).backgroundColor, note: fs(q('#fbTextSheet .fbt-note')) };
+          q('#fbTextSheet').hidden = true;
+          if (!(w.searchOk && w.searchTop && w.searchShut && w.tripsOk && w.tripsShut && w.textOk)) wbad.push(m === 'on' ? '밤' : '낮');
+          ws[m] = w;
+        }
+      } finally {
+        stub.canned['/search'] = canned0; q('#q').value = '';
+        t.store.set('favs', favs0); t.store.set('recent', rec0); t.tripLog.cur = cur0; t.tripStore.save(trips0); t.setNightMode(night0 || 'auto');
+        ['#searchSheet', '#tripSheet', '#fbTextSheet'].forEach((s) => { q(s).hidden = true; });
+      }
+      chk('windows', !wbad.length && !!ws.on, { wbad, ws });
     } finally {
       t.ui.host = keep.host; t.ui.went = keep.went; t.store.set('uiScale', keep.ui); t.store.set('adminToken', keep.tok);
       try { if (setOpen === null) sessionStorage.removeItem('tnc.setOpen'); else sessionStorage.setItem('tnc.setOpen', setOpen); } catch (e) { /* */ }
@@ -4012,7 +4089,7 @@
     { id: 'S232', name: "S232 the recording's look on the driving screen (v455, driver 2026-12-27 '바꿔 줘' to '길안내 중 화면의 아래 띠와 주행 정보 칸도 같은 느낌으로 바꿀까요?'): the bottom bar keeps its place and size (full-width row, 40 px, at the very bottom — v282) but is a glass bar (v455 drew it as a floating pill; v457 docked it again) with the current-road pill and a red pill 안내 종료 whose touch area is not the screen corner; the trip box keeps its place, size and translucency with rounder corners and an accent compass badge; guidance content (turn panel, route strip) keeps its own shape", fn: s232 },
     { id: 'S233', name: "S233 bottom bar docked again, bigger 안내 종료, waypoint pin and 경유지 넘어가기, Apple-like glass volume (v457, driver 2026-12-27 '경유 표시가 안보이고 다음 안내 누를 수 있게 해주고 안내 종료가 오른쪽 끝에 있어서 누르기가 쉽지 않네 주소를 조금 줄이던가 해주고 하단바는 전으로 붙이고 디자인은 그대로 살려 줘 … 음량 쪽 디자인도 리퀴드글래스 처럼 … 애플 느낌'): the bar is flush with the bottom and sides (no floating pill) and keeps its glass; 안내 종료 is at least 116x32, more than 28 px in from the right edge, pressable over the whole bar height; with a waypoint the map carries one 경유 pin and the bar an orange 경유지 넘어가기 that stays during junction time and, pressed, re-plans without the waypoint; the volume box is a card-less frosted capsule with a white fill and a speaker glyph that follows the level, same handling and text size", fn: s233 },
     { id: 'S234', name: "S234 voice guidance levels 없음 · 최소 · 중간 · 많음 (v459, driver 2026-12-27 '안내 멘트 너무 많이 알려주는데 없음 - 최소 - 중간 - 많음 식으로 좀 해줘 뭔가 지금은 많음인거 같긴 해'): the same 6 km drive at 90 km/h (speed camera at 1.5 km, right turn at 3.5 km, destination) speaks start + camera + 1 km + 300 m + at the turn + arrival at 많음 (= v458), drops the 1 km prompt at 중간, speaks each turn once (300 m) and no start line at 최소, and at 없음 says nothing — the camera still alerts by beep, turns/start/arrival make no substitute beep; sentences are identical at every level; a turn that never got its 300 m prompt is spoken once at the turn at 최소; the settings pick list replaces the 음성 안내 switch and drives prefs/storage/chips", fn: s234 },
-    { id: 'S236', name: "S236 settings in tabs and a UI size setting (v459, driver 2026-12-27 '지금도 뭔가 시원해서 좋은데 그냥 UI 크기 설정할 수 있게 설정에 넣어주고 설정쪽 너무 스크롤 내려서 보는건 못찾을 수 있으니까 좀 좋은 스타일로다가 잘 보여줘봐'): a tab list on the left (name + what is inside) and only the chosen tab's groups on the right, every control lives in exactly one tab, user tabs need no scrolling, the close button is always at the top right, 내 신고 only with the operator token and 개발자 only with the dev menu, the last tab is remembered; the sheet is see-through glass that blurs the map itself and picked things (tab, segment thumb, talk chip, car icon) are neutral bright pieces, not accent-coloured, with a differently coloured round icon per tab (driver 2026-12-27 '초록색 기반보다는 음.. 애플느낌 … 자연스러운걸로'); UI 크기 기본 · 크게 · 더 크게 — unframed it stores the choice and goes to zoom.html (settings reopen on 화면), framed it asks the frame in place for 크게 ↔ 더 크게, and 기본 clears the stored value and reopens the app outside the frame; zoom.html and the head script of index.html share the same sizes and limits", fn: s236 },
+    { id: 'S236', name: "S236 settings in tabs and a UI size setting (v459, driver 2026-12-27 '지금도 뭔가 시원해서 좋은데 그냥 UI 크기 설정할 수 있게 설정에 넣어주고 설정쪽 너무 스크롤 내려서 보는건 못찾을 수 있으니까 좀 좋은 스타일로다가 잘 보여줘봐'): a tab list on the left (name + what is inside) and only the chosen tab's groups on the right, every control lives in exactly one tab, user tabs need no scrolling, the close button is always at the top right, 내 신고 only with the operator token and 개발자 only with the dev menu, the last tab is remembered; the sheet is see-through glass that blurs the map itself and picked things (tab, segment thumb, talk chip, car icon) are neutral bright pieces, not accent-coloured, with a differently coloured round icon per tab (driver 2026-12-27 '초록색 기반보다는 음.. 애플느낌 … 자연스러운걸로'); the search, trip log and written feedback windows wear the same glass by day and night, with the head and the close button fixed while the list scrolls and no green anywhere (v460, driver '바꿔 줘'); UI 크기 기본 · 크게 · 더 크게 — unframed it stores the choice and goes to zoom.html (settings reopen on 화면), framed it asks the frame in place for 크게 ↔ 더 크게, and 기본 clears the stored value and reopens the app outside the frame; zoom.html and the head script of index.html share the same sizes and limits", fn: s236 },
     { id: 'S225', name: "S225 개화지하차도: the two guides at the same point show their own picture traced from Naver (v449, driver 2026-12-26 '이어서 해 줘') — left two lanes into the underpass, middle two lanes beside it, bus-lane words, four sign boards", fn: s225 },
     { id: 'S224', name: "S224 ten more places (Daejeon, Daegu, Suncheon, Busan, Changnyeong, Hamyang, Seoul) show the picture traced from Naver at that very place (v448, driver 2026-12-26 '이어서 해 줘') — day and night picture in Naver's lane colour (창녕분기점 in two colours), lane names, sign boards, exit strips", fn: s224 },
     { id: 'S221', name: "S221 sign boards and exit-number plates follow Naver's screen at that place (v450, driver 2026-12-26 '모든 분기점이나 알려주는 그림이 맞는지도 대조해줘야 해'; every picture card was compared with Naver, 264 places fixed): 하남분기점 — the left board stacks its names and holds the blue '서울양양 60' cell under them; 판교분기점 — board text at least 17 px (driver 12/3 '글씨가 작아': text size before shields); 서하남교차로 — a row holding only the shield; 서용인분기점 — two plates with the number cell flush at the outer end, nothing clipped; 양재IC — the plate spans the board; 여수사거리 — one small far board; 팔탄분기점 · 마성IC — side-by-side plates keep readable text (the left plate grows leftwards instead of shrinking to 5 px); nothing spills out of any board", fn: s221 },
