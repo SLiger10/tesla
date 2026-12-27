@@ -84,7 +84,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-456'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-457'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -1099,6 +1099,14 @@
     el.innerHTML = (window.TNC_ICONS && window.TNC_ICONS.goal) ? ico('goal') : PIN_ICON;
     return el;
   }
+  // v457 경유지 핀 (운전자 2026-12-27 '경유 표시가 안보이고'): 네이버는 경유지 자리에 '경유' 핀을 꽂아 둔다 (투어 화면 t1220d_06 의 회색 '경유 1').
+  //   사용자가 그린 주황 '경유' 핀이 있으면 그것, 없으면 도착 핀과 같은 모양의 주황 핀
+  function viaPinEl() {
+    const el = document.createElement('div');
+    el.className = 'destpin viapin uprt';
+    el.innerHTML = (window.TNC_ICONS && window.TNC_ICONS.via) ? ico('via') : PIN_ICON.replace('#ef4444', '#f08c00');
+    return el;
+  }
   // v209: 경로 끝 → 건물 화살표를 그릴지 (12m 넘게 떨어졌고, 주차장 입구로 가는 길이 아닐 때)
   function legOf(d, end) {
     if (!d || !end) return false;
@@ -1603,6 +1611,14 @@
       if (end && parkGoalOf(d) && !parkGoalOf(d).gate) this.destMk.push(new N.Marker({ position: new N.LatLng(end.lat, end.lng), map: this.map, clickable: false, zIndex: 299,
         icon: { content: parkPinEl(), anchor: new N.Point(13, 13) } }));
     },
+    // v457 경유지 핀 (빈 목록이면 지운다). 도착 핀 바로 아래 층
+    setVia(list) {
+      (this.viaMk || []).forEach((m) => m.setMap(null));
+      this.viaMk = [];
+      if (!this.map) return;
+      (list || []).forEach((v) => this.viaMk.push(new naver.maps.Marker({ position: new naver.maps.LatLng(v.lat, v.lng), map: this.map, clickable: false, zIndex: 298,
+        icon: { content: viaPinEl(), anchor: new naver.maps.Point(17, 33) } })));
+    },
     // v148 지도를 길게 눌러 고른 자리 핀 (null 이면 지운다)
     setPick(p) {
       if (this._pick) { this._pick.setMap(null); this._pick = null; }
@@ -1831,6 +1847,14 @@
         icon: L.divIcon({ html: parkPinEl().outerHTML, className: 'me-wrap', iconSize: [26, 26], iconAnchor: [13, 13] }), interactive: false, keyboard: false, zIndexOffset: 1900,
       }).addTo(this.map));
     },
+    setVia(list) {   // v457 경유지 핀
+      (this.viaMk || []).forEach((m) => m.remove());
+      this.viaMk = [];
+      if (!this.map) return;
+      (list || []).forEach((v) => this.viaMk.push(L.marker([v.lat, v.lng], {
+        icon: L.divIcon({ html: viaPinEl().outerHTML, className: 'me-wrap', iconSize: [34, 34], iconAnchor: [17, 33] }), interactive: false, keyboard: false, zIndexOffset: 1950,
+      }).addTo(this.map)));
+    },
     setPick(p) {
       if (this._pick) { this._pick.remove(); this._pick = null; }
       if (!p || !this.map) return;
@@ -1887,6 +1911,7 @@
       nav.arrowKey = null; restState.key = '';
     }
     if (state.pick && mapA.setPick) mapA.setPick(state.pick); // v148 길게 눌러 고른 자리 핀 (지도를 다시 만들면 다시 꽂는다)
+    syncVia(true);   // v457 경유지 핀도
     camState.markerAt = null;
     if (state.fix) refreshCamMarkers(state.fix);
     layoutView(true);
@@ -2896,7 +2921,7 @@
     '<path class="tn-hole" d="M6 21v-8a6 6 0 0 1 12 0v8z"/><path class="tn-road" d="M11.2 21l.4-7h.8l.4 7z"/></svg>';
   const UNDERPASS_GUIDES = new Set([56, 64, 65, 73, 74]); // 네이버가 따로 안내하는 지하차도 진입·옆길
   function setTunnelData(j) {
-    tunnels.loaded = false; tunnels.ways = []; tunnels.grid = new Map();
+    tunnels.loaded = false; tunnels.ways = []; tunnels.grid = new Map(); tunnels.ends = null;
     nav.routeTunnels = null;
     if (!j || !j.w) return;
     const sc = j.scale || 1e5, names = j.names || [];
@@ -3001,13 +3026,13 @@
     return best;
   }
   // 터널 구간 하나를 마무리: 지하차도(네이버가 안내)·짧은 굴다리는 뺀다
+  const underpassGuideNear = (s0) => { const last = nav.cum.length - 1; return nav.guides.some((g) => UNDERPASS_GUIDES.has(g.t) && Math.abs(nav.cum[Math.min(g.i, last)] - s0) < 300); };
   function closeTunnelRun(run) {
     let name = '', top = 0;
     run.names.forEach((n, k) => { if (n > top) { top = n; name = k; } });
     const len = run.s1 - run.s0;   // 터널 끝 9m 밖 점까지 잡히므로 훑는 간격을 더하지 않는다
     if (len < (/터널/.test(name) ? 60 : 150)) return;
-    const last = nav.cum.length - 1;
-    if (nav.guides.some((g) => UNDERPASS_GUIDES.has(g.t) && Math.abs(nav.cum[Math.min(g.i, last)] - run.s0) < 300)) return;
+    if (underpassGuideNear(run.s0)) return;
     nav.routeTunnels.push({ s0: run.s0, s1: run.s1, len, name });
   }
   // 길안내 경로 위 터널 구간 (경로 거리순). 카메라처럼 앞쪽만 찾아 두고 달리면서 늘린다 (긴 터널도 끝까지 알게 9km)
@@ -3058,14 +3083,95 @@
   }
   // v172 (2026-11-20 운전자: '터널 들어가면 다크모드로 되게끔 해 줘 나가면 풀리던가 (밤이면 그대로)'):
   // 터널 안이면 지도를 밤 지도로, 나오면 되돌린다. 야간 지도가 '자동'일 때만 ('항상 밝게'를 고른 사람은 그 뜻대로, '항상 어둡게'는 이미 어둡다).
-  // 터널 안인지: 길안내 중이면 경로 위 터널 구간(v163 tunnels.json) 안, 아니면 진행 방향이 맞는 이름에 '터널'이 든 터널 도로 9m 안.
+  // 터널 안인지: 길안내 중이면 경로 위 터널 구간(v163 tunnels.json) 안, 아니면 진행 방향이 맞는 이름에 '터널'이 든 터널 도로 9m 안. (v457: 둘 다 1km 이상인 터널만)
   // 시속 10km 넘게 달리다 위치가 3초 넘게 안 오면(터널에서 GPS 끊김) 마지막 위치가 터널 안이거나 입구 150m 앞이었을 때 터널 안으로 본다 (15분까지).
   // 깜빡이지 않게: 들어갈 때는 바로, 나올 때는 터널 밖이 4초 이어지고 어두워진 지 8초가 지나야 푼다
-  const TN_DARK_OUT_MS = 4000, TN_DARK_MIN_MS = 8000, TN_DARK_SOON = 150;
+  // v457 (2026-12-27 운전자: '보통 1km 이상 되는곳이면 어둡게 변경해주고 아니면 넣지마 … 어두울때는 상관없지만 밝을때는 너무 터널이 짧은구간에서
+  //   어두워졌다 밝아졌다 하는게 신경이 오히려 더 쓰이네'): 길이 1km 이상인 터널에서만 어둡게 한다. 그보다 짧은 터널은 지도를 그대로 둔다.
+  //   길이: 길안내 중이면 경로 위 터널 구간(60m 안으로 이어지면 한 구간), 아니면 그 터널 도로가 이어진 길이(tunnelChainLen)
+  const TN_DARK_OUT_MS = 4000, TN_DARK_MIN_MS = 8000, TN_DARK_SOON = 150, TN_DARK_MIN_LEN = 1000, TN_JOIN = 35;
   const tnDark = { on: false, at: 0, outAt: 0 };
   function namedTunnelAt(p, hb) {
     const wi = tunnelWayAt(p, hb);
     return wi >= 0 && /터널/.test(tunnels.ways[wi].name || '');
+  }
+  // 터널 도로 토막의 끝점 찾기 표 (0.001도 칸). OSM 은 한 터널을 여러 토막으로 나눠 두기도 한다 (차로 수 · 제한속도가 바뀌는 곳)
+  function tunnelEnds() {
+    if (tunnels.ends) return tunnels.ends;
+    const g = tunnels.ends = new Map();
+    tunnels.ways.forEach((w, wi) => {
+      const n = w.pts.length;
+      w.len = 0;
+      if (n < 2) return;
+      for (let k = 1; k < n; k++) w.len += haversine(w.pts[k - 1], w.pts[k]);
+      for (let e = 0; e < 2; e++) {
+        const p = w.pts[e ? n - 1 : 0], key = Math.floor(p.lat * 1000) + ':' + Math.floor(p.lng * 1000);
+        let cell = g.get(key);
+        if (!cell) g.set(key, cell = []);
+        cell.push(wi, e);
+      }
+    });
+    return g;
+  }
+  // 토막 wi 의 끝 e (0 시작 · 1 끝) 에서 이어지는 토막들 [토막, 들어가는 끝, 사이 거리]: 끝과 끝이 35m 안이고 나가는 방향과 들어가는 방향이 50도 안.
+  // 나란한 반대 방향 굴은 방향이 반대라 붙지 않는다
+  function tunnelLinks(wi, e) {
+    const g = tunnelEnds(), w = tunnels.ways[wi], n = w.pts.length, res = [];
+    if (n < 2) return res;
+    const p = w.pts[e ? n - 1 : 0], out = bearing(w.pts[e ? n - 2 : 1], p);
+    const y = Math.floor(p.lat * 1000), x = Math.floor(p.lng * 1000);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const cell = g.get((y + dy) + ':' + (x + dx));
+      if (!cell) continue;
+      for (let k = 0; k < cell.length; k += 2) {
+        const wj = cell[k], f = cell[k + 1];
+        if (wj === wi) continue;
+        const v = tunnels.ways[wj], m = v.pts.length, q = v.pts[f ? m - 1 : 0];
+        if (e === f && w.oneway && v.oneway) continue;   // 일방통행끼리 머리와 머리 · 꼬리와 꼬리로는 이어 달릴 수 없다
+        const gap = haversine(p, q);
+        if (gap > TN_JOIN || angleDiff(out, bearing(q, v.pts[f ? m - 2 : 1])) > 50) continue;
+        res.push([wj, f, gap]);
+      }
+    }
+    return res;
+  }
+  // 이 토막이 든 터널의 길이: 앞뒤로 이어지는 토막을 붙여 잰다 (갈라지면 긴 쪽). 한 번 잰 값은 토막에 적어 둔다
+  function tunnelChainLen(wi) {
+    const w = tunnels.ways[wi];
+    if (!w) return 0;
+    if (w.chain != null) return w.chain;
+    tunnelEnds();
+    const seen = new Set([wi]);
+    const ext = (i, e, depth) => {
+      let best = 0;
+      if (depth > 16) return best;
+      for (const [j, f, gap] of tunnelLinks(i, e)) {
+        if (seen.has(j)) continue;
+        seen.add(j);
+        best = Math.max(best, gap + tunnels.ways[j].len + ext(j, 1 - f, depth + 1));
+        seen.delete(j);
+      }
+      return best;
+    };
+    return (w.chain = w.len + ext(wi, 0, 0) + ext(wi, 1, 0));
+  }
+  // 자유 주행: 이 자리가 이름에 '터널'이 든 터널 도로이고 그 터널이 1km 이상인가
+  function longTunnelAt(p, hb) {
+    const wi = tunnelWayAt(p, hb);
+    return wi >= 0 && /터널/.test(tunnels.ways[wi].name || '') && tunnelChainLen(wi) >= TN_DARK_MIN_LEN;
+  }
+  // 길안내: 지금 자리보다 뒤에서 끝나는 첫 터널 구간 { s0, s1 }. 60m 안으로 이어진 구간은 하나로 (routeTunnelAt 과 같게),
+  // 아직 끝을 못 찾은 긴 터널(9km 앞까지 훑는다)은 지금까지 훑은 데까지
+  function routeTunnelSpan(along) {
+    const list = nav.routeTunnels.slice().sort((x, y) => x.s0 - y.s0), run = nav.tnRun;
+    if (run && !underpassGuideNear(run.s0)) list.push({ s0: run.s0, s1: run.s1 });
+    let cur = null;
+    for (const t of list) {
+      if (cur && t.s0 <= cur.s1 + 60) { cur.s1 = Math.max(cur.s1, t.s1); continue; }
+      if (cur && cur.s1 > along) break;
+      cur = { s0: t.s0, s1: t.s1 };
+    }
+    return cur && cur.s1 > along ? cur : null;
   }
   function inTunnelNow(nowWall) {
     if (!tunnels.loaded || !state.fix) return false;
@@ -3074,13 +3180,14 @@
     const lost = !state.demoTimer && lastFixWall > 0 && lag > 3 && lag < 900 && state.speedKmh >= 10;
     let here = false, soon = false;
     if (nav.active && nav.pts && nav.onRoute && ensureRouteTunnels()) {
-      const t = nav.routeTunnels.find((x) => x.s1 > nav.along && x.s0 - nav.along < TUNNEL_SHOW);
-      here = !!t && t.s0 <= nav.along;
-      soon = !!t && t.s0 - nav.along <= TN_DARK_SOON;
+      const t = routeTunnelSpan(nav.along);
+      const long = !!t && t.s1 - t.s0 >= TN_DARK_MIN_LEN;   // v457: 1km 이상인 터널만
+      here = long && t.s0 <= nav.along;
+      soon = long && t.s0 - nav.along <= TN_DARK_SOON;
     } else if (state.heading !== null && (state.speedKmh >= 5 || lost)) {
-      here = namedTunnelAt(state.fix, state.heading);
+      here = longTunnelAt(state.fix, state.heading);
       soon = here;
-      for (let d = 25; !soon && d <= TN_DARK_SOON; d += 25) soon = namedTunnelAt(aheadPt(state.fix, state.heading, d), state.heading);
+      for (let d = 25; !soon && d <= TN_DARK_SOON; d += 25) soon = longTunnelAt(aheadPt(state.fix, state.heading, d), state.heading);
     }
     return here || (lost && soon);
   }
@@ -6414,7 +6521,7 @@
 
   // ---------- 하단 위치 띠 → 버튼 (경로 비교 · 재추천 · 경유지) ----------
   // 위치 띠를 누르면 위로 버튼이 올라온다. 8초 동안 안 누르면 다시 내려간다
-  const tray = { timer: 0 };
+  const tray = { timer: 0, hideT: 0 };
   function openTray() {
     const el = $('#navTray'), on = !!(nav.active && nav.dest);
     $('#ntCompare').hidden = !on; $('#ntReroute').hidden = !on; $('#ntVia').hidden = !on; $('#ntSearch').hidden = on;
@@ -6425,6 +6532,7 @@
     $('#ntUpdate').hidden = !upd.newer;
     volShow(false);
     $('#ntVer').textContent = '버전 ' + APP_VERSION.slice(5) + (upd.newer ? ' · 새 버전 ' + upd.newer.slice(5) + ' 있음' : '');
+    clearTimeout(tray.hideT);   // v457: 닫자마자(0.2초 안) 다시 열면 숨김 예약이 뒤늦게 돌아 방금 연 판을 숨겼다
     el.hidden = false;
     setTimeout(() => el.classList.add('open'), 16);
     clearTimeout(tray.timer);
@@ -6434,9 +6542,29 @@
     const el = $('#navTray');
     clearTimeout(tray.timer);
     el.classList.remove('open');
-    setTimeout(() => { if (!el.classList.contains('open')) el.hidden = true; }, 200);
+    clearTimeout(tray.hideT);
+    tray.hideT = setTimeout(() => { if (!el.classList.contains('open')) el.hidden = true; }, 200);
   }
   const toggleTray = () => ($('#navTray').classList.contains('open') ? closeTray() : openTray());
+  // v457 지도 위 경유지 핀을 nav.via 에 맞춘다 (바뀌었을 때만 다시 꽂는다). 안내 칸을 그릴 때마다 부른다
+  const viaUi = { key: '' };
+  function syncVia(force) {
+    const list = nav.pts && nav.via && nav.via.length ? nav.via : [];
+    const key = list.map((v) => (+v.lat).toFixed(6) + ',' + (+v.lng).toFixed(6)).join('|');
+    if (!force && key === viaUi.key) return;
+    viaUi.key = key;
+    if (mapA && mapA.setVia) mapA.setVia(list);
+  }
+  // v457 (운전자 2026-12-27 '다음 안내 누를 수 있게 해주고'): 아래 띠의 '경유지 넘어가기' — 네이버의 '이번 경유지 넘어가기'처럼
+  //   이번 경유지를 빼고 목적지로 가는 경로를 바로 다시 찾는다 (버튼판의 '경유지 빼기'와 같은 일, 한 번에 눌리게 띠에 꺼내 둔 것)
+  function skipVia() {
+    if (!nav.active || !nav.dest || !(nav.via && nav.via.length)) return false;
+    const v = nav.via.shift();
+    planRoute(nav.dest, 'via');
+    toast('경유지 ' + v.name + ' 넘어가기 · 목적지로 가는 경로를 다시 찾습니다', '', 3500);
+    renderNav();
+    return true;
+  }
   // v299 음량 (위치 띠를 눌러 올라온 버튼 줄의 '음량'). v300 (운전자 'UI가 구려가지고 스와이프나 터치 잡고 올렸다 내렸다 할 수 있게'):
   //   '음량'을 누르면 버튼 위에 세로 막대 — 잡고 올리고 내리거나 톡 눌러 그 높이로. 0~200% (5% 단위), 가운데 눈금 100%.
   //   움직이는 동안 0.35초마다, 손을 떼면 한 번 그 크기로 '띵'. 버튼 줄은 만지는 동안 내려가지 않는다
@@ -6451,7 +6579,9 @@
     $('#ntVolPct').textContent = volPct() + '%';
     $('#ntVolFill').style.height = f + '%';
     $('#ntVolKnob').style.bottom = f + '%';
-    $('#ntVolBar').setAttribute('aria-valuenow', volPct());
+    const bar = $('#ntVolBar');
+    bar.setAttribute('aria-valuenow', volPct());
+    bar.dataset.lv = prefs.vol <= 0 ? '0' : prefs.vol <= 0.65 ? '1' : prefs.vol <= 1.3 ? '2' : '3';   // v457 스피커 그림의 물결 수 (0 = 소리 끔, x 표시)
   }
   function volBeep() {
     if (!actx || prefs.vol <= 0) return;
@@ -12010,6 +12140,9 @@
     renderStrip();
     $('#nbMeta').hidden = !nav.active;
     $('#navBar').classList.toggle('on', !!nav.active);
+    // v457: 경유지가 있는 동안 아래 띠에 '경유지 넘어가기', 지도에 경유 핀 (분기 그림이 떠 목적지 줄이 숨어도 경유지가 있는 것이 보인다)
+    $('#nbVia').hidden = !(nav.active && nav.via && nav.via[0]);
+    syncVia();
     // v282 (운전자 '가운데 떠있는걸 독바처럼 좀 내리는게'): 길안내 중 아래 띠는 화면 맨 밑에 붙은 한 줄 — 출처·주행 기록·의견·왼쪽 칸 바닥이 그 위로
     if ($('#app').classList.contains('docked') !== !!nav.active) { $('#app').classList.toggle('docked', !!nav.active); placeBackMe(); }
     if (!nav.active) { p.hidden = true; $('#searchBtn').hidden = false; $('#navChips').hidden = true; renderLanes(null); renderLaneTip(null); return; }
@@ -14134,6 +14267,7 @@
     else openSearch('via');
   };
   $('#ntSearch').onclick = () => { closeTray(); openSearch('dest'); };
+  $('#nbVia').onclick = (e) => { e.stopPropagation(); closeTray(); skipVia(); };   // v457
   $('#ntVol').onclick = () => { volShow($('#ntVolBox').hidden); clearTimeout(tray.timer); tray.timer = setTimeout(closeTray, 8000); };
   (() => {
     const bar = $('#ntVolBar');
@@ -15610,7 +15744,7 @@
       planRoute, doSearch, setFollowing, canvasPoint, gesture, glView, glOn, evalCameras, navUpdate, loadCameras, getMap: () => mapA,
       view, layoutView, zoomCtl, autoZoom, motion, alertLog, checkForUpdate, version: APP_VERSION,
       sunElevation, isNightAt, setNightMode, mapNight, openSearch, favs, setFav, idleUpdate, upd, openTray, closeTray, endCompare, selectAlt, pickDest, updateUrl, resumeFrom, renderCam, renderUpdBtn, bumps, bumpState, bumpsNear, evalBumps, arrowSays,
-      saveTripNow, restoreTripNow, trafficColor, highwaySpans, turnKind, tollState, hipass, setHipassData, loadHipass, hipassKey, hipassNums, hipassLayout, laneNums, laneStripHtml, tunnels, setTunnelData, loadTunnels, ensureRouteTunnels, tunnelAhead, renderTunnel, juncInfo, renderJunction, ico, icoBase, pickImg, iconPicks: ICON_PICKS, tollParts, arrowSpan, routeStyle: ROUTE_STYLE, routeW, routeWeight, arrowPx, ROUTE_CASING, trafficPal, roundRoute, setCarIcon, carIcons: CAR_ICONS, parking, parkState, setParkingData, loadParking, evalParking, rest, setRestData, loadRest, ensureRouteRest, renderRest, placeBase, findParking, renderTurnArrow,
+      saveTripNow, restoreTripNow, trafficColor, highwaySpans, turnKind, tollState, hipass, setHipassData, loadHipass, hipassKey, hipassNums, hipassLayout, laneNums, laneStripHtml, tunnels, setTunnelData, loadTunnels, ensureRouteTunnels, tunnelAhead, renderTunnel, tunnelChainLen, longTunnelAt, routeTunnelSpan, TN_DARK_MIN_LEN, juncInfo, renderJunction, ico, icoBase, pickImg, iconPicks: ICON_PICKS, tollParts, arrowSpan, routeStyle: ROUTE_STYLE, routeW, routeWeight, arrowPx, ROUTE_CASING, trafficPal, roundRoute, setCarIcon, carIcons: CAR_ICONS, parking, parkState, setParkingData, loadParking, evalParking, rest, setRestData, loadRest, ensureRouteRest, renderRest, placeBase, findParking, renderTurnArrow,
       lanesData, laneState, setLaneData, loadLanes, laneGuide, passExit, passSpeech, NaverAdapter, laneArrowSvg, laneOk, laneTipFor, laneCell,
       forksData, setForkData, loadForks, ensureRouteForks, forkLane,
       clData, setColorLines, loadColorLines, ensureRouteColorLines, colorLineAhead,
@@ -15621,6 +15755,7 @@
       orderByDist, orderAlerts, afterWord,
       passStats, passTick, passFlush, passClear, passKey,
       routeRec, routeTick, routeFlush, routeEnd, routeClear,
+      syncVia, skipVia, viaPinEl, viaUi,
       volSet, volGain: () => (outNode() ? master.g.gain.value : null), volMk: () => (outNode() && master.mk ? master.mk.gain.value : null), freeRest, loadRestAhead, setRestAhead, evalFreeRest,
       feel,
     };

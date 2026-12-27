@@ -3311,7 +3311,8 @@
 
   // S232 (v455): 길안내 중 화면의 우리 쪽 칸(아래 띠 · 주행 정보 칸)도 영상 느낌으로 — 자리와 크기는 그대로, 모양만.
   //   운전자 2026-12-27 '바꿔 줘' ('길안내 중 화면의 아래 띠와 주행 정보 칸도 같은 느낌으로 바꿀까요?'에 대한 답).
-  //   아래 띠는 맨 밑 한 줄 40px 그대로(v282), 보이는 바탕만 떠 있는 유리 알약. 길안내 내용(안내 칸 · 다음 안내 칩 · 경로 막대)의 모양은 그대로여야 한다
+  //   아래 띠는 맨 밑 한 줄 40px 그대로(v282). 길안내 내용(안내 칸 · 다음 안내 칩 · 경로 막대)의 모양은 그대로여야 한다
+  //   v457 (운전자 2026-12-27 '하단바는 전으로 붙이고 디자인은 그대로 살려 줘'): v455 의 떠 있는 유리 알약 바탕은 없앴다 — 띠 자체가 붙은 유리 띠 (자세히는 S233)
   async function s232() {
     const t = T(), r = {}, bad = [], q = (x) => document.querySelector(x), app = q('#app'), root = document.documentElement;
     const keepStyle = app.getAttribute('style'), keepNight = t.store.get('nightMode'), keepAccent = t.store.get('accent');
@@ -3344,15 +3345,13 @@
       // 1) 자리와 크기는 그대로: 가로 전체 · 맨 밑 · 높이 40px (왼쪽 칸 바닥 계산이 이 높이를 쓴다)
       chk('barPlace', app.classList.contains('docked') && !!nb && Math.abs(nb.left - ab.left) < 1 && Math.abs(nb.right - ab.right) < 1 && Math.abs(nb.bottom - ab.bottom) < 1 && Math.round(nb.height) === 40,
         nb ? [rd1(nb.left - ab.left), rd1(ab.right - nb.right), rd1(ab.bottom - nb.bottom), rd1(nb.height)] : 'no bar');
-      // 2) 보이는 바탕은 떠 있는 유리 알약 (::before): 양옆과 바닥을 띄우고, 띠 자체에는 바탕이 없다
+      // 2) v457: 바탕은 띠 자체의 유리 (떠 있는 알약 ::before 는 없다)
       const bf = cs(nbEl, '::before'), own = cs(nbEl);
-      const pill = { l: px(bf.left), r: px(bf.right), t: px(bf.top), b: px(bf.bottom), rad: px(bf.borderTopLeftRadius), bg: bf.backgroundColor, ownBg: own.backgroundColor, blur: bf.backdropFilter || bf.webkitBackdropFilter || '', pe: bf.pointerEvents };
-      const pillH = nb ? nb.height - pill.t - pill.b : 0;
-      chk('barPill', bf.content !== 'none' && pill.l >= 4 && pill.l <= 10 && pill.r >= 4 && pill.r <= 10 && pill.t === 0 && pill.b >= 3 && pill.b <= 6 && pill.rad >= pillH / 2 - 1 &&
-        (own.backgroundColor === 'rgba(0, 0, 0, 0)' || own.backgroundColor === 'transparent') && pill.bg !== 'rgba(0, 0, 0, 0)' && /blur/.test(pill.blur) && pill.pe === 'none', pill);
-      // 3) 한 줄: 남은 거리 → 도착 → 지금 위치 → 안내 종료, 모두 알약 안. 글자 크기는 줄이지 않는다 (2026-12-03 '글씨가 작아')
+      const pill = { before: bf.content, ownBg: own.backgroundColor, blur: own.backdropFilter || own.webkitBackdropFilter || '', rad: own.borderTopLeftRadius };
+      chk('barGlass', (bf.content === 'none' || bf.content === 'normal') && own.backgroundColor !== 'rgba(0, 0, 0, 0)' && own.backgroundColor !== 'transparent' && /blur/.test(pill.blur) && px(pill.rad) === 0, pill);
+      // 3) 한 줄: 남은 거리 → 도착 → 지금 위치 → 안내 종료, 모두 띠 안. 글자 크기는 줄이지 않는다 (2026-12-03 '글씨가 작아')
       const kids = ['#nbRemain', '#nbTime', '#nbEta', '#roadName', '#nbEnd'].map((x) => rect(q(x)));
-      const inPill = kids.every((k) => k && k.top >= nb.top - .5 && k.bottom <= nb.bottom - pill.b + .5 && k.left >= nb.left + pill.l && k.right <= nb.right - pill.r);
+      const inPill = kids.every((k) => k && k.top >= nb.top - .5 && k.bottom <= nb.bottom + .5 && k.left >= nb.left && k.right <= nb.right);
       const order = kids.every(Boolean) && kids[0].right <= kids[1].left + 1 && kids[1].right <= kids[2].left + 1 && kids[2].right <= kids[3].left + 1 && kids[3].right <= kids[4].left + 1;
       const fsz = { meta: px(cs(q('#nbRemain')).fontSize), road: px(cs(q('#roadName')).fontSize), end: px(cs(q('#nbEnd')).fontSize) };
       chk('barRow', inPill && order && fsz.meta >= 16 && fsz.road >= 14 && fsz.end >= 13, { inPill, order, fsz, kids: kids.map((k) => k && [rd1(k.left), rd1(k.top), rd1(k.width), rd1(k.height)]) });
@@ -3388,9 +3387,9 @@
       // 7) 길안내 내용의 모양은 그대로 (안내 칸 · 경로 막대 위 칸) — 영상 느낌이 번지지 않았다
       const guide = { panel: cs(q('#navPanel')).borderTopLeftRadius, rsTop: cs(q('.rs-top')).borderTopLeftRadius, turnTr: cs(q('.turn')).transitionProperty, panelSh: /18px/.test(cs(q('#navPanel')).boxShadow) };
       chk('guideKept', guide.panel === '16px' && guide.rsTop === '8px' && !guide.panelSh, guide);
-      // 8) 밤: 알약 · 칸이 어두운 유리, '안내 종료'는 밝은 빨강
+      // 8) 밤: 띠 · 칸이 어두운 유리, '안내 종료'는 밝은 빨강
       t.setNightMode('on');
-      const nbg = cs(nbEl, '::before').backgroundColor, ncol = (cs(endEl).color.match(/\d+/g) || []).map(Number), nlum = (nbg.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+      const nbg = cs(nbEl).backgroundColor, ncol = (cs(endEl).color.match(/\d+/g) || []).map(Number), nlum = (nbg.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
       chk('night', nlum.length === 3 && Math.max(...nlum) < 90 && ncol[0] > 230 && ncol[1] >= 90, { pill: nbg, end: cs(endEl).color });
       // 9) 강조 색 파랑: 나침반 동그라미가 따라간다
       t.feel.setAccent('blue');
@@ -3401,6 +3400,147 @@
       t.setNightMode(keepNight === 'on' || keepNight === 'off' ? keepNight : 'auto');
       try { t.closeTray(); } catch (e) { /* */ }
       t.endNav(); t.renderNav();
+      if (keepStyle == null) app.removeAttribute('style'); else app.setAttribute('style', keepStyle);
+      window.dispatchEvent(new Event('resize'));
+      t.fitColumn();
+      still.remove();
+      softReset();
+    }
+    return { pass: !bad.length, detail: JSON.stringify({ bad, ...r }) };
+  }
+
+  // S233 (v457): 운전자 2026-12-27 '경유 표시가 안보이고 다음 안내 누를 수 있게 해주고 안내 종료가 오른쪽 끝에 있어서 누르기가 쉽지 않네 주소를 조금 줄이던가 해주고
+  //   하단바는 전으로 붙이고 디자인은 그대로 살려 줘 … 음량 쪽 디자인도 리퀴드글래스 처럼 적용이 안된거 같아 애플 느낌이 났으면 좋겠어'.
+  //   (1) 아래 띠는 화면 맨 밑 · 양옆에 붙은 한 줄 (떠 있는 알약 바탕 없음), 유리 바탕은 그대로
+  //   (2) '안내 종료'는 116x32 이상 · 오른쪽 끝에서 28px 넘게 안쪽 · 누르는 자리는 띠 높이 전체. 지금 위치 칸은 그만큼 짧다
+  //   (3) 경유지가 있으면 지도에 경유 핀 하나, 아래 띠에 주황 '경유지 넘어가기' — 분기 그림 때 목적지 줄이 숨어도 그대로 보이고, 누르면 경유지 없이 경로를 다시 찾는다
+  //   (4) 음량 칸은 카드 없이 유리 캡슐 하나 (비치는 바탕 + 뒤 흐림 · 흰 채움 · 크기를 따라가는 스피커 그림 · 손잡이 없음). 쓰는 법과 글자 크기는 그대로
+  async function s233() {
+    const t = T(), r = {}, bad = [], q = (x) => document.querySelector(x), app = q('#app');
+    const keepStyle = app.getAttribute('style'), keepNight = t.store.get('nightMode'), keepVol = t.prefs.vol;
+    const chk = (k, ok, v) => { r[k] = ok ? 'ok' : v; if (!ok) bad.push(k); };
+    const rect = (e) => (e && !e.hidden && e.getClientRects().length ? e.getBoundingClientRect() : null);
+    const cs = (e, ps) => getComputedStyle(e, ps || null), px = (v) => parseFloat(v) || 0, rd1 = (v) => Math.round(v * 10) / 10;
+    const rgba = (c) => { const m = String(c).match(/rgba?\(([^)]+)\)/); const p = m ? m[1].split(',').map(Number) : [0, 0, 0, 0]; if (p.length === 3) p.push(1); return p; };
+    const hp = q('#harnessPanel');
+    const hit = (x, y) => { const d = hp ? hp.style.display : ''; if (hp) hp.style.display = 'none'; const e = document.elementFromPoint(x, y); if (hp) hp.style.display = d; return e; };
+    const pins = () => document.querySelectorAll('#map .viapin').length;
+    const still = document.createElement('style');
+    still.textContent = '#app *, #app *::before, #app *::after { transition: none !important; animation: none !important; }';
+    document.head.appendChild(still);
+    try {
+      app.style.height = '638px'; app.style.width = '804px';
+      window.dispatchEvent(new Event('resize'));
+      softReset();
+      t.setNightMode('off');
+      const R = buildNavRoute();
+      await planAndStart(R);
+      const a = pointAt(R, 30);
+      feed(a.p, 10, a.h);
+      t.renderNav(); t.fitColumn();
+      await sleep(60);
+      const ab = app.getBoundingClientRect(), nbEl = q('#navBar'), nb = rect(nbEl), own = cs(nbEl), bf = cs(nbEl, '::before');
+      // (1) 붙은 띠: 가로 전체 · 맨 밑 · 40px, 모서리는 각지고, 떠 있는 알약 바탕(::before)은 없다. 바탕은 띠 자체의 비치는 유리
+      const bg = rgba(own.backgroundColor);
+      chk('barDocked', app.classList.contains('docked') && !!nb && Math.abs(nb.left - ab.left) < 1 && Math.abs(nb.right - ab.right) < 1 && Math.abs(nb.bottom - ab.bottom) < 1 && Math.round(nb.height) === 40 &&
+        px(own.borderTopLeftRadius) === 0 && px(own.borderBottomRightRadius) === 0 && (bf.content === 'none' || bf.content === 'normal') &&
+        bg[3] > .5 && bg[3] < 1 && /blur/.test(own.backdropFilter || own.webkitBackdropFilter || ''),
+        nb ? { box: [rd1(nb.left - ab.left), rd1(ab.right - nb.right), rd1(ab.bottom - nb.bottom), rd1(nb.height)], rad: own.borderTopLeftRadius, before: bf.content, bg: own.backgroundColor, blur: own.backdropFilter } : 'no bar');
+      // (2) '안내 종료': 크고, 오른쪽 끝에서 안쪽으로, 누르는 자리는 띠 높이 전체 (화면 모서리는 아니다)
+      const endEl = q('#nbEnd'), er = rect(endEl), roadEl = q('#roadName'), rr = rect(roadEl), ex = er.left + er.width / 2, inset = ab.right - er.right;
+      const endHit = { mid: hit(ex, er.top + er.height / 2) === endEl, top: hit(ex, nb.top + 1) === endEl, bottom: hit(ex, nb.bottom - 1) === endEl,
+        left: hit(er.left - 5, er.top + er.height / 2) === endEl, right: hit(er.right + 5, er.top + er.height / 2) === endEl, corner: hit(ab.right - 2, ab.bottom - 2) === endEl };
+      chk('endBig', er.width >= 116 && er.height >= 32 && px(cs(endEl).fontSize) >= 15 && px(cs(endEl).borderTopLeftRadius) >= er.height / 2 - 1 && inset >= 28 && inset <= 64 &&
+        endHit.mid && endHit.top && endHit.bottom && endHit.left && endHit.right && !endHit.corner && text('#nbEnd') === '안내 종료',
+        { box: [rd1(er.left), rd1(er.top), rd1(er.width), rd1(er.height)], inset: rd1(inset), font: cs(endEl).fontSize, endHit });
+      // 지금 위치 칸: '안내 종료' 왼쪽에서 끝나고(겹치지 않는다) 아직 넉넉하다. 누르면 버튼판
+      chk('roadShorter', !!rr && rr.right <= er.left - 4 && rr.width >= 300 && rr.width <= 470 && px(cs(roadEl).fontSize) >= 14, rr ? { l: rd1(rr.left), w: rd1(rr.width), end: rd1(er.left), font: cs(roadEl).fontSize } : 'no road');
+      // (3) 경유지: 없을 때는 버튼도 핀도 없다
+      const viaEl = q('#nbVia');
+      chk('viaNone', !rect(viaEl) && pins() === 0, { btn: !!rect(viaEl), pins: pins() });
+      const W = pointAt(R, 330).p;
+      t.nav.via = [{ name: '시험 경유지', lat: W.lat, lng: W.lng }];
+      t.renderNav(); t.fitColumn();
+      await sleep(40);
+      const vr = rect(viaEl), eta = rect(q('#nbEta')), rr2 = rect(roadEl), vcs = cs(viaEl), vcol = rgba(vcs.color);
+      chk('viaBtn', !!vr && vr.top >= nb.top && vr.bottom <= nb.bottom && eta.right <= vr.left + 1 && vr.right <= rr2.left + 1 && vr.height >= 30 && px(vcs.fontSize) >= 14 &&
+        text('#nbVia') === '경유지 넘어가기' && vcol[0] > 200 && vcol[1] > 40 && vcol[1] < 190 && vcol[2] < 100 && hit(vr.left + vr.width / 2, vr.top + vr.height / 2) === viaEl &&
+        hit(vr.left + vr.width / 2, nb.top + 1) === viaEl && rr2.width >= 200 && rr2.right <= er.left - 4,
+        vr ? { box: [rd1(vr.left), rd1(vr.top), rd1(vr.width), rd1(vr.height)], font: vcs.fontSize, color: vcs.color, txt: text('#nbVia'), road: rd1(rr2.width) } : 'no via button');
+      // 지도 위 경유 핀: 하나, 경유지 자리에
+      const mks = (t.getMap() && t.getMap().viaMk) || [], ll = mks[0] && (mks[0].getLatLng ? mks[0].getLatLng() : mks[0].getPosition());
+      const la = ll && (typeof ll.lat === 'function' ? ll.lat() : ll.lat), lo = ll && (typeof ll.lng === 'function' ? ll.lng() : ll.lng);
+      const pinEl = q('#map .viapin'), pr = pinEl && pinEl.getBoundingClientRect();
+      chk('viaPin', pins() === 1 && mks.length === 1 && Math.abs(la - W.lat) < 1e-6 && Math.abs(lo - W.lng) < 1e-6 && !!pinEl.querySelector('svg') && pinEl.offsetWidth >= 30 && pinEl.offsetHeight >= 30 && pr.width >= 20,   // 화면 크기는 지도 회전에 따라 조금 달라져 칸 크기로 잰다
+        { pins: pins(), mk: mks.length, la, lo, want: [W.lat, W.lng], size: pinEl && [pinEl.offsetWidth, pinEl.offsetHeight], rect: pr && [rd1(pr.width), rd1(pr.height)] });
+      // 안내 칸 맨 위 줄의 주황 '경유' 표는 그대로. 분기 그림이 떠 그 줄이 숨어도 띠의 버튼과 지도의 핀은 남는다
+      const tagFar = visible('#navDestTag');
+      app.classList.add('jx-time');
+      const destHidden = cs(q('#navPanel .navdest')).display === 'none', stay = !!rect(viaEl) && pins() === 1;
+      app.classList.remove('jx-time');
+      chk('viaShownInJx', tagFar && destHidden && stay, { tagFar, destHidden, stay });
+      // 누르면: 경유지를 빼고 목적지로 가는 경로를 다시 찾는다 (waypoints 없이). 버튼과 핀이 사라지고 안내는 이어진다
+      stub.canned['/route'] = R.route;
+      const c0 = stub.calls.length, destName = t.nav.dest.name;
+      viaEl.click();
+      const toastNow = text('#toast');
+      await waitFor(() => !t.nav.busy, 3000, 20);
+      t.renderNav();
+      const calls = stub.since(c0, '/route');
+      chk('viaSkip', calls.length === 1 && !calls[0].query.waypoints && t.nav.via.length === 0 && t.nav.active && t.nav.dest.name === destName && !rect(viaEl) && pins() === 0 && /넘어가기/.test(toastNow) && !visible('#navDestTag'),
+        { calls: calls.length, wp: calls[0] && calls[0].query.waypoints, via: t.nav.via.length, active: t.nav.active, btn: !!rect(viaEl), pins: pins(), toast: toastNow });
+      // 넘어가기를 누르자마자 버튼판을 다시 열어도 열린다 (예전에는 0.2초 안에 다시 열면 숨김 예약이 뒤늦게 돌아 판이 숨었다)
+      t.closeTray(); await sleep(190);
+      t.openTray(); await sleep(60);
+      chk('trayReopen', visible('#navTray') && q('#navTray').classList.contains('open'), { hidden: q('#navTray').hidden, open: q('#navTray').classList.contains('open') });
+      t.closeTray(); await sleep(260);
+      // (4) 음량 칸: 카드 없이 유리 캡슐
+      t.volSet(1, true);
+      t.openTray(); await sleep(60);
+      q('#ntVol').click(); await sleep(60);
+      const box = q('#ntVolBox'), bar = q('#ntVolBar'), fill = q('#ntVolFill'), pct = q('#ntVolPct'), bcs = cs(box), vb = cs(bar), br = rect(bar), fcs = cs(fill), pcs = cs(pct);
+      const boxBg = rgba(bcs.backgroundColor), track = rgba(vb.backgroundColor);
+      chk('volNoCard', !!rect(box) && boxBg[3] === 0 && bcs.boxShadow === 'none' && !/blur/.test(bcs.backdropFilter || ''), { bg: bcs.backgroundColor, sh: bcs.boxShadow.slice(0, 60), blur: bcs.backdropFilter });
+      chk('volCapsule', !!br && br.width >= 56 && br.width <= 76 && br.height >= 180 && px(vb.borderTopLeftRadius) >= br.width / 2 - 1 && track[3] > .05 && track[3] < .6 && /blur/.test(vb.backdropFilter || vb.webkitBackdropFilter || '') &&
+        cs(bar, '::after').boxShadow !== 'none' && cs(q('#ntVolKnob')).display === 'none',
+        br ? { size: [rd1(br.width), rd1(br.height)], rad: vb.borderTopLeftRadius, track: vb.backgroundColor, blur: vb.backdropFilter, rim: cs(bar, '::after').boxShadow.slice(0, 50), knob: cs(q('#ntVolKnob')).display } : 'no bar');
+      const fillBg = fcs.backgroundImage + ' ' + fcs.backgroundColor;
+      chk('volFill', /255, 255, 255/.test(fillBg) && fill.style.height === '50%' && fcs.overflow === 'hidden', { bg: fillBg.slice(0, 120), h: fill.style.height, of: fcs.overflow });
+      // 스피커 그림: 유리 위(밝은 색)와 채움 위(어두운 색) 두 장이 같은 자리, 물결 수는 크기를 따라간다 (0% 는 x)
+      const ics = [...bar.querySelectorAll('svg.nv-ic')], icOut = ics.find((s) => s.parentNode === bar), icIn = ics.find((s) => s.parentNode === fill);
+      const lum = (c) => { const p = rgba(c); return (p[0] + p[1] + p[2]) / 3; };
+      const ro = icOut && icOut.getBoundingClientRect(), ri = icIn && icIn.getBoundingClientRect();
+      const shown = (el, sel) => cs(el.querySelector(sel)).display !== 'none';
+      const lv = {};
+      for (const v of [1, 0, 0.3, 2]) { t.volSet(v, true); lv[v] = [bar.dataset.lv, shown(icOut, '.w1'), shown(icOut, '.w2'), shown(icOut, '.w3'), shown(icOut, '.mx')].join(','); }
+      t.volSet(1, true);
+      chk('volIcon', ics.length === 2 && !!icOut && !!icIn && lum(cs(icOut).color) > 200 && lum(cs(icIn).color) < 90 && Math.abs(ro.left - ri.left) < 1 && Math.abs(ro.top - ri.top) < 1 && ro.width >= 26 &&
+        lv[1] === '2,true,true,false,false' && lv[0] === '0,false,false,false,true' && lv[0.3] === '1,true,false,false,false' && lv[2] === '3,true,true,true,false',
+        { n: ics.length, out: icOut && cs(icOut).color, inn: icIn && cs(icIn).color, at: ro && ri && [rd1(ro.left - ri.left), rd1(ro.top - ri.top)], lv });
+      // 숫자는 작은 유리 알약, 글자 크기는 줄이지 않는다 (v300 19px)
+      const pbg = rgba(pcs.backgroundColor);
+      chk('volPct', text('#ntVolPct') === '100%' && px(pcs.fontSize) >= 19 && pbg[3] > .3 && /blur/.test(pcs.backdropFilter || pcs.webkitBackdropFilter || '') && px(pcs.borderTopLeftRadius) >= 12,
+        { txt: text('#ntVolPct'), font: pcs.fontSize, bg: pcs.backgroundColor, rad: pcs.borderTopLeftRadius });
+      // 쓰는 법은 그대로: 막대의 그 높이를 누르면 그 크기. 잡는 동안 캡슐은 옆으로만 부푼다 (세로 크기가 그대로여야 손가락 높이와 음량이 어긋나지 않는다)
+      const ptr = (type, f) => { const b = bar.getBoundingClientRect(); bar.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 9, clientX: b.left + b.width / 2, clientY: b.bottom - f * b.height })); };
+      ptr('pointerdown', 0.75);
+      const dragM = cs(bar).transform, mm = (dragM.match(/matrix\(([^)]+)\)/) || [0, ''])[1].split(',').map(Number), dragVol = t.prefs.vol, dragH = bar.getBoundingClientRect().height;
+      ptr('pointerup', 0.75);
+      chk('volDrag', Math.abs(dragVol - 1.5) < 1e-9 && mm.length === 6 && mm[0] > 1.03 && mm[0] < 1.15 && mm[3] === 1 && Math.abs(dragH - br.height) < .5 && !bar.classList.contains('drag') && text('#ntVolLabel') === '음량 150%',
+        { vol: dragVol, m: dragM, h: rd1(dragH), label: text('#ntVolLabel') });
+      t.volSet(1, true);
+      // 밤: 띠는 어두운 유리, '안내 종료'는 밝은 빨강, 캡슐 채움은 그대로 흰색
+      t.setNightMode('on');
+      const nbg = rgba(cs(nbEl).backgroundColor), ncol = rgba(cs(endEl).color);
+      chk('night', Math.max(nbg[0], nbg[1], nbg[2]) < 90 && nbg[3] > .5 && ncol[0] > 230 && ncol[1] >= 90 && /255, 255, 255/.test(cs(fill).backgroundImage + cs(fill).backgroundColor),
+        { bar: cs(nbEl).backgroundColor, end: cs(endEl).color, fill: (cs(fill).backgroundImage + ' ' + cs(fill).backgroundColor).slice(0, 100) });
+    } finally {
+      t.volSet(keepVol == null ? 1 : keepVol, true);
+      t.setNightMode(keepNight === 'on' || keepNight === 'off' ? keepNight : 'auto');
+      try { t.closeTray(); } catch (e) { /* */ }
+      app.classList.remove('jx-time');
+      t.endNav(); t.renderNav();
+      stub.reset();
       if (keepStyle == null) app.removeAttribute('style'); else app.setAttribute('style', keepStyle);
       window.dispatchEvent(new Event('resize'));
       t.fitColumn();
@@ -3488,7 +3628,7 @@
     { id: 'S113', name: "S113 '내 위치로' (v177, driver: 'it doesn't seem to work well'): pressing the real button (what is under its centre) puts the map on my car at once (no animation needed) and gives back the auto zoom — after looking ahead, after a pinch zoom, while guided, in route preview (the corner locate button), after GPS stops and after the page comes back; with no position yet it says so", fn: s113 },
     { id: 'S112', name: "S112 crowd fixes (v175, driver: 'auto-apply spots 3+ drivers reported, AI checks them again'): from /fixes, a fix marked src 'auto' (3+ drivers, not yet confirmed) still changes the camera but its card says '사용자 제보', an auto spot shows '사용자 제보 단속 지점' with the limit of a nearby same-direction camera (v179), a confirmed spot (src 'op' or an old server without src) shows '운전자 신고 단속 지점'; my own reported spot at an auto spot reads '여러 운전자 신고로 반영됨(확인 전)'", fn: s112 },
     { id: 'S111', name: "S111 cafe tester feedback (v174): on a guided route the car icon stays on the route line within 14 m but a parallel road 25 m beside it (still 'on route' for rerouting) and the straight road 40 m beside an exit stretch show the real position, and it snaps back once on the route again; a pinch or +/- zoom holds for 2 minutes against the speed and arrival auto zoom; a voice engine that never starts is reported in settings '소리' and falls back to beeps; coming back from a hidden page (reverse camera) keeps guidance", fn: s111 },
-    { id: 'S109', name: "S109 tunnel dark map (v172, driver: 'dark mode in a tunnel, back on exit, stays dark at night'): with night map 'auto', driving into a named tunnel turns the map dark at once, leaving it keeps it dark until 4 s outside and 8 s in total, then light again; GPS lost 100 m before the entrance at speed counts as inside, standing there does not; a parallel road 30 m beside the tunnel, an unnamed tunnel way and 'always light' never darken; on a guided route the route's tunnel stretch darkens", fn: s109 },
+    { id: 'S109', name: "S109 tunnel dark map (v172, driver: 'dark mode in a tunnel, back on exit, stays dark at night'): with night map 'auto', driving into a named tunnel turns the map dark at once, leaving it keeps it dark until 4 s outside and 8 s in total, then light again; GPS lost 100 m before the entrance at speed counts as inside, standing there does not; a parallel road 30 m beside the tunnel, an unnamed tunnel way and 'always light' never darken; on a guided route the route's tunnel stretch darkens; v457 (driver 2026-12-27 '보통 1km 이상 되는곳이면 어둡게 변경해주고 아니면 넣지마'): only tunnels of 1 km or more darken — the test tunnel is two joined 600 m pieces (1.2 km), a 600 m tunnel never darkens (free drive, GPS loss, guided route — its tunnel row still shows) and twin tubes are not added together", fn: s109 },
     { id: 'S110', name: "S110 public-release privacy (v172 security review): without the operator token a '놓침' report carries nearby camera points and heading but no trace or speed, the token adds the trace and the Authorization header; with '놓침·틀림 위치 보내기' off nothing is sent and the button reads '✓ 저장'; diagnostic upload needs the token; settings have no Naver Client ID or tunnel switch and no per-source credits (v173: OSM and 공공데이터포털 sit beside the map's Naver credit), the server address, diagnostics, demo, sound test and icon admin sit in the developer menu, and every switch is a big toggle", fn: s110 },
     { id: 'S108', name: "S108 '놓침' diagnosis (v171, driver: 'fix it right away when I press 놓침'): pressing after passing a camera hidden by '틀림' unhides it, a camera written for the other direction becomes two-way on this car, a camera 30 m beside the route is taken onto the route — each alerts on the next pass; with no camera nearby a reported spot is saved; settings list undoes a fix; shared fixes (/fixes) apply a direction fix and add a reported spot", fn: s108 },
     { id: 'S107', name: "S107 off-route near turns (v170, driver: rerouted to straight before turning at roundabouts and right exits): a right exit whose route line cuts the corner 100 m early, driven on the outer lane, causes no reroute; missing that exit reroutes within 200 m past it; one extra lap of a 25 m roundabout before the 3 o'clock exit causes no reroute", fn: s107 },
@@ -3607,7 +3747,8 @@
     { id: 'S219', name: "S219 the nine other places on the driver's own roads and 송파IC '송파' show the picture traced from Naver at that place (v443, driver 2026-12-26 '지금 돌려'): 성남IC, 판교IC, 팔당대교IC, 하남IC, 하남분기점 ×2, 신갈분기점, 평촌IC, 여수사거리 — day and night picture in Naver's lane colour, lane names, sign boards (drawn arrow boards, two small extra boards, four ↓), exit tabs; 송파IC has no picture when the route does not go on to 위례", fn: s219 },
     { id: 'S231', name: "S231 the going-side board is enlarged where Naver draws it tiny (v453, driver 2026-12-27 '가는 쪽 판 키우기': boards follow Naver's position and size, so far-away boards left the going-side name at 4.5–7.9 px): at fifteen places (서울교 · 녹사평역 · 탄천IC · 양화대교북단 · 성산대교북단 · 장안지하차도 · 중랑교 · 가양대교북단 · 반포 고가 옆길 둘, since v454 성수대교북단 둘 · 성수대교남단 · 양화교 '김포공항, 행주대교', and since v456 목동교, where the board is raised above the gantry because it cannot grow in its place) only the going-side board (sign flag gb) is larger than Naver's — exactly one per card, text at least 8.6 px, nothing spills out of it, it stays inside the picture, covers no text, number or arrow of the other boards and plates, is drawn above them and is not dimmed; the other boards keep Naver's size", fn: s231 },
     { id: 'S230', name: "S230 the recording's look in the real app (v452, driver 2026-12-26 sent a screen recording '이런느낌의 UI 가능?', then '내가 말한거 반영을 안한건가..?'): settings pick lists are sliding segmented buttons that still drive the select and its onchange (night map, route option) and follow the moon button, accent colour green/blue is remembered, pill switch with a glass thumb while pressed, − / + stepper, round sheets and map buttons; a hand-made day↔night change sweeps top to bottom but changes at once on the test page, while driving 20 km/h+, and when day/night stays the same", fn: s230 },
-    { id: 'S232', name: "S232 the recording's look on the driving screen (v455, driver 2026-12-27 '바꿔 줘' to '길안내 중 화면의 아래 띠와 주행 정보 칸도 같은 느낌으로 바꿀까요?'): the bottom bar keeps its place and size (full-width row, 40 px, at the very bottom — v282) but shows as a floating glass pill with the current-road pill and a red pill 안내 종료 whose touch area spans the pill, not the screen corner; the trip box keeps its place, size and translucency with rounder corners and an accent compass badge; guidance content (turn panel, route strip) keeps its own shape", fn: s232 },
+    { id: 'S232', name: "S232 the recording's look on the driving screen (v455, driver 2026-12-27 '바꿔 줘' to '길안내 중 화면의 아래 띠와 주행 정보 칸도 같은 느낌으로 바꿀까요?'): the bottom bar keeps its place and size (full-width row, 40 px, at the very bottom — v282) but is a glass bar (v455 drew it as a floating pill; v457 docked it again) with the current-road pill and a red pill 안내 종료 whose touch area is not the screen corner; the trip box keeps its place, size and translucency with rounder corners and an accent compass badge; guidance content (turn panel, route strip) keeps its own shape", fn: s232 },
+    { id: 'S233', name: "S233 bottom bar docked again, bigger 안내 종료, waypoint pin and 경유지 넘어가기, Apple-like glass volume (v457, driver 2026-12-27 '경유 표시가 안보이고 다음 안내 누를 수 있게 해주고 안내 종료가 오른쪽 끝에 있어서 누르기가 쉽지 않네 주소를 조금 줄이던가 해주고 하단바는 전으로 붙이고 디자인은 그대로 살려 줘 … 음량 쪽 디자인도 리퀴드글래스 처럼 … 애플 느낌'): the bar is flush with the bottom and sides (no floating pill) and keeps its glass; 안내 종료 is at least 116x32, more than 28 px in from the right edge, pressable over the whole bar height; with a waypoint the map carries one 경유 pin and the bar an orange 경유지 넘어가기 that stays during junction time and, pressed, re-plans without the waypoint; the volume box is a card-less frosted capsule with a white fill and a speaker glyph that follows the level, same handling and text size", fn: s233 },
     { id: 'S225', name: "S225 개화지하차도: the two guides at the same point show their own picture traced from Naver (v449, driver 2026-12-26 '이어서 해 줘') — left two lanes into the underpass, middle two lanes beside it, bus-lane words, four sign boards", fn: s225 },
     { id: 'S224', name: "S224 ten more places (Daejeon, Daegu, Suncheon, Busan, Changnyeong, Hamyang, Seoul) show the picture traced from Naver at that very place (v448, driver 2026-12-26 '이어서 해 줘') — day and night picture in Naver's lane colour (창녕분기점 in two colours), lane names, sign boards, exit strips", fn: s224 },
     { id: 'S221', name: "S221 sign boards and exit-number plates follow Naver's screen at that place (v450, driver 2026-12-26 '모든 분기점이나 알려주는 그림이 맞는지도 대조해줘야 해'; every picture card was compared with Naver, 264 places fixed): 하남분기점 — the left board stacks its names and holds the blue '서울양양 60' cell under them; 판교분기점 — board text at least 17 px (driver 12/3 '글씨가 작아': text size before shields); 서하남교차로 — a row holding only the shield; 서용인분기점 — two plates with the number cell flush at the outer end, nothing clipped; 양재IC — the plate spans the board; 여수사거리 — one small far board; 팔탄분기점 · 마성IC — side-by-side plates keep readable text (the left plate grows leftwards instead of shrinking to 5 px); nothing spills out of any board", fn: s221 },
@@ -12289,9 +12430,12 @@
   }
 
   // S109: 터널 다크 (v172, 2026-11-20 운전자: '터널 들어가면 다크모드로 되게끔 해 줘 나가면 풀리던가 (밤이면 그대로)')
+  //   v457 (2026-12-27 운전자: '보통 1km 이상 되는곳이면 어둡게 변경해주고 아니면 넣지마 … 밝을때는 너무 터널이 짧은구간에서 어두워졌다 밝아졌다 하는게
+  //   신경이 오히려 더 쓰이네'): 1km 이상인 터널에서만 어둡게. 시험 터널은 600m 두 토막이 이어진 1.2km (OSM 처럼 나뉜 터널).
+  //   2km 옆 600m 짧은 터널은 자유 주행 · GPS 끊김 · 길안내 어디서도 어두워지지 않고(터널 줄은 그대로 나온다), 나란한 반대 방향 700m 쌍굴은 길이를 합치지 않는다
   async function s109() {
     const t = T(), r = {};
-    const O = dest(NAV_ORIGIN, 90, 60000), north = (m) => dest(O, 0, m);
+    const O = dest(NAV_ORIGIN, 90, 60000), north = (m) => dest(O, 0, m), at = (y, x) => dest(north(y), 90, x);
     const enc = (pts, nameIdx, oneway) => { const q = pts.map((x) => [Math.round(x.lat * 1e5), Math.round(x.lng * 1e5)]); const row = [nameIdx, oneway ? 1 : 0, q[0][0], q[0][1]];
       for (let k = 1; k < q.length; k++) row.push(q[k][0] - q[k - 1][0], q[k][1] - q[k - 1][1]); return row; };
     const keepMode = t.store.get('nightMode');
@@ -12301,10 +12445,15 @@
       t.store.set('nightMode', null); t.applyNight();
       let sunNight = t.isNightAt(new Date());   // 지금 실제로 밤이면 지도는 원래 어둡다 (터널 표시 tnDark 로 본다)
       r.sunNight = sunNight;
-      t.setTunnelData({ v: 1, scale: 1e5, names: ['테스트터널', ''], w: [
+      t.setTunnelData({ v: 1, scale: 1e5, names: ['테스트터널', '', '짧은터널', '쌍굴터널'], w: [
         enc([north(1000), north(1300), north(1600)], 0, true),
-        enc([dest(north(3000), 90, 0), dest(north(3600), 90, 0)], 1, true),   // 이름 없는 터널 길 (지하차도일 수 있음)
+        enc([north(1600), north(1900), north(2200)], 0, true),                // 같은 터널의 다음 토막 — 합쳐 1.2km
+        enc([dest(north(3000), 90, 0), dest(north(4200), 90, 0)], 1, true),   // 이름 없는 터널 길 (지하차도일 수 있음) — 1km 가 넘어도 자유 주행에서는 어둡게 하지 않는다
+        enc([at(1000, 2000), at(1600, 2000)], 2, true),                       // 600m 짧은 터널
+        enc([at(1000, 4000), at(1700, 4000)], 3, true),                       // 쌍굴: 북쪽으로 700m
+        enc([at(1700, 4025), at(1000, 4025)], 3, true),                       //       25m 옆 남쪽으로 700m
       ] });
+      r.chain = [0, 1, 3, 4, 5].map((i) => Math.round(t.tunnelChainLen(i)));
       // (a) 자유 주행: 터널 앞 → 안 → 밖
       await resetApp(); t.tnDark.on = false; t.tnDark.outAt = 0; t.applyNight();
       drive(600, 940);
@@ -12314,8 +12463,8 @@
       drive(960, 1200);
       r.inside = darkNow();
       r.insideMap = sunNight ? true : r.inside.map;
-      drive(1220, 1640);
-      drive(1660, 1760);
+      drive(1220, 2240);
+      drive(2260, 2360);
       const now = Date.now();
       t.tunnelDarkTick(now);
       r.justOut = t.tnDark.on;
@@ -12336,12 +12485,21 @@
       for (let k = 0; k < 4; k++) feed(north(900), 0, 0);
       t.tunnelDarkTick(Date.now() + 6000);
       r.parked = t.tnDark.on;
+      // v457: 600m 짧은 터널 — 지나가도, 입구 앞에서 위치가 끊겨도 어두워지지 않는다
+      await resetApp(); t.tnDark.on = false; t.tnDark.outAt = 0; t.applyNight();
+      drive(600, 1300, 2000);
+      r.short = darkNow();
+      r.shortNamed = t.namedTunnelAt(at(1300, 2000), 0);   // 터널 안인 것은 맞다 (길이 때문에 어둡게 하지 않을 뿐)
+      await resetApp(); t.tnDark.on = false; t.tnDark.outAt = 0; t.applyNight();
+      drive(700, 900, 2000);
+      t.tunnelDarkTick(Date.now() + 4500);
+      r.lostShort = t.tnDark.on;
       // (c) 터널 옆 30m 나란한 길 · 이름 없는 터널 길 · '항상 밝게'
       await resetApp(); t.tnDark.on = false; t.tnDark.outAt = 0; t.applyNight();
       drive(900, 1500, 30);
       r.beside = t.tnDark.on;
       await resetApp(); t.tnDark.on = false; t.tnDark.outAt = 0;
-      drive(2900, 3400);
+      drive(2900, 3800);
       r.unnamed = t.tnDark.on;
       await resetApp(); t.tnDark.on = false; t.tnDark.outAt = 0;
       t.store.set('nightMode', 'off'); t.applyNight();
@@ -12349,20 +12507,34 @@
       r.alwaysLight = darkNow();
       t.store.set('nightMode', null); t.applyNight();
       // (d) 길안내: 경로가 지나는 터널 구간
-      const P = [];
-      for (let k = 0; k <= 300; k++) { const q = north(10 * k); P.push({ lat: round6(q.lat), lng: round6(q.lng) }); }
-      const cum = [0];
-      for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + hav(P[i - 1], P[i]));
-      const total = cum[cum.length - 1];
-      const R = { route: { distance: r0(total), duration: r0(total / 17 * 1000), tollFare: 0, fuelPrice: 0, path: P.map((q) => [q.lng, q.lat]),
-        guide: [{ i: 300, t: 88, s: '목적지', d: r0(total), ms: r0(total / 17 * 1000) }], sections: [{ i: 0, n: 301, name: '테스트터널로', speed: 60, cong: 1 }] },
-        P, cum, total, dest: { name: '테스트', addr: '', lat: P[300].lat, lng: P[300].lng } };
+      const mkRoute = (x) => {
+        const P = [];
+        for (let k = 0; k <= 300; k++) { const q = at(10 * k, x); P.push({ lat: round6(q.lat), lng: round6(q.lng) }); }
+        const cum = [0];
+        for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + hav(P[i - 1], P[i]));
+        const total = cum[cum.length - 1];
+        return { route: { distance: r0(total), duration: r0(total / 17 * 1000), tollFare: 0, fuelPrice: 0, path: P.map((q) => [q.lng, q.lat]),
+          guide: [{ i: 300, t: 88, s: '목적지', d: r0(total), ms: r0(total / 17 * 1000) }], sections: [{ i: 0, n: 301, name: '테스트터널로', speed: 60, cong: 1 }] },
+          P, cum, total, dest: { name: '테스트', addr: '', lat: P[300].lat, lng: P[300].lng } };
+      };
+      const R = mkRoute(0);
       await resetApp(); softReset(); t.tnDark.on = false; t.tnDark.outAt = 0;
       await planAndStart(R);
       for (let m = 600; m <= 940; m += 20) { const a = pointAt(R, m); feed(a.p, 16.7, a.h); }
       r.navBefore = t.tnDark.on;
       for (let m = 960; m <= 1200; m += 20) { const a = pointAt(R, m); feed(a.p, 16.7, a.h); }
       r.navInside = t.tnDark.on;
+      const span = t.routeTunnelSpan(t.nav.along);
+      r.navSpan = span ? Math.round(span.s1 - span.s0) : null;
+      t.endNav();
+      // v457: 길안내 경로가 600m 짧은 터널을 지난다 — 안내 칸의 터널 줄은 그대로 나오고, 지도는 어두워지지 않는다
+      const R2 = mkRoute(2000);
+      await resetApp(); softReset(); t.tnDark.on = false; t.tnDark.outAt = 0; t.applyNight();
+      await planAndStart(R2);
+      let navShort = false;
+      for (let m = 600; m <= 1300; m += 20) { const a = pointAt(R2, m); feed(a.p, 16.7, a.h); navShort = navShort || t.tnDark.on; }
+      const ta = t.tunnelAhead();
+      r.navShort = navShort; r.navShortRow = !!(ta && ta.inside && /짧은터널/.test(ta.t.name)); r.navShortLen = ta ? Math.round(ta.t.len) : null;
       t.endNav();
     } finally {
       t.store.set('nightMode', keepMode);
@@ -12371,9 +12543,13 @@
       await resetApp();
       t.tnDark.on = false; t.tnDark.outAt = 0; t.applyNight();
     }
+    const ch = r.chain || [];
     const ok = !r.before.on && r.inside.on && r.insideMap && r.justOut && r.out3s && !r.out9s.on && (r.sunNight || !r.out9s.map) &&
       !r.lost1s && r.lost4s && !r.parked && !r.beside && !r.unnamed && !r.alwaysLight.on && (r.sunNight || !r.alwaysLight.map) &&
-      !r.navBefore && r.navInside;
+      !r.navBefore && r.navInside && r.navSpan >= 1150 &&
+      // v457: 1km 이상만 — 이어진 토막은 합치고(1.2km), 짧은 터널(600m)과 쌍굴(700m 씩)은 어둡게 하지 않는다
+      ch[0] >= 1150 && ch[1] >= 1150 && ch[2] >= 550 && ch[2] < 700 && ch[3] >= 650 && ch[3] < 800 && ch[4] >= 650 && ch[4] < 800 &&
+      !r.short.on && (r.sunNight || !r.short.map) && r.shortNamed && !r.lostShort && !r.navShort && r.navShortRow && r.navShortLen < 1000;
     return { pass: !!ok, detail: JSON.stringify(r) };
   }
 

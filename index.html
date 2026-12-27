@@ -2503,23 +2503,54 @@
   #app.tesla .navtray button.on { color: var(--fx-ac-ink); box-shadow: inset 0 0 0 2px var(--fx-ac), inset 0 1px 0 var(--nv-glass-hi), var(--nv-shadow-lg); }
   #app.tesla .navtray button.upd { background: var(--fx-ac); }
   #app.tesla .navtray button.upd svg { color: #fff; }
+  /* v457 음량 칸 (운전자 2026-12-27 '음량 쪽 디자인도 리퀴드글래스 처럼 적용이 안된거 같아 애플 느낌이 났으면 좋겠어'):
+     흰 카드 + 초록 막대 + 흰 손잡이였던 것을 애플 제어 센터의 음량 막대처럼 — 카드를 없애고 비치는 유리 캡슐 하나.
+     채운 부분은 흰 유리, 아래에 스피커 그림(채운 부분 위에서는 어두운 색, 유리 위에서는 흰색 — 물결 수가 크기를 따라간다, 0% 는 x),
+     손잡이는 없다 (채운 끝이 곧 손잡이) — 잡고 움직이는 동안 캡슐이 옆으로 살짝 부풀고 숫자 알약이 커진다. 숫자는 위의 작은 유리 알약.
+     쓰는 법 · 크기 범위(0~200%, 가운데 눈금 100%)는 v300 그대로 */
+  :root { --fx-vol-track: rgba(92, 104, 126, .4); --fx-vol-fill: rgba(255, 255, 255, .96); --fx-vol-rim: rgba(255, 255, 255, .62); --fx-vol-hi: rgba(255, 255, 255, .85);
+    --fx-vol-ic: #fff; --fx-vol-ic2: #2a313c; --fx-vol-sh: rgba(30, 40, 60, .3); }
+  body:has(#map.night) { --fx-vol-track: rgba(255, 255, 255, .13); --fx-vol-fill: rgba(255, 255, 255, .9); --fx-vol-rim: rgba(255, 255, 255, .2); --fx-vol-hi: rgba(255, 255, 255, .34);
+    --fx-vol-ic: rgba(255, 255, 255, .92); --fx-vol-ic2: #1d222a; --fx-vol-sh: rgba(0, 0, 0, .55); }
   #app.tesla .nt-vol {
-    border-radius: 30px; background-color: var(--nv-glass); -webkit-backdrop-filter: var(--nv-blur); backdrop-filter: var(--nv-blur);
-    box-shadow: inset 0 1.5px 1px var(--fx-edge), inset 0 0 0 1px var(--nv-glass-edge), 0 10px 26px var(--fx-sh2);
+    width: 76px; padding: 0; gap: 9px; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+    animation: fxVolIn .5s var(--fx-sp);   /* 투명도는 움직이지 않는다 — 투명도가 걸린 칸 안에서는 캡슐의 뒤 흐림(backdrop-filter)이 지도까지 닿지 않는다 */
   }
-  #app.tesla .nt-vol > b { color: var(--nv-fg); }
-  #app.tesla .nv-bar { border-radius: 24px; background: var(--fx-ctl); }
-  #app.tesla .nv-bar u { background: var(--nv-sub); opacity: .6; }
-  .nv-bar i { background: linear-gradient(var(--fx-ac2), var(--fx-ac)); }
-  .nv-bar s {
-    left: 7px; right: 7px; height: 12px; margin-bottom: -6px; border-radius: 6px; box-shadow: 0 2px 6px var(--fx-sh2);
-    transition: left .3s var(--fx-sp), right .3s var(--fx-sp), height .3s var(--fx-sp), margin-bottom .3s var(--fx-sp), background .25s;
+  @keyframes fxVolIn { from { translate: 0 22px; scale: .82; } }
+  #app.tesla .nt-vol > b {
+    min-width: 62px; padding: 3px 12px 4px; border-radius: 16px; text-align: center; color: var(--nv-fg);
+    background-color: var(--nv-glass); -webkit-backdrop-filter: var(--nv-blur); backdrop-filter: var(--nv-blur);
+    box-shadow: inset 0 1.5px 1px var(--fx-edge), inset 0 0 0 1px var(--nv-glass-edge), 0 6px 16px var(--fx-sh);
   }
-  .nv-bar.drag s {
-    left: 2px; right: 2px; height: 22px; margin-bottom: -11px; border-radius: 11px; background: rgba(255, 255, 255, .42);
-    -webkit-backdrop-filter: blur(2px) saturate(160%); backdrop-filter: blur(2px) saturate(160%);
-    box-shadow: inset 0 2px 1px var(--fx-ge), inset 0 0 0 1px rgba(255, 255, 255, .55), 0 6px 14px var(--fx-sh2);
+  #app.tesla .nv-bar {
+    width: 66px; height: 198px; border-radius: 33px; background: linear-gradient(180deg, rgba(255, 255, 255, .3), rgba(255, 255, 255, 0) 46%) var(--fx-vol-track);
+    -webkit-backdrop-filter: blur(16px) saturate(185%); backdrop-filter: blur(16px) saturate(185%);
+    box-shadow: 0 14px 32px var(--fx-vol-sh), 0 2px 6px var(--fx-vol-sh);
+    transition: transform .45s var(--fx-sp);
   }
+  #app.tesla .nv-bar.drag { transform: scaleX(1.08); }   /* 옆으로만 부푼다 — 세로 크기는 손가락 높이를 음량으로 바꾸는 자라서 그대로 */
+  /* 유리 테두리와 반짝임은 맨 위에 덧그린다 (채운 부분 위에도 테두리가 이어지게) */
+  #app.tesla .nv-bar::after {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    box-shadow: inset 0 0 0 1px var(--fx-vol-rim), inset 0 2px 1.5px var(--fx-vol-hi), inset 0 -2px 2.5px rgba(255, 255, 255, .22);
+  }
+  #app.tesla .nv-bar i { overflow: hidden; background: linear-gradient(180deg, #fff, var(--fx-vol-fill) 60%); box-shadow: 0 -1px 6px rgba(255, 255, 255, .35); }
+  #app.tesla .nv-bar:not(.drag) i { transition: height .4s var(--fx-sp); }   /* 톡 눌러 옮기면 튀며 따라간다 (잡고 움직일 때는 손가락에 바로 붙는다) */
+  .nv-ic { display: none; }
+  #app.tesla .navtray svg.nv-ic { display: block; position: absolute; left: 50%; bottom: 15px; width: 28px; height: 28px; margin-left: -14px; pointer-events: none; color: var(--fx-vol-ic);
+    filter: drop-shadow(0 1px 1.5px rgba(20, 30, 50, .35)); }
+  #app.tesla .navtray .nv-bar i svg.nv-ic { color: var(--fx-vol-ic2); filter: none; }
+  .nv-ic .sp { fill: currentColor; stroke: currentColor; stroke-width: 1.2; stroke-linejoin: round; }
+  .nv-ic .w { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
+  .nv-ic .mx { display: none; }
+  .nv-bar[data-lv="0"] .nv-ic .w1, .nv-bar[data-lv="0"] .nv-ic .w2, .nv-bar[data-lv="0"] .nv-ic .w3, .nv-bar[data-lv="1"] .nv-ic .w2, .nv-bar[data-lv="1"] .nv-ic .w3, .nv-bar[data-lv="2"] .nv-ic .w3 { display: none; }
+  .nv-bar[data-lv="0"] .nv-ic .mx { display: block; }
+  /* 가운데 눈금(100%): 흰 채움 위에서도 유리 위에서도 보이게 밝은 줄 + 어두운 줄 */
+  #app.tesla .nv-bar u { left: 22px; right: 22px; height: 2px; margin-top: -1px; border-radius: 1px; background: rgba(255, 255, 255, .7); box-shadow: 0 1px 0 rgba(20, 30, 50, .28); opacity: 1; }
+  #app.tesla .nv-bar s { display: none; }   /* 손잡이는 없다 — 애플 막대처럼 채운 끝이 곧 손잡이 (잡는 동안은 캡슐이 부풀고 숫자 알약이 커진다) */
+  #app.tesla .nt-vol > b { transition: scale .4s var(--fx-sp); }
+  #app.tesla .nt-vol:has(.nv-bar.drag) > b { scale: 1.1; }
+  #app.tesla .nv-bar.drag::after { box-shadow: inset 0 0 0 1.5px var(--fx-vol-rim), inset 0 2.5px 2px var(--fx-vol-hi), inset 0 -2px 2.5px rgba(255, 255, 255, .3); }
 
   /* ----- 경로 고르기 · 고른 자리 카드 · 위치 안내 카드 */
   #app.tesla .routecard { border-radius: 26px; }
@@ -2540,35 +2571,51 @@
 
   /* ----- 길안내 중 화면의 우리 쪽 칸 (v455, 운전자 2026-12-27 '바꿔 줘' — '길안내 중 화면의 아래 띠와 주행 정보 칸도 같은 느낌으로 바꿀까요?'에 대한 답)
      자리와 크기는 그대로, 모양만 바꾼다. 길안내 내용(안내 칸 · 분기점 그림 · 표지판 · 차로 · 단속 카드 · 다음 안내 칩 · 오른쪽 경로 막대)은 손대지 않는다.
-     · 아래 띠: 맨 밑 한 줄 · 높이 40px 은 그대로 (v282 운전자 '독바처럼 좀 내리는게', 왼쪽 칸 바닥 계산 fitColumn 이 #navBar 높이를 쓴다) —
-       #navBar 칸은 그대로 두고 보이는 바탕만 ::before 로 양옆 6px · 바닥 4px 띄운 유리 알약으로 그린다. 지금 위치는 그 안의 알약 칸, '안내 종료'는 빨간 알약
+     · 아래 띠: 맨 밑 한 줄 · 높이 40px 은 그대로 (v282 운전자 '독바처럼 좀 내리는게', 왼쪽 칸 바닥 계산 fitColumn 이 #navBar 높이를 쓴다).
+       지금 위치는 그 안의 알약 칸, '안내 종료'는 빨간 알약. (v455 는 바탕을 양옆 6px · 바닥 4px 띄운 유리 알약으로 그렸는데 v457 에서 다시 붙였다 — 아래)
      · 주행 정보 칸: 크기 · 자리 · 비침은 그대로 (운전자 2026-11-26 '좀 작게 한 다음에 조금 투명하게 blur', 'GPS 는 그대로 밑에 두고') — 모서리만 더 둥글게, 나침반 줄은 알약 칸 */
-  :root { --fx-tile: rgba(110, 125, 150, .13); --fx-end: #e03131; --fx-end-bg: rgba(240, 62, 62, .12); --fx-end-ring: rgba(240, 62, 62, .3); }
-  body:has(#map.night) { --fx-tile: rgba(255, 255, 255, .09); --fx-end: #ff6b6b; --fx-end-bg: rgba(255, 107, 107, .15); --fx-end-ring: rgba(255, 107, 107, .38); }
+  :root { --fx-tile: rgba(110, 125, 150, .13); --fx-end: #e03131; --fx-end-bg: rgba(240, 62, 62, .12); --fx-end-ring: rgba(240, 62, 62, .3);
+    --fx-via: #d9480f; --fx-via-bg: rgba(247, 103, 7, .13); --fx-via-ring: rgba(247, 103, 7, .38); }
+  body:has(#map.night) { --fx-tile: rgba(255, 255, 255, .09); --fx-end: #ff6b6b; --fx-end-bg: rgba(255, 107, 107, .15); --fx-end-ring: rgba(255, 107, 107, .38);
+    --fx-via: #ffa94d; --fx-via-bg: rgba(255, 169, 77, .15); --fx-via-ring: rgba(255, 169, 77, .42); }
+  /* v457 (운전자 2026-12-27 '안내 종료가 오른쪽 끝에 있어서 누르기가 쉽지 않네 주소를 조금 줄이던가 해주고 하단바는 전으로 붙이고 디자인은 그대로 살려 줘'):
+     · 아래 띠는 다시 화면 맨 밑 · 양옆에 붙은 한 줄 (v282 모양, 높이 40px). v455 의 떠 있는 알약 바탕(::before)은 없앴다. 유리 바탕과 안쪽 알약 칸은 그대로
+     · '안내 종료': 오른쪽 끝에서 36px 안쪽으로 들이고 116x32 로 키웠다 (v455 는 80x28, 끝에서 10px). 누르는 자리는 띠 높이 전체(40px) · 양옆 8px 더.
+       지금 위치 칸은 그만큼 짧아진다
+     · 경유지가 있으면 남은 거리 옆에 주황 '경유지 넘어가기' (운전자 '경유 표시가 안보이고 다음 안내 누를 수 있게 해주고') — 네이버의 '이번 경유지 넘어가기' */
   #app.tesla.docked .navbar.on {
-    padding: 0 10px 4px 22px; overflow: visible;
-    background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
-  }
-  #app.tesla.docked .navbar.on::before {
-    content: ''; position: absolute; z-index: -1; left: 6px; right: 6px; top: 0; bottom: 4px; border-radius: 18px; pointer-events: none;
+    padding: 0 36px 0 16px;
     background-color: var(--nv-glass); background-image: var(--nv-sheen); -webkit-backdrop-filter: var(--nv-blur); backdrop-filter: var(--nv-blur);
-    box-shadow: inset 0 1.5px 1px var(--fx-edge), inset 0 0 0 1px var(--nv-glass-edge), 0 3px 12px var(--fx-sh);
+    box-shadow: inset 0 1.5px 1px var(--fx-edge), 0 -1px 0 var(--nv-glass-edge), 0 -4px 14px var(--fx-sh);
   }
-  #app.tesla.docked .nb-meta #nbEta { margin-right: 14px; }
-  /* 지금 위치 칸: 보이는 알약은 28px, 누르는 자리는 알약 높이 전체(36px) — 위아래 4px 은 비치는 테두리로 남겨 바탕만 안쪽에 칠한다 */
+  #app.tesla.docked .nb-meta #nbEta { margin-right: 12px; }
+  /* 지금 위치 칸: 보이는 알약은 30px, 누르는 자리는 띠 높이 전체(40px) — 위아래 5px 은 비치는 테두리로 남겨 바탕만 안쪽에 칠한다 */
   #app.tesla.docked .navbar.on .road {
-    height: 100%; padding: 0 10px 0 14px; margin-right: 2px; border: solid transparent; border-width: 4px 0; border-radius: 14px / 18px;
+    height: 100%; padding: 0 10px 0 14px; margin-right: 8px; border: solid transparent; border-width: 5px 0; border-radius: 15px / 20px;
     background: var(--fx-ctl) padding-box; box-shadow: inset 0 1px 2px var(--fx-inset);
     transition: transform .4s var(--fx-sp), background-color .2s;
   }
   #app.tesla.docked .navbar.on .road:active { transform: scale(.985); background-color: rgba(var(--fx-ac-rgb), .2); }
   #app.tesla.docked .nb-meta button {
-    position: relative; min-height: 0; height: 28px; margin-left: 6px; padding: 0 14px; border-radius: 14px; font-size: 14px;
+    position: relative; min-height: 0; height: 32px; min-width: 116px; margin-left: 0; padding: 0 18px; border-radius: 16px; font-size: 15px;
     color: var(--fx-end); background: var(--fx-end-bg); box-shadow: inset 0 0 0 1px var(--fx-end-ring);
     transition: transform .4s var(--fx-sp), background-color .2s;
   }
-  #app.tesla.docked .nb-meta button::after { content: ''; position: absolute; inset: -4px; }   /* 누르는 자리는 알약 높이만큼 (화면 모서리까지 넓히지는 않는다 — 잘못 눌러 안내가 끝나지 않게) */
-  #app.tesla.docked .nb-meta button:active { transform: scale(.94); background-color: var(--fx-end-ring); }
+  #app.tesla.docked .nb-meta button::after { content: ''; position: absolute; inset: -4px -8px; }   /* 누르는 자리: 띠 높이 전체 · 양옆 8px 더 (화면 모서리까지는 아니다 — 띠 오른쪽 끝 28px 은 비워 둔다) */
+  #app.tesla.docked .nb-meta button:active { transform: scale(.95); background-color: var(--fx-end-ring); }
+  .nb-via { display: none; }
+  #app.tesla.docked .navbar.on .nb-via:not([hidden]) {
+    display: inline-flex; align-items: center; position: relative; order: 1; flex: none; height: 30px; margin: 0 8px 0 0; padding: 0 13px; border: 0; border-radius: 15px;
+    font: inherit; font-size: 14px; font-weight: 800; white-space: nowrap; cursor: pointer; pointer-events: auto;
+    color: var(--fx-via); background: var(--fx-via-bg); box-shadow: inset 0 0 0 1px var(--fx-via-ring);
+    transition: transform .4s var(--fx-sp), background-color .2s;
+  }
+  #app.tesla.docked .navbar.on .nb-via::after { content: ''; position: absolute; inset: -5px -4px; }   /* 누르는 자리: 띠 높이 전체 */
+  #app.tesla.docked .navbar.on .nb-via:active { transform: scale(.95); background-color: var(--fx-via-ring); }
+  @media (max-width: 700px) {   /* 좁은 화면: 띠 오른쪽 끝 여백과 버튼 너비를 줄여 한 줄에 들인다 */
+    #app.tesla.docked .navbar.on { padding-right: 8px; }
+    #app.tesla.docked .nb-meta button { min-width: 0; padding: 0 12px; }
+  }
   /* 길안내가 아닐 때의 지금 위치 띠: 알약 */
   #app.tesla .road { border-radius: 18px; transition: transform .4s var(--fx-sp); }
   #app.tesla .navbar:not(.on) .road {
@@ -2613,8 +2660,9 @@
 
   @media (prefers-reduced-motion: reduce) {
     body:has(#app.tesla) .sheet-card, #app.tesla .toast, .fx-seg.fx-g .fx-th { animation: none !important; }
-    .tgl i::after, .fx-seg .fx-th, .nv-bar s, #app.tesla .btn, #app.tesla .searchbtn, body:has(#app.tesla) .sheet-card button, #app.tesla .routecard button, #app.tesla .navtray.open button, .gpsnotice button,
-    #app.tesla .road, #app.tesla.docked .nb-meta button, #app.tesla .fbcorner .fbbtn, #app.tesla .fbcorner .cam-miss, #app.tesla .fbcorner .updbtn { transition: none !important; }
+    #app.tesla .nt-vol { animation: none !important; }
+    .tgl i::after, .fx-seg .fx-th, .nv-bar s, #app.tesla .nv-bar, #app.tesla .nv-bar i, #app.tesla .nt-vol > b, #app.tesla .btn, #app.tesla .searchbtn, body:has(#app.tesla) .sheet-card button, #app.tesla .routecard button, #app.tesla .navtray.open button, .gpsnotice button,
+    #app.tesla .road, #app.tesla.docked .nb-meta button, #app.tesla.docked .navbar.on .nb-via, #app.tesla .fbcorner .fbbtn, #app.tesla .fbcorner .cam-miss, #app.tesla .fbcorner .updbtn { transition: none !important; }
   }
   /* ================= 영상 느낌 끝 ================= */
 </style>
@@ -2633,7 +2681,7 @@
         <div id="limitSign" class="limit" hidden><span id="limitVal">60</span></div>
       </div>
     </div>
-    <div id="navBar" class="navbar"><div id="nbMeta" class="nb-meta" hidden><b id="nbRemain">-</b><span id="nbTime">-</span><span id="nbEta">-</span><button id="nbEnd" type="button">안내 종료</button></div><div id="roadName" class="road"></div></div>
+    <div id="navBar" class="navbar"><div id="nbMeta" class="nb-meta" hidden><b id="nbRemain">-</b><span id="nbTime">-</span><span id="nbEta">-</span><button id="nbEnd" type="button">안내 종료</button></div><button id="nbVia" class="nb-via" type="button" hidden>경유지 넘어가기</button><div id="roadName" class="road"></div></div>
     <!-- 경고 묶음: 일반 화면에서는 그대로 풀어 놓고(display: contents), 테슬라 모드에서는 길안내 패널 바로 밑에 세로로 쌓는다 -->
     <div class="alerts">
     <!-- 단속 서랍: 테슬라 모드에서는 길안내 패널 밑에서 스르륵 내려온다 (일반 화면에서는 그대로 풀어 놓음) -->
@@ -2808,7 +2856,7 @@
       <button id="ntVia"><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><path d="M12 7.5v6M9 10.5h6"/></svg><span id="ntViaLabel">경유지 추가</span></button>
       <!-- v299 음량 (v300 운전자 'UI가 구려가지고 스와이프나 터치 잡고 올렸다 내렸다'): 누르면 버튼 위에 세로 막대 — 잡고 올리고 내리거나 톡 눌러 그 높이로 (0~200%, 가운데 눈금 100%) -->
       <div class="nt-volwrap"><button id="ntVol"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6"/><path d="M18 6.5a7.8 7.8 0 0 1 0 11"/></svg><span id="ntVolLabel">음량 100%</span></button>
-        <div id="ntVolBox" class="nt-vol" hidden><b id="ntVolPct">100%</b><div id="ntVolBar" class="nv-bar" role="slider" aria-label="음량" aria-valuemin="0" aria-valuemax="200" aria-valuenow="100"><i id="ntVolFill"></i><u></u><s id="ntVolKnob"></s></div></div></div>
+        <div id="ntVolBox" class="nt-vol" hidden><b id="ntVolPct">100%</b><div id="ntVolBar" class="nv-bar" role="slider" aria-label="음량" aria-valuemin="0" aria-valuemax="200" aria-valuenow="100" data-lv="2"><svg class="nv-ic" viewBox="0 0 24 24" aria-hidden="true"><path class="sp" d="M3.4 9.5h3.5l4.7-4.1v13.2l-4.7-4.1H3.4z"/><path class="w w1" d="M14.7 9.5a3.5 3.5 0 0 1 0 5"/><path class="w w2" d="M17 7.2a6.8 6.8 0 0 1 0 9.6"/><path class="w w3" d="M19.3 4.9a10 10 0 0 1 0 14.2"/><path class="w mx" d="M15.4 9.6l4.8 4.8m0-4.8l-4.8 4.8"/></svg><i id="ntVolFill"><svg class="nv-ic" viewBox="0 0 24 24" aria-hidden="true"><path class="sp" d="M3.4 9.5h3.5l4.7-4.1v13.2l-4.7-4.1H3.4z"/><path class="w w1" d="M14.7 9.5a3.5 3.5 0 0 1 0 5"/><path class="w w2" d="M17 7.2a6.8 6.8 0 0 1 0 9.6"/><path class="w w3" d="M19.3 4.9a10 10 0 0 1 0 14.2"/><path class="w mx" d="M15.4 9.6l4.8 4.8m0-4.8l-4.8 4.8"/></svg></i><u></u><s id="ntVolKnob"></s></div></div></div>
       <div id="ntVer" class="nt-ver"></div>
       <button id="ntSearch"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><span>목적지 검색</span></button>
       <!-- 새 버전이 나와 있을 때만: 누르면 새 버전으로 (길안내 중이었으면 같은 목적지로 이어서 안내) -->
@@ -3024,8 +3072,8 @@
 <div id="fxAurora" aria-hidden="true"></div>
 
 <!-- 버전을 붙여 새 index.html 이 예전 app.js(브라우저 캐시)와 섞여 로딩되지 않게 한다. 배포 때마다 올린다. -->
-<script src="icons.js?v=2026.11.16-456"></script>
-<script src="img/ai/picks.js?v=2026.11.16-456"></script>
-<script src="app.js?v=2026.11.16-456"></script>
+<script src="icons.js?v=2026.11.16-457"></script>
+<script src="img/ai/picks.js?v=2026.11.16-457"></script>
+<script src="app.js?v=2026.11.16-457"></script>
 </body>
 </html>
