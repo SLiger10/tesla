@@ -3737,6 +3737,7 @@
     { id: 'S179', name: "S179 cameras only Naver had in the daily Naver checks of 2026-11-24..27 (v280): the 19 spots in data/driver_spots.json (Naver-checked; rear, box and child flags as Naver's badge), plus v282's 8 from the pipeline's verified lines, alert along a straight route in their direction with Naver's limit and kind band (박스형 · 후면단속 · 신호과속 · 과속단속) by 520 m before, not the other way; 광주 필문대로 southbound #3183 and #3102 alert 60 (police data 50)", fn: s179 },
     { id: 'S180', name: "S180 a reroute or traffic answer that starts where the car is not is held, not shown (v280, driver: '고속화 도로 그 밑에 일반도로 … 엉뚱하게 없는 네비가 잡히다가 사라지거든'; /events: all 40 logged reroutes came from a route the car had never been on): (a) a reroute answer starting on a parallel road 40 m away never shows its guidance or '새 경로로 안내합니다', is dropped when the car does not get on it, and the next answer (the car's own road) is used at once; (b) a traffic answer starting 100 m ahead on a road 35 m to the side (passed v181's 'behind the start' check) is dropped, the current route stays, no reroute; (c) a reroute answer 40 m ahead on the same road is used at once as before; (d) an answer on a road 30 m to the side is used once the car moves onto that road", fn: s180 },
     { id: 'S181', name: "S181 docked bottom bar and the v282 layout (driver photos 2026-11-28: '간격을 좀 띄어주고', '가운데 떠있는걸 독바처럼 좀 내리는게', '잘못된 정보 신고를 제보로 빨간색', '의견을 오른쪽으로', '얘 UI가 너무 공간을 크게 차지', turn arrow '확대를 해도 이정도 느낌으로만'): while guiding at 804x638 the bottom bar spans the full width at the very bottom (40 px, numbers, place, 안내 종료 in one row); the map credit, trip card, GPS and 의견 sit above it; 의견 is 10 px left of the trip card, bottom-aligned, right of the left column; the left column ends at least 24 px above the bar; the chips are 8 px under the top buttons when those show; the report button reads '제보' on red; the card rows are compact (destination <= 34 px, 이어서 <= 32 px); above zoom 17 the turn arrow keeps its zoom-17 screen length; after the end the bar is the small pill again", fn: s181 },
+    { id: 'S235', name: "S235 a surface camera beside 백현지하도로 stays silent in the underpass even when Naver leaves the road name blank or names the underpass (v458, driver pressed '틀림' again 2026-12-27)", fn: s235 },
     { id: 'S204', name: "S204 driver recordings 2026-12-21 (v380): going north on 분당수서간도시고속화도로 into 백현지하도로 the surface rear camera #22313 (60, on the side road where Naver's check turned right) is not given — the same route named 분당수서로 (on the surface) still gets it; a route that leaves the 양재대로 60 section before its end camera never opens the section (no card, no '구간단속 시작'), a reroute off the section road closes it at once, and a route that dodges onto a side road and rejoins before the end camera keeps it open", fn: s204 },
     { id: 'S203', name: "S203 cameras the Naver app alerts but route-section names or level flags used to drop (v365, Seoul tour 2026-12-17, emulator badges vs our route list): (a) a surface camera standing BEFORE an underpass entry guide is kept (남부순환로 50, entry 39 m ahead), one after the guide is still dropped; (b) a camera whose road is the route section itself and is an underground road is kept after the entry (서부간선지하도로 80); (c) on a stretch with no section name a bridge-level signal camera on the route line (<= 6 m, same direction) is kept (여의동로 50), 10 m to the side it is dropped; (d) within 80 m after a section that starts at a viaduct entry guide a camera of the previous road is not dropped for its name (한남대로 60, 10.5 m to the side), 130 m after it is, and so is one after a section start with no entry guide; (e) a slow signal camera 25 m before the end of a fast-road section whose next section is the camera's road is kept (사가정로 50 after the 동부간선도로 exit), 300 m before the end or with another road name it is dropped", fn: s203 },
     { id: 'S218', name: "S218 small sign boards keep their text inside, and far small boards are there as on Naver (v442, driver 2026-12-26 marked two cards in red — 목동교: Naver has four small far boards on the gantry and one big board, the app had one wide board with its text spilling; 성수대교남단: the two small boards over the ramp were missing): 목동교 shows five boards '양화대교 | 국회의사당 영등포구청 | 성산대교 | 서부간선도로 성산대교 | ① 서부간선도로 안양' (since v456 also the going-side one '서부간선도로 성산대교 ↗' once more, large, above the gantry), 성수대교남단 four with road numbers 51 · 88, 중랑교 '구리 ↗' no longer has its text on the arrow — every board's text, badge and arrow stay inside the board", fn: s218 },
@@ -10431,6 +10432,44 @@
       b.cleared && b.rec && b.closed && b.stopped &&
       c.how === 'audio' && /^\(녹음 [\d.]+초\)$/.test(c.text || '') && c.audio && c.posted >= 1 &&
       d.sheet && !d.rec && /녹음하지 않아요/.test(d.note) && !d.redo;
+    return { pass: !!ok, detail: JSON.stringify(r) };
+  }
+
+  // S235 (v458, 운전자 2026-12-27 12:00 '틀림' — v380 으로 고친 #22313 이 또 떴다): 네이버는 백현지하도로에 구간 이름을 비우거나 '백현지하도로'로 준다.
+  //   (n) 북행, 이름 빔(다음 이름은 4.6km 뒤 '분당수서간도시고속화도로'): 지상 옆길 60 후면단속 #22313 이 뜨지 않는다
+  //   (nc) 대조: 같은 경로에서 도시고속도로 진입 안내를 빼면 뜬다 (지상 분당수서로로 가는 차는 받는다)
+  //   (nx) 대조: 카메라 뒤 300m 에 나가는 안내가 있으면 뜬다
+  //   (s) 남행, 이름 '백현지하도로': #22322 가 뜨지 않는다 (네이버 투어 t1216c_02 배지 없음) · (sc) 대조: 이름을 '분당수서로'로, 진입 안내를 빼면 뜬다
+  async function s235() {
+    const t = T(), r = {};
+    const N = { lat: 37.3719, lng: 127.10443 }, S = { lat: 37.37226, lng: 127.10391 };
+    const run = async (file, cam, edit) => {
+      await resetApp(); softReset();
+      const fx = await (await realFetch(harnessDir + 'fixtures/' + file, { cache: 'no-store' })).json();
+      const P = fx.path.map((x) => ({ lat: x[1], lng: x[0] })), cum = [0];
+      for (let k = 1; k < P.length; k++) cum.push(cum[k - 1] + hav(P[k - 1], P[k]));
+      const total = cum[cum.length - 1], z = P[P.length - 1];
+      let sc = 0, bd = 1e9;
+      const R = { route: fx, P, cum, total, dest: { name: '시험', addr: '', lat: z.lat, lng: z.lng } };
+      for (let s = 0; s < total; s += 2) { const d = hav(pointAt(R, s).p, cam); if (d < bd) { bd = d; sc = s; } }
+      if (edit) edit(fx, cum, sc);
+      await planAndStart(R);
+      const o = { hit: false, near: Math.round(bd) };
+      try {
+        for (let s = Math.max(0, sc - 1000); s <= Math.min(total - 20, sc + 100); s += 10) {
+          const q = pointAt(R, s); feed(q.p, 77 / 3.6, q.h, { dt: 450 });
+          const tg = t.camState.target; if (tg && sameCam(tg.c, cam)) o.hit = true;
+        }
+      } finally { t.endNav(); }
+      return o;
+    };
+    await waitFor(() => t.cams.loaded, 10000, 100);
+    r.n = await run('route-baekhyeon-n-gap.json', N);
+    r.nc = await run('route-baekhyeon-n-gap.json', N, (fx) => { fx.guide = fx.guide.filter((g) => g.t !== 59); });
+    r.nx = await run('route-baekhyeon-n-gap.json', N, (fx, cum, sc) => { const i = cum.findIndex((x) => x > sc + 300); fx.guide.push({ i, t: 69, s: '도시고속도로 출구', d: 300, ms: 9000 }); fx.guide.sort((a, b) => a.i - b.i); });
+    r.s = await run('route-baekhyeon-s.json', S);
+    r.sc = await run('route-baekhyeon-s.json', S, (fx) => { fx.guide = fx.guide.filter((g) => g.t !== 56); fx.sections.forEach((x) => { x.name = '분당수서로'; }); });
+    const ok = !r.n.hit && r.nc.hit && r.nx.hit && !r.s.hit && r.sc.hit;
     return { pass: !!ok, detail: JSON.stringify(r) };
   }
 

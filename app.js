@@ -84,7 +84,7 @@
   const authHeaders = (h) => (isOp() ? Object.assign({ Authorization: 'Bearer ' + adminToken() }, h) : h);
 
   // ---------- 운영 모니터링: 접속·오류를 길안내 서버에 짧게 남긴다 (위치는 보내지 않음) ----------
-  const APP_VERSION = '2026.11.16-457'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
+  const APP_VERSION = '2026.11.16-458'; // 배포 때 index.html 의 app.js?v=·icons.js?v= 와 version.json 도 같이 올린다
   // ---------- 아이콘 고르기 (2026-11-14 요청: 아이콘을 목록으로 보고 바꾸고 관리 — 내부 관리 페이지 tools/icons.html) ----------
   // 칸(slot) → img/ai/ 의 그림 파일. 기본은 저장소의 img/ai/picks.js(window.TNC_PICKS), 이 브라우저에서 고른 것은 localStorage
   // 'tnc.iconPick' 이 덮는다('-' 는 앱에 그려 둔 기본 그림). 칸: 안내 아이콘 이름(s, l, inr, tunnel …), 주의 표지 sign_<종류>
@@ -3931,6 +3931,33 @@
     if ((lv & 12) && !sep && (hwLv || noSignalRoad(rn || rnGap)) && surfaceCam(c)) return false;
     return true;
   }
+  // v458 (운전자 2026-12-27 12:00 '틀림', #22313 분당수서로 60 후면단속 — 2026-12-21 에도 누름): 백현지하도로로 내려가는 길에서 바로 옆 지상 카메라가 또 떴다.
+  //   v380 은 그 자리 구간 이름이 '분당수서간도시고속화도로'일 때만 뺐는데, 네이버는 같은 길에 '백현지하도로'를 주기도 하고(짧은 경로) 이름을 비우기도 한다
+  //   (긴 경로는 주요 구간 몇 개만 이름을 준다). 진입 안내(56)도 없다.
+  //   (가) 구간 이름이 지하도로·지하차도·터널(층 4) · 고가(층 8)이면 그 길 안이다 — 이름 경계가 거칠어 양 끝 80m 안은 전처럼 둔다
+  //   (나) 이름이 비어 있으면: 바로 앞 안내가 '도시고속도로 진입'이고 500m 넘게 지났으며(연결로에는 신호가 있다), 다음 이름이 신호 없는 빠른 길인데 그때까지
+  //        꺾거나 나가는 안내가 없으면 그 빠른 길 본선 위다
+  function besideOwnLevel(c, idx, at, rn) {
+    const lv = c.lv | 0, secs = nav.route && nav.route.sections;
+    if (!(lv & 12) || !secs || !nav.cum || !surfaceCam(c) || sideGuideNear(at)) return false;
+    const last = nav.cum.length - 1, m = (k) => nav.cum[Math.min(k, last)];
+    if (rn) {
+      if (!((lv & 4) && /지하도로|지하차도|터널/.test(rn)) && !((lv & 8) && /고가/.test(rn))) return false;
+      const cur = secs.find((s) => idx >= s.i && idx <= s.i + Math.max(1, s.n) - 1);
+      return !!cur && !sameCamRoad(rn, c) && at - m(cur.i) > SEC_EDGE && m(cur.i + Math.max(1, cur.n) - 1) - at > SEC_EDGE;
+    }
+    let next = null;
+    for (const s of secs) if (s.i > idx && (!next || s.i < next.i)) next = s;
+    if (!next || !noSignalRoad(next.name)) return false;
+    let prev = null;
+    for (const g of nav.guides || []) {
+      if (GRADE_SEP.has(g.t)) continue;
+      const x = m(g.i);
+      if (x > at && x < m(next.i) - 5) return false;
+      if (x <= at && (!prev || x >= m(prev.i))) prev = g;
+    }
+    return !!prev && CITY_IN.has(prev.t) && at - m(prev.i) > 500;
+  }
   const OWN_LEVEL_ROAD = /지하도로|지하차도|터널|고가/;
   const SIDE_GUIDES = new Set([63, 65, 72, 74]);   // 고가 옆길 · 지하차도 옆길
   function sideGuideNear(at) {
@@ -4212,6 +4239,7 @@
     //   지났고, 차로 위 점이 경로선 6m 안이고 찍는 방향이 20° 안이면 구간 이름을 빠른 길로 보지 않는다 (v365 (마) 와 같은 까닭)
     const rnLv = exitPast || entryConn ? '' : rn;
     if (!camLevelOk(c, at, rnLv, hwHere || fastCam, rn ? '' : routeRoadBetween(i), near, bearing(a, b), hwHere)) return null;                // 지하차도·고가로 넘어가는 곳의 지상 카메라 등
+    if (besideOwnLevel(c, i, at, rn)) return null;   // v458: 지하도로 · 도시고속도로 본선을 지나는 중의 지상 카메라
     // 찍는 방향이 이 자리 경로 방향과 50° 안. 교차로에서 꺾는 곳이면 들어오는 쪽(30m 전)·나가는 쪽(30m 뒤) 방향도 본다
     // (가락시장역교차로에서 좌회전: 들어오는 송파대로 북행 카메라). 설치장소 'A→B' 가 안내 문구로 갈리면 그게 먼저:
     // 반대면 빼고, 내 방향이라고 나오면 기하 판단과 달라도 알린다 (2026-11-14 하남 창우로 J2735, 11-15 가천대역 '복정역→성남시청')
