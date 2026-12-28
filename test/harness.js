@@ -1105,6 +1105,105 @@
     } finally { t.endNav(); await resetApp(); softReset(); }
     return { pass: !bad.length, detail: JSON.stringify({ bad, ...r }) };
   }
+  // S237 (v462, 운전자 2026-12-28 아침 — 대조 그림의 기장분기점 우리 카드에 빨간 글씨 '작게' · '분홍', 화살표가 '창원 · 김해' 판의 크고 하얀 ↗ 를 가리킴):
+  //   네이버 판 '창원 김해' 는 옆 판과 같은 글자 크기의 두 줄 + 오른쪽에 600 방패 + 구석에 작은 분홍 ↗. 우리 카드는 이름이 짧다고 글자가 커지고 방패가 빠지고 ↗ 가 하얗게 커졌다
+  //   (a) 그 판에 창원 / 김해 두 줄 (같은 세로줄), 600 은 이름 오른쪽  (b) 글자 크기가 옆 판 '기장' · '일광' 과 15% 안쪽
+  //   (c) ↗ 는 분홍(흰 테두리) 하나, 높이가 글자 크기의 1.3배 이하, 이름 아래 구석  (d) 판 칸은 네이버 자리 그대로, 옆 판과 겹치지 않는다
+  async function s237() {
+    const t = T(), r = {}, bad = [], qa = (x, e) => [...(e || document).querySelectorAll(x)], R = (e) => e.getBoundingClientRect();
+    try {
+      await waitFor(() => t.jdData.loaded, 15000);
+      await showJx('route-gijang-ic.json', "기장IC에서 '기장, 일광'", 450); await sleep(120);
+      const im = document.querySelector('#juncSvg img.jv-day'), pic = R(document.querySelector('#juncSvg'));
+      r.pic = im && /jxs_gjx1_/.test(im.getAttribute('src')); if (!r.pic) bad.push('pic');
+      const B = qa('#juncCard .jc-label.jx-board').filter((e) => R(e).width > 0 && e.innerHTML), txt = (e) => qa('svg.jx-diag text', e).map((x) => x.textContent).join(' ');
+      const g = B.find((e) => /창원/.test(txt(e))), h = B.find((e) => /기장/.test(txt(e))); r.boards = B.map(txt); if (!g || !h || B.length !== 2) bad.push('boards');
+      if (g && h) {
+        const w = (e, x) => qa('svg.jx-diag text', e).find((y) => y.textContent === x), px = (x) => +(parseFloat(x.getAttribute('font-size')) * x.getScreenCTM().a).toFixed(1);
+        const a = w(g, '창원'), b = w(g, '김해'), n = w(g, '600'), A = R(a), C = R(b), N = R(n);
+        r.names = [px(a), px(b)]; r.side = [px(w(h, '기장')), px(w(h, '일광'))];
+        if (Math.abs(A.left - C.left) > 2 || C.top < A.top + A.height * 0.7) bad.push('two rows');
+        if (N.left < A.right) bad.push('shield side');
+        if (r.names.some((v) => Math.abs(v / r.side[0] - 1) > 0.15)) bad.push('text size');
+        const pink = qa('svg.jx-diag path', g).filter((x) => x.getAttribute('fill') === '#fb98be'); r.pink = pink.length;
+        const K = pink.length === 1 ? R(pink[0]) : null; r.arrow = K && [+K.width.toFixed(1), +K.height.toFixed(1)];
+        if (!K || K.height > 1.3 * r.names[0] || K.top < A.bottom - 1 || K.left < A.right - 1 || pink[0].getAttribute('stroke') !== '#fff') bad.push('arrow');
+        if (qa('svg.jx-diag path', g).some((x) => x !== pink[0] && R(x).height > 1.3 * r.names[0])) bad.push('big arrow');   // 큰 하얀 화살표가 남아 있지 않다
+        const G = R(g), H = R(h); r.box = [(G.left - pic.left) / pic.width, (G.right - pic.left) / pic.width].map((v) => +v.toFixed(3));
+        if (Math.abs(r.box[0] - 0.624) > 0.01 || Math.abs(r.box[1] - 0.839) > 0.01 || H.right > G.left + 5) bad.push('box');
+      }
+    } finally { t.endNav(); await resetApp(); softReset(); }
+    return { pass: !bad.length, detail: JSON.stringify({ bad, ...r }) };
+  }
+  // S238 (v462, 위와 같은 표시에서): 네이버는 판의 화살표를 그 길의 안내선 색으로 칠한다 — 분홍 안내선 쪽 판의 화살표는 분홍(흰 테두리), 앞에서 다시 갈리는 두 색 길은 반씩.
+  //   우리는 모두 하얗게 그렸다. 판 깃발 pk(분홍) · pg(왼쪽 초록 · 오른쪽 분홍)를 가진 줄마다 그 카드를 띄워
+  //   (a) 깃발이 있는 판의 화살표가 그 색이고 흰 테두리  (b) 화살표가 글자보다 크지 않다 (네이버처럼 작게)  (c) 깃발이 없는 판에는 색 화살표가 없다  (d) 판 안의 것이 판 안에 든다
+  async function s238() {
+    const t = T(), r = { n: 0 }, bad = [], qa = (x, e) => [...(e || document).querySelectorAll(x)], R = (e) => e.getBoundingClientRect();
+    const fl = (v, k) => !!v && typeof v[3] === 'string' && (' ' + v[3] + ' ').indexOf(' ' + k + ' ') >= 0;
+    try {
+      await waitFor(() => t.jdData.loaded, 15000);
+      const TX = (await (await realFetch(harnessDir + 'fixtures/jx-guide-texts.json', { cache: 'no-store' })).json()).s;
+      for (const row of t.JX_SPOT.filter((c) => c.gp && c.br[0].sign && [c.br[0].sign.l, c.br[0].sign.r].some((v) => fl(v, 'pk') || fl(v, 'pg')))) {
+        const id = row.br[0].pic.slice(4), want = ['l', 'r'].map((k) => (fl(row.br[0].sign[k], 'pk') ? 'pk' : fl(row.br[0].sign[k], 'pg') ? 'pg' : ''));
+        const ok1 = await showJxRow(row, TX[id], id); if (ok1) { bad.push(row.id + ':' + ok1); continue; }
+        r.n++;
+        // 큰 판 둘을 왼쪽부터 (한 장이면 그 깃발이 있는 쪽). 굽은 화살표('r')는 모양이 달라 색만 본다
+        const E = [document.querySelector('#juncLabel'), document.querySelector('#juncLabel2')].filter((e) => e && R(e).width > 0 && e.innerHTML).sort((a, b) => R(a).left - R(b).left), why = [];
+        E.forEach((e, k) => {
+          const A = qa('.sg-arrow svg', e), c = A.filter((x) => /#fb98be|#12b36c/.test(x.outerHTML)), w = E.length === 1 ? want[0] || want[1] : want[k];
+          if (!w) { if (c.length) why.push('색 화살표가 더 있다'); return; }
+          const fs = parseFloat(getComputedStyle(e.querySelector('.sg-row b')).fontSize), ac = c.filter((x) => x.classList.contains('sg-ac'));
+          if (!A.length || c.length !== A.length || c.some((x) => x.outerHTML.indexOf('#fb98be') < 0 || (x.outerHTML.indexOf('#12b36c') >= 0) !== (w === 'pg'))) why.push(w + ' 색 ' + c.length + '/' + A.length);
+          if (ac.some((x) => !qa('path', x).some((y) => y.getAttribute('stroke') === '#fff'))) why.push('테두리');
+          if (ac.some((x) => R(x).height > fs * 1.15)) why.push('크다 ' + R(ac[0]).height.toFixed(1) + '/' + fs);
+          if (!jxInside(e)) why.push('넘침');
+        });
+        if (why.length) bad.push(row.id + ':' + why.join(' · '));
+      }
+      if (r.n < 57) bad.push('rows');   // 판에 색 화살표가 있는 줄 (2026-12-28 쉰일곱)
+    } finally { t.endNav(); await resetApp(); softReset(); }
+    return { pass: !bad.length, detail: JSON.stringify({ bad, ...r }) };
+  }
+  // S239 (v462, 운전자 2026-12-27 '더 키우기' — "가는 쪽 판 글자를 지금 차 화면 기준으로 더 키울까요?" 의 답): 차 화면(1010×809)은 같은 px 가 20% 작게 보여 가는 쪽 판 글자를 10.8px 이상으로.
+  //   (a) 깃발 gb 를 가진 줄 전부: 가는 쪽 판은 카드에 하나, 글자 10.8px 이상, 판 안의 것이 판 안 · 판은 그림 칸 안, 다른 판과 이름 띠의 글 · 번호 · 화살표를 덮지 않고, 다른 판 위에 흐리지 않게
+  //   (b) 그 카드에서 안 가는 쪽 판의 글자가 가는 쪽의 1.25배를 넘지 않는다 — 네이버는 한 문형의 판 글자가 모두 같은 크기인데, 우리는 이름이 짧은 판만 커져 안 가는 쪽이 더 눈에 띄었다 (가양대교북단 '일산' 18px · '가양대교' 10px)
+  //       깃발 kNN(글자 배율 위 끝)을 가진 다른 줄도 — 그 판 글자가 18px × NN% 이하
+  //       예외: 네이버도 크게 그린 파란 길 이름 판 둘 (대서JC '통일로' · 서울교 '여의대로')
+  async function s239() {
+    const t = T(), r = { gb: 0, k: 0 }, bad = [], qa = (x, e) => [...(e || document).querySelectorAll(x)], R = (e) => e.getBoundingClientRect(), vis = (e) => R(e).width > 0 && R(e).height > 0;
+    const S231 = ['ysy1', 'nsp1', 'agc1', 'gbo1', 'jrg1', 'yhg1', 'jaj1', 'sdi1', 'tc2', 'gyq1', 'mr22', 'mr23', 'mr21', 'ghj2', 'md1'], ROAD = ['ds1', 'ysy1'];
+    const vals = (c) => { const b = c.br[0], v = []; if (b.sign) v.push(b.sign.l, b.sign.r); for (const k of ['xb', 'xb1']) for (const x of b[k] || c[k] || []) v.push(x[1]); return v.filter(Boolean); };
+    const fl = (v, re) => typeof v[3] === 'string' && (' ' + v[3] + ' ').match(re);
+    const hit = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+    try {
+      await waitFor(() => t.jdData.loaded, 15000);
+      const TX = (await (await realFetch(harnessDir + 'fixtures/jx-guide-texts.json', { cache: 'no-store' })).json()).s;
+      const rows = t.JX_SPOT.filter((c) => c.gp && c.br[0]);
+      r.all = rows.filter((c) => vals(c).some((v) => fl(v, / gb /))).length;
+      for (const row of rows) {
+        const id = row.br[0].pic.slice(4), V = vals(row), gb = V.some((v) => fl(v, / gb /)), kx = V.map((v) => fl(v, / k(\d\d) /)).filter(Boolean).map((m) => +m[1]);
+        if ((!gb && !kx.length) || S231.indexOf(id) >= 0) continue;
+        const e1 = await showJxRow(row, TX[id], id); if (e1) { bad.push(row.id + ':' + e1); continue; }
+        const why = [], B = qa('#juncCard .jc-label.jx-board').filter((e) => vis(e) && e.innerHTML), G = B.filter((e) => e.classList.contains('jx-gb'));
+        if (kx.length) { r.k++; for (const e of B) if (e.dataset.kx && jxTextPx(e) > 19.1 * e.dataset.kx / 100) why.push('위 끝 ' + jxTextPx(e)); if (!B.some((e) => e.dataset.kx)) why.push('kNN 없음'); }
+        if (gb) {
+          r.gb++; if (G.length !== 1) { bad.push(row.id + ':gb ' + G.length); continue; }
+          const g = G[0], b = R(g), p = R(document.querySelector('#juncSvg')), f = jxTextPx(g);
+          if (!(f >= 10.8)) why.push('작다 ' + f);
+          if (!jxInside(g)) why.push('넘침');
+          if (b.left < p.left - 0.5 || b.right > p.right + 0.5 || b.top < p.top - 0.5 || b.bottom > p.bottom + 0.5) why.push('그림 밖');
+          const ob = B.filter((e) => e !== g).flatMap((e) => qa('.sg-row b, .sg-arrow svg, .sg-road, .sg-shield, .sg-ln, svg.jx-diag text, svg.jx-diag path', e)).concat(qa('#juncSvg .jx-tab')).filter((e) => vis(e) && hit(R(e), b));
+          if (ob.length) why.push('덮음 ' + ob.map((e) => { const q = R(e); return (e.textContent.trim().slice(0, 10) || e.tagName) + ' ' + (Math.min(q.right, b.right) - Math.max(q.left, b.left)).toFixed(1) + '×' + (Math.min(q.bottom, b.bottom) - Math.max(q.top, b.top)).toFixed(1); }).join(','));
+          if (getComputedStyle(g).zIndex !== '3' || [...g.children].some((c) => +getComputedStyle(c).opacity !== 1)) why.push('흐림');
+          const o = Math.max(0, ...B.filter((e) => e !== g && e.querySelector('.sg-row b')).map(jxTextPx)); if (ROAD.indexOf(id) < 0 && o > f * 1.25) why.push('안 가는 쪽이 크다 ' + o + '/' + f);
+        }
+        if (why.length) bad.push(row.id + ':' + why.join(' · '));
+      }
+      if (r.gb + S231.length !== r.all) bad.push('gb 줄 수');
+    } finally { t.endNav(); await resetApp(); softReset(); }
+    return { pass: !bad.length, detail: JSON.stringify({ bad, ...r }) };
+  }
   // S231 (v453, 운전자 2026-12-27 '가는 쪽 판 키우기' — 판을 네이버 자리 · 크기대로 맞추니, 네이버가 멀리 작게 그린 판은 가는 쪽 이름이 4.5~7.9px 로 읽기 어려웠다):
   //   열 곳의 가는 쪽 판(app.js 판 깃발 gb → .jx-gb)만 네이버보다 크게. 가는 쪽 판은 카드에 하나, 글자 8.6px 이상, 판 안의 것이 판 안에 들고 판은 그림 칸 안,
   //   다른 판 · 이름 띠의 글 · 번호 · 화살표를 덮지 않고(옆 판의 빈 가장자리만 덮는다) 다른 판 위에 그려지며 흐리게 하지 않는다. 가는 쪽이 아닌 판의 칸은 네이버 그대로
@@ -1112,10 +1211,12 @@
   //   양화교교차로 지나 '김포공항, 행주대교' 7.9 → 9.4px
   //   v456 하나 더 (운전자 2026-12-27 '올려서 키우기'): 목동교 '서부간선도로, 성산대교' — 가는 쪽 판은 문형의 넷째 작은 판(3.4px)이라 제자리에서는 옆 판을 덮어야 커진다.
   //   문형 위에 큰 판으로 올렸다 (10.1px). 문형의 작은 판 넷은 네이버 그대로 — 올린 판은 그 판들보다 위에 있고 하나도 가리지 않는다 (목록 여섯째 값 'up')
+  //   v462 (운전자 2026-12-27 '더 키우기'): 차 화면은 같은 px 가 20% 작게 보여 가는 쪽 판 글자의 아래 끝을 8.6 → 10.8px 로. 키운 판 전부는 S239 가 본다.
+  //   성수대교남단은 판이 그림 끝이라 못 넓혀 그림 판 (이름 두 줄 + 아래 줄에 61 · 작은 분홍 ↗)
   async function s231() {
     const t = T(), r = {}, bad = [], q = (x) => document.querySelector(x), qa = (x) => [...document.querySelectorAll(x)];
     const R = (e) => e.getBoundingClientRect(), vis = (e) => !!e && e.getClientRects().length > 0 && R(e).width > 0;
-    const names = (e) => [...e.querySelectorAll('.sg-row b')].map((b) => b.textContent.replace(/ /g, '')).join('');
+    const names = (e) => [...e.querySelectorAll('.sg-row b, svg.jx-diag text')].map((b) => b.textContent.replace(/ /g, '')).join('');
     const fs = (e) => +parseFloat(getComputedStyle(e).fontSize).toFixed(1);
     const inside = (e) => { const b = R(e); return [...e.children].every((c) => { const p = R(c); return !p.width || !p.height || (p.left >= b.left - 0.5 && p.right <= b.right + 0.5 && p.top >= b.top - 0.5 && p.bottom <= b.bottom + 0.5); }) && e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1; };
     const hit = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
@@ -1126,7 +1227,7 @@
       ['jaj1', 'route-jangan-straight.json', '장안지하차도에서 직진', '용마산길장안교'], ['sdi1', 'route-seongsan-n-ilsan.json', "성산대교북단에서 '강변북로(일산)'", '강변북로(일산)'],
       ['tc2', 'route-tancheon-ic-s.json', "탄천IC에서 '용인, 한국잡월드, 분당구청'", '용인한국잡월드분당구청'], ['gyq1', 'route-gayang-n-olympic.json', "가양대교북단에서 '올림픽대로, 가양대교'", '올림픽대로가양대교'],
       ['mr22', 'route-seongsu-bridge-n2.json', "용비교, 강변북로(천호대교)'", '한남대교용비교강변북로(천호대교)', 135], ['mr23', 'route-seongsu-bridge-n.json', "용비교, 강변북로(천호대교)'", '한남대교용비교강변북로(천호대교)', 135],
-      ['mr21', 'route-seongsu-bridge-n.json', "'동부간선도로, 성수대교'", '동부간선도로성수대교', 38], ['ghj2', 'route-yanghwagyo-gimpo-haengju.json', "'김포공항, 행주대교' 방면", '김포공항행주대교'],
+      ['mr21', 'route-seongsu-bridge-n.json', "'동부간선도로, 성수대교'", '동부간선도로성수대교61', 38], ['ghj2', 'route-yanghwagyo-gimpo-haengju.json', "'김포공항, 행주대교' 방면", '김포공항행주대교'],
       ['md1', 'route-mokdonggyo-seobu.json', "목동교에서 '서부간선도로, 성산대교'", '서부간선도로성산대교', 100, 'up']];
     try {
       await waitFor(() => t.jdData.loaded, 15000);
@@ -1138,7 +1239,7 @@
         o.n = G.length;
         if (G.length === 1) {
           const g = G[0], b = R(g), p = R(pic);
-          o.txt = names(g); o.fs = fs(g.querySelector('.sg-row b')); o.in = inside(g);
+          o.txt = names(g); o.fs = jxTextPx(g); o.in = inside(g);
           o.pic = b.left >= p.left - 0.5 && b.right <= p.right + 0.5 && b.top >= p.top - 0.5 && b.bottom <= p.bottom + 0.5;
           o.cover = B.filter((e) => e !== g).flatMap((e) => [...e.querySelectorAll('.sg-row b, .sg-arrow svg, .sg-road, .sg-shield, .sg-ln, svg.jx-diag')]).concat(qa('#juncSvg .jx-tab')).filter((e) => vis(e) && hit(R(e), b)).map((e) => e.textContent.trim().slice(0, 10) || e.tagName);
           o.z = getComputedStyle(g).zIndex; o.dim = Math.min(...[...g.children].map((c) => +getComputedStyle(c).opacity));
@@ -1146,12 +1247,9 @@
           // 'up': 올린 판은 남는 판(문형의 작은 판) 모두보다 위에 있고 어느 판과도 겹치지 않는다 — 같은 글의 작은 판이 문형에 그대로 있다
           if (up) { const X = qa('#juncCard .jx-xb').filter(vis); o.up = X.length > 0 && X.every((e) => b.bottom <= R(e).top + 0.5) && B.every((e) => e === g || !hit(R(e), b)) && X.some((e) => names(e) === want); }
         }
-        const ok = o.shown && o.n === 1 && o.txt === want && o.fs >= 8.6 && o.in && o.pic && !o.cover.length && o.z === '3' && o.dim === 1 && (!up || o.up === true);
+        const ok = o.shown && o.n === 1 && o.txt === want && o.fs >= 10.8 && o.in && o.pic && !o.cover.length && o.z === '3' && o.dim === 1 && (!up || o.up === true);
         r[id] = ok ? 'ok ' + o.fs : o; if (!ok) bad.push(id);
       }
-      // 깃발 gb 는 이 열다섯 곳의 가는 쪽 판에만
-      const src = await (await fetch(new URL('../app.js', location.href), { cache: 'no-store' })).text();
-      r.gb = (src.match(/, '(?:[a-z]+ )*gb'\]/g) || []).length; if (r.gb !== L.length) bad.push('gb');
     } finally { t.endNav(); await resetApp(); softReset(); }
     return { pass: !bad.length, detail: JSON.stringify({ bad, ...r }) };
   }
@@ -1397,7 +1495,7 @@
   async function s220() {
     const t = T(), r = {}, q = (x) => document.querySelector(x);
     const L = [['mr18', 'route-pangyo-ic-3way.json', "'분당, 판교, 수지'", 5, ['분당판교수지', '대전신갈분기점'], '47판교', 'b'], ['mr19', 'route-pangyo-ic-suji.json', "'분당, 판교, 수지'", 5, ['분당판교수지', '대전신갈분기점'], '47판교', ''],
-      ['mr20', 'route-seongsu-jc.json', "'한강대교, 영동대교'", 4, ['왕십리역내부순환로동부간선도로', '한강대교영동대교'], '', 'b'], ['mr21', 'route-seongsu-bridge-n.json', "'동부간선도로, 성수대교'", 5, ['김포공항 반포대교한남대교 동호대교', '동부간선도로성수대교'], '', 'p', ['구룡터널도산공원']],
+      ['mr20', 'route-seongsu-jc.json', "'한강대교, 영동대교'", 4, ['왕십리역내부순환로동부간선도로', '한강대교영동대교'], '', 'b'], ['mr21', 'route-seongsu-bridge-n.json', "'동부간선도로, 성수대교'", 5, ['', '김포공항 반포대교한남대교 동호대교'], '', 'p', ['구룡터널도산공원', '동부간선도로성수대교61']],
       ['mr22', 'route-seongsu-bridge-n2.json', "용비교, 강변북로(천호대교)'", 6, ['동부간선도로성수대교', '한남대교용비교강변북로(천호대교)'], '', 'b'], ['mr23', 'route-seongsu-bridge-n.json', "용비교, 강변북로(천호대교)'", 6, ['동부간선도로성수대교', '한남대교용비교강변북로(천호대교)'], '', 'b'],
       ['mr24', 'route-banpo-hannam.json', "'시청, 반포대교'", 5, ['시청반포대교', '국립현충원동작대교'], '', 'p', ['김포공항여의상류IC']], ['mr25', 'route-yeouiha-ic.json', '양화대교(북쪽)', 6, ['', '종합운동장영등포로타리여의도(국회의사당)당산역 환승정류장제설수방장비보관소(일반차량 진입금지)'], '', 'p'],
       ['mr26', 'route-banpo-hannam.json', "'부산, 압구정역, 한강공원(잠원)'", 2, ['', '141부산압구정역강남대로한남대교한강공원(잠원)'], '', 'b'], ['mr27', 'route-bundang-suseo.json', "'분당, 수서IC, 강남경찰서'", 6, ['강일IC종합운동장', '강남경찰서코엑스'], '', 'p', ['분당수서IC']],
@@ -4116,7 +4214,10 @@
     { id: 'S214', name: "S214 a place's picture shows only at the guide it was drawn for (v438, driver 2026-12-26 '모든 분기점이나 알려주는 그림이 맞는지도 대조해줘야 해'): checked against 63,000 Naver frames from the tours — ten pictures were showing at another guide of the same spot, with the wrong lanes painted. 반포대교북단 '과천, 반포대교' side road shows jxs_gbo1 but '안양, 과천' at the same spot does not (v441: it shows its own jxs_agc1); 목동 with '목동아파트' left turn right after does not show jxs_mda1 (v441: its own jxs_mda2); 판교분기점 mainline exit keeps jxs_1020 and the new '일산, 평촌' left branch shows jxs_pgl1 with both number tabs", fn: s214 },
     { id: 'S215', name: "S215 seven places on the driver's own roads show the picture traced from Naver at that place (v439, driver 2026-12-26 '35곳부터 그려 줘'): 양재IC ×2, 서용인분기점 ×2, 하남IC ×2, 기흥IC — day and night picture in Naver's lane colour, lane names, both sign boards, exit-number tab, road-number badges upright; 양재IC's 양재-lane picture is not used when the route goes on to 과천", fn: s215 },
     { id: 'S219', name: "S219 the nine other places on the driver's own roads and 송파IC '송파' show the picture traced from Naver at that place (v443, driver 2026-12-26 '지금 돌려'): 성남IC, 판교IC, 팔당대교IC, 하남IC, 하남분기점 ×2, 신갈분기점, 평촌IC, 여수사거리 — day and night picture in Naver's lane colour, lane names, sign boards (drawn arrow boards, two small extra boards, four ↓), exit tabs; 송파IC has no picture when the route does not go on to 위례", fn: s219 },
-    { id: 'S231', name: "S231 the going-side board is enlarged where Naver draws it tiny (v453, driver 2026-12-27 '가는 쪽 판 키우기': boards follow Naver's position and size, so far-away boards left the going-side name at 4.5–7.9 px): at fifteen places (서울교 · 녹사평역 · 탄천IC · 양화대교북단 · 성산대교북단 · 장안지하차도 · 중랑교 · 가양대교북단 · 반포 고가 옆길 둘, since v454 성수대교북단 둘 · 성수대교남단 · 양화교 '김포공항, 행주대교', and since v456 목동교, where the board is raised above the gantry because it cannot grow in its place) only the going-side board (sign flag gb) is larger than Naver's — exactly one per card, text at least 8.6 px, nothing spills out of it, it stays inside the picture, covers no text, number or arrow of the other boards and plates, is drawn above them and is not dimmed; the other boards keep Naver's size", fn: s231 },
+    { id: 'S231', name: "S231 the going-side board is enlarged where Naver draws it tiny (v453, driver 2026-12-27 '가는 쪽 판 키우기': boards follow Naver's position and size, so far-away boards left the going-side name at 4.5–7.9 px): at fifteen places (서울교 · 녹사평역 · 탄천IC · 양화대교북단 · 성산대교북단 · 장안지하차도 · 중랑교 · 가양대교북단 · 반포 고가 옆길 둘, since v454 성수대교북단 둘 · 성수대교남단 · 양화교 '김포공항, 행주대교', and since v456 목동교, where the board is raised above the gantry because it cannot grow in its place) only the going-side board (sign flag gb) is larger than Naver's — exactly one per card, text at least 10.8 px (8.6 until v462), nothing spills out of it, it stays inside the picture, covers no text, number or arrow of the other boards and plates, is drawn above them and is not dimmed; the other boards keep Naver's size", fn: s231 },
+    { id: 'S237', name: "S237 기장분기점 as the driver marked it (v462, driver 2026-12-28 wrote '작게' and '분홍' in red on our card, pointing at the big white arrow of the '창원 · 김해' board): two stacked names as large as the neighbour board's '기장' · '일광', the 600 shield to their right, one small pink arrow with a white outline in the corner, the board on Naver's place", fn: s237 },
+    { id: 'S238', name: "S238 board arrows in the colour of the guide line (v462, same mark): every place whose board carries flag pk (pink) or pg (half green, half pink) shows its arrow in that colour with a white outline, no taller than the text, inside the board, and no other board on the card has a coloured arrow", fn: s238 },
+    { id: 'S239', name: "S239 every enlarged going-side board is readable on the car's screen (v462, driver 2026-12-27 '더 키우기'): text at least 10.8 px, one per card, inside the picture, nothing spills out, covers no text, number or arrow of other boards and plates, not dimmed; the board of the way not taken is not larger than 1.25 times the going one (capped by flag kNN), except the two blue road-name boards Naver draws large too", fn: s239 },
     { id: 'S230', name: "S230 the recording's look in the real app (v452, driver 2026-12-26 sent a screen recording '이런느낌의 UI 가능?', then '내가 말한거 반영을 안한건가..?'): settings pick lists are sliding segmented buttons that still drive the select and its onchange (night map, route option) and follow the moon button, accent colour green/blue is remembered, pill switch with a glass thumb while pressed, − / + stepper, round sheets and map buttons; a hand-made day↔night change sweeps top to bottom but changes at once on the test page, while driving 20 km/h+, and when day/night stays the same", fn: s230 },
     { id: 'S232', name: "S232 the recording's look on the driving screen (v455, driver 2026-12-27 '바꿔 줘' to '길안내 중 화면의 아래 띠와 주행 정보 칸도 같은 느낌으로 바꿀까요?'): the bottom bar keeps its place and size (full-width row, 40 px, at the very bottom — v282) but is a glass bar (v455 drew it as a floating pill; v457 docked it again) with the current-road pill and a red pill 안내 종료 whose touch area is not the screen corner; the trip box keeps its place, size and translucency with rounder corners and an accent compass badge; guidance content (turn panel, route strip) keeps its own shape", fn: s232 },
     { id: 'S233', name: "S233 bottom bar docked again, bigger 안내 종료, waypoint pin and 경유지 넘어가기, Apple-like glass volume (v457, driver 2026-12-27 '경유 표시가 안보이고 다음 안내 누를 수 있게 해주고 안내 종료가 오른쪽 끝에 있어서 누르기가 쉽지 않네 주소를 조금 줄이던가 해주고 하단바는 전으로 붙이고 디자인은 그대로 살려 줘 … 음량 쪽 디자인도 리퀴드글래스 처럼 … 애플 느낌'): the bar is flush with the bottom and sides (no floating pill) and keeps its glass; 안내 종료 is at least 116x32, more than 28 px in from the right edge, pressable over the whole bar height; with a waypoint the map carries one 경유 pin and the bar an orange 경유지 넘어가기 that stays during junction time and, pressed, re-plans without the waypoint; the volume box is a card-less frosted capsule with a white fill and a speaker glyph that follows the level, same handling and text size; v461 (driver 2026-12-28 '현재 위치 폭 줄이고 왼쪽 조금 갭 더 늘려줘볼래'): the location pill is 400 px in the middle of the screen, at least 28 px from the text on its left, and the empty bar on both sides of it still opens the button tray", fn: s233 },
@@ -13852,6 +13953,38 @@
     t.juncState.key = ''; t.renderNav(); await sleep(60); t.renderNav();
     return g.s;
   }
+  // v462: 그림 줄(app.js JX_SPOT gp)의 자리를 그 방향으로 곧게 지나는 짧은 길을 만들어 그 카드를 띄운다 — 경로 파일 없이 줄의 자리 · 방향과 안내 글(fixtures/jx-guide-texts.json)만으로.
+  //   다음 안내에 묶인 줄(nx)은 그 글의 안내를 160 m 뒤에 하나 더. 앞 출구가 남은 동안의 그림(pre)은 안내 420 m 앞에서. 돌려주는 값: '' = 떴다, 아니면 까닭
+  const JX_REAL = { scx1: ['route-seocho-exit2.json', '서초IC에서', 420] };   // 앞 출구를 길 자료에서 찾는 곳은 실제 경로로
+  async function showJxRow(row, s, id) {
+    if (!s) return '안내 글이 없다 (fixtures/jx-guide-texts.json)';
+    const t = T(), c = { lat: row.at[0], lng: row.at[1] }, before = row.pre ? 420 : 100, lead = before + 140, n0 = lead / 20;
+    if (JX_REAL[id]) await showJx(...JX_REAL[id]);
+    else {
+      const P = []; for (let d = -lead; d <= 600; d += 20) P.push(dest(c, d < 0 ? row.h + 180 : row.h, Math.abs(d)));
+      const path = P.map((p) => [round6(p.lng), round6(p.lat)]), Q = path.map((x) => ({ lat: x[1], lng: x[0] })), cum = [0];
+      for (let k = 1; k < Q.length; k++) cum.push(cum[k - 1] + hav(Q[k - 1], Q[k]));
+      const guide = [{ i: n0, t: /왼쪽/.test(s) ? 4 : 5, s, d: lead, ms: lead * 60 }];
+      if (row.nx) guide.push({ i: n0 + 8, t: 5, s: row.nx[0] + ' 방면으로 오른쪽 방향', d: 160, ms: 9600 });
+      guide.push({ i: path.length - 1, t: 88, s: '목적지', d: row.nx ? 440 : 600, ms: 30000 });
+      const total = cum[cum.length - 1], fx = { option: 'trafast', distance: r0(total), duration: 60000, tollFare: 0, fuelPrice: 0, path, guide, sections: [{ i: 0, n: path.length - 1, name: '', speed: 60, cong: 1 }] };
+      const R = { route: fx, P: Q, cum, total, dest: { name: '시험', addr: '', lat: Q[Q.length - 1].lat, lng: Q[Q.length - 1].lng } };
+      await resetApp(); softReset(); await planAndStart(R);
+      for (let d = 0; d <= lead - before; d += 20) { const a = pointAt(R, d); feed(a.p, 20, a.h); }
+      t.juncState.key = ''; t.renderNav(); await sleep(60); t.renderNav();
+    }
+    await sleep(60);
+    const im = document.querySelector('#juncSvg img.jv-day'), card = document.querySelector('#juncCard');
+    if (card.hidden || !card.getClientRects().length) return '카드가 안 뜸';
+    return im && im.getAttribute('src').indexOf('/jxs_' + id + '_') >= 0 ? '' : '다른 그림 ' + (im ? im.getAttribute('src').replace(/^.*\/|_day.*$/g, '') : '');
+  }
+  // 판의 이름 글자 크기 (화면 px): 글 판은 첫 이름의 글자 크기, 그림 판(JX_DIAG)은 한글 이름 가운데 가장 작은 것
+  function jxTextPx(e) {
+    const b = e.querySelector('.sg-row b'); if (b) return +parseFloat(getComputedStyle(b).fontSize).toFixed(1);
+    const v = [...e.querySelectorAll('svg.jx-diag text')].filter((x) => /[가-힣]/.test(x.textContent)).map((x) => parseFloat(x.getAttribute('font-size')) * x.getScreenCTM().a);
+    return v.length ? +Math.min(...v).toFixed(1) : 0;
+  }
+  const jxInside = (e) => { const b = e.getBoundingClientRect(); return [...e.children].every((c) => { const p = c.getBoundingClientRect(); return !p.width || !p.height || (p.left >= b.left - 0.5 && p.right <= b.right + 0.5 && p.top >= b.top - 0.5 && p.bottom <= b.bottom + 0.5); }) && e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1; };
   // 그 경로에서 그림 칸이 뜨는 안내 목록 (안내마다 300m 앞에서 그림 이름)
   async function listJx(f) {
     const t = T(), fx = await (await realFetch(harnessDir + 'fixtures/' + f, { cache: 'no-store' })).json();

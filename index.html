@@ -1706,6 +1706,8 @@
   .junccard.jx .jc-label.jx-board.sg-tiny .sg-after { margin-left: calc(2px * var(--sgk, 1)); }
   .junccard.jx .jc-label.jx-board.sg-stack .sg-d3 svg + svg { display: block; }
   .junccard.jx.jx2 .jc-label.jx-board.jx-keep.sg-stack .sg-arrow svg { width: calc(16px * var(--sgk, 1)); height: calc(20px * var(--sgk, 1)); }
+  /* v462 유도선 색 화살표(app.js signArrowC, 판 깃발 pk · pg): 글자 높이만 하게 — 나란히 놓을 때도 쌓을 때도 (네이버 기장분기점 '창원 김해' 판의 작은 분홍 ↗) */
+  .junccard.jx.jx2 .jc-label.jx-board.jx-keep .sg-arrow svg.sg-ac, .junccard.jx.jx2 .jc-label.jx-board.jx-keep.sg-stack .sg-arrow svg.sg-ac { width: calc(16px * var(--sgk, 1)); height: calc(16px * var(--sgk, 1)); }
   .junccard.jx .jc-label.jc-other.jx-board > :not(.sg-arrow) { opacity: .88; }
   /* v450 판마다 색 · 바탕 없는 칸 · 갈림 그림 판 (app.js 판 깃발 g · u · n · nb, 남는 판의 'dg_…') */
   .junccard.jx .jc-label.jx-board.jx-cg { background: #0b7a43; }
@@ -3334,8 +3336,8 @@
 <div id="fxAurora" aria-hidden="true"></div>
 
 <!-- 버전을 붙여 새 index.html 이 예전 app.js(브라우저 캐시)와 섞여 로딩되지 않게 한다. 배포 때마다 올린다. -->
-<script src="icons.js?v=2026.11.16-461"></script>
-<script src="img/ai/picks.js?v=2026.11.16-461"></script>
-<script src="app.js?v=2026.11.16-461"></script>
+<script src="icons.js?v=2026.11.16-462"></script>
+<script src="img/ai/picks.js?v=2026.11.16-462"></script>
+<script src="app.js?v=2026.11.16-462"></script>
 </body>
 </html>
