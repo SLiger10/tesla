@@ -1686,6 +1686,7 @@
   .junccard.jx .jc-label.jx-board.jx-al:not(.sg-stack) .sg-arrow { order: -1; }   /* v450 'al': 화살표를 왼쪽에, 뒤집지 않고 (네이버 문평IC — 825 아래 ↗) */
   .junccard.jx .jc-label.jx-board .sg-names { align-items: center; }
   /* v325 곳마다 그림 네이버 글자 표지(jx-keep, app.js jxFitKeep): 방패 · 화살표 · 틈도 글자 배율(--sgk)대로 줄어 방패가 남는다 (네이버 7번 '⑤⓪ 인천 원주 ↗') */
+  .junccard.jx .jc-label.jx-board .sg-row b.sg-cd { transform: scaleX(.78); margin: 0 calc(var(--cw) * -.11em); }   /* v465 폭을 좁힌 이름 (app.js '{c}이름') */
   .junccard.jx .jc-label.jx-board .sg-top { display: flex; align-items: center; justify-content: center; gap: calc(5px * var(--sgk, 1)); min-width: 0; }
   .junccard.jx .jc-label.jx-board .jx-diag { width: 100%; height: 100%; display: block; }   /* v436 갈림 화살표가 그려진 표지판 (신남교차로) */
   .junccard.jx .jc-label.jx-board.jx-keep { gap: calc(6px * var(--sgk, 1)); }
@@ -1708,6 +1709,7 @@
   .junccard.jx.jx2 .jc-label.jx-board.jx-keep.sg-stack .sg-arrow svg { width: calc(16px * var(--sgk, 1)); height: calc(20px * var(--sgk, 1)); }
   /* v462 유도선 색 화살표(app.js signArrowC, 판 깃발 pk · pg): 글자 높이만 하게 — 나란히 놓을 때도 쌓을 때도 (네이버 기장분기점 '창원 김해' 판의 작은 분홍 ↗) */
   .junccard.jx.jx2 .jc-label.jx-board.jx-keep .sg-arrow svg.sg-ac, .junccard.jx.jx2 .jc-label.jx-board.jx-keep.sg-stack .sg-arrow svg.sg-ac { width: calc(16px * var(--sgk, 1)); height: calc(16px * var(--sgk, 1)); }
+  .junccard.jx.jx2 .jc-label.jx-board.jx-keep .sg-arrow svg.sg-ac.sg-acs { height: calc(20px * var(--sgk, 1)); }   /* v465 곧은 ↑ 는 꼬리가 조금 길다 */
   .junccard.jx .jc-label.jc-other.jx-board > :not(.sg-arrow) { opacity: .88; }
   /* v450 판마다 색 · 바탕 없는 칸 · 갈림 그림 판 (app.js 판 깃발 g · u · n · nb, 남는 판의 'dg_…') */
   .junccard.jx .jc-label.jx-board.jx-cg { background: #0b7a43; }
@@ -3336,8 +3338,8 @@
 <div id="fxAurora" aria-hidden="true"></div>
 
 <!-- 버전을 붙여 새 index.html 이 예전 app.js(브라우저 캐시)와 섞여 로딩되지 않게 한다. 배포 때마다 올린다. -->
-<script src="icons.js?v=2026.11.16-464"></script>
-<script src="img/ai/picks.js?v=2026.11.16-464"></script>
-<script src="app.js?v=2026.11.16-464"></script>
+<script src="icons.js?v=2026.11.16-465"></script>
+<script src="img/ai/picks.js?v=2026.11.16-465"></script>
+<script src="app.js?v=2026.11.16-465"></script>
 </body>
 </html>

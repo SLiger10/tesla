@@ -1139,29 +1139,37 @@
   //   우리는 모두 하얗게 그렸다. 판 깃발 pk(분홍) · pg(왼쪽 초록 · 오른쪽 분홍)를 가진 줄마다 그 카드를 띄워
   //   (a) 깃발이 있는 판의 화살표가 그 색이고 흰 테두리  (b) 화살표가 글자보다 크지 않다 (네이버처럼 작게)  (c) 깃발이 없는 판에는 색 화살표가 없다  (d) 판 안의 것이 판 안에 든다
   async function s238() {
-    const t = T(), r = { n: 0 }, bad = [], qa = (x, e) => [...(e || document).querySelectorAll(x)], R = (e) => e.getBoundingClientRect();
-    const fl = (v, k) => !!v && typeof v[3] === 'string' && (' ' + v[3] + ' ').indexOf(' ' + k + ' ') >= 0;
+    const t = T(), r = { n: 0, b: {} }, bad = [], qa = (x, e) => [...(e || document).querySelectorAll(x)], R = (e) => e.getBoundingClientRect();
+    // v465: 분홍(pk · pg)만이 아니라 네이버가 판 화살표에 칠한 유도선 색 전부 — 화살표마다 [분홍, 초록, 하늘, 속 빈] 이 이 값이어야 한다
+    const KS = ['pk', 'pg', 'gr', 'gw', 'go', 'sk', 'pt'], WANT = { pk: 'p', pg: 'pg', gr: 'g', gw: 'g', go: 'o', sk: 's', pt: 'p' };
+    const kind = (v) => KS.find((k) => !!v && typeof v[3] === 'string' && (' ' + v[3] + ' ').indexOf(' ' + k + ' ') >= 0) || '', xbOf = (c) => c.br[0].xb || c.xb || [];
+    const sig = (x) => { const h = x.outerHTML; return (/#fb98be/.test(h) ? 'p' : '') + (/#12b36c/.test(h) ? 'g' : '') + (/#3ccdff/.test(h) ? 's' : '') + (x.classList.contains('sg-ac') && /fill="none"/.test(h) ? 'o' : ''); };
     try {
       await waitFor(() => t.jdData.loaded, 15000);
       const TX = (await (await realFetch(harnessDir + 'fixtures/jx-guide-texts.json', { cache: 'no-store' })).json()).s;
-      for (const row of t.JX_SPOT.filter((c) => c.gp && c.br[0].sign && [c.br[0].sign.l, c.br[0].sign.r].some((v) => fl(v, 'pk') || fl(v, 'pg')))) {
-        const id = row.br[0].pic.slice(4), want = ['l', 'r'].map((k) => (fl(row.br[0].sign[k], 'pk') ? 'pk' : fl(row.br[0].sign[k], 'pg') ? 'pg' : ''));
+      for (const row of t.JX_SPOT.filter((c) => c.gp && (c.br[0].sign || xbOf(c).length) && [(c.br[0].sign || {}).l, (c.br[0].sign || {}).r, ...xbOf(c).map((x) => x[1])].some(kind))) {
+        const id = row.br[0].pic.slice(4), want = ['l', 'r'].map((k) => kind((row.br[0].sign || {})[k])), why = [];
         const ok1 = await showJxRow(row, TX[id], id); if (ok1) { bad.push(row.id + ':' + ok1); continue; }
         r.n++;
-        // 큰 판 둘을 왼쪽부터 (한 장이면 그 깃발이 있는 쪽). 굽은 화살표('r')는 모양이 달라 색만 본다
-        const E = [document.querySelector('#juncLabel'), document.querySelector('#juncLabel2')].filter((e) => e && R(e).width > 0 && e.innerHTML).sort((a, b) => R(a).left - R(b).left), why = [];
-        E.forEach((e, k) => {
-          const A = qa('.sg-arrow svg', e), c = A.filter((x) => /#fb98be|#12b36c/.test(x.outerHTML)), w = E.length === 1 ? want[0] || want[1] : want[k];
-          if (!w) { if (c.length) why.push('색 화살표가 더 있다'); return; }
-          const fs = parseFloat(getComputedStyle(e.querySelector('.sg-row b')).fontSize), ac = c.filter((x) => x.classList.contains('sg-ac'));
-          if (!A.length || c.length !== A.length || c.some((x) => x.outerHTML.indexOf('#fb98be') < 0 || (x.outerHTML.indexOf('#12b36c') >= 0) !== (w === 'pg'))) why.push(w + ' 색 ' + c.length + '/' + A.length);
-          if (ac.some((x) => !qa('path', x).some((y) => y.getAttribute('stroke') === '#fff'))) why.push('테두리');
-          if (ac.some((x) => R(x).height > fs * 1.15)) why.push('크다 ' + R(ac[0]).height.toFixed(1) + '/' + fs);
-          if (!jxInside(e)) why.push('넘침');
-        });
+        const chk = (e, w, nm) => {
+          const A = qa('.sg-arrow svg', e).filter((x) => R(x).width > 0), S = A.map(sig);
+          if (!w) { if (S.some((s) => s)) why.push(nm + ' 색 화살표가 더 있다'); return; }
+          r.b[w] = (r.b[w] || 0) + 1;
+          if (!A.length || S.some((s, k) => s !== (w === 'gw' && !k ? '' : WANT[w]))) why.push(nm + ' ' + w + ' 색 ' + S.join('/'));
+          const fs = parseFloat(getComputedStyle(e.querySelector('.sg-row b')).fontSize), ac = A.filter((x) => x.classList.contains('sg-ac'));
+          if (A.some((x) => !qa('path', x).some((y) => y.getAttribute('stroke') === '#fff'))) why.push(nm + ' 테두리');
+          if (ac.some((x) => R(x).height > fs * 1.15)) why.push(nm + ' 크다 ' + R(ac[0]).height.toFixed(1) + '/' + fs);
+          if (!jxInside(e)) why.push(nm + ' 넘침');
+        };
+        // 큰 판 둘을 왼쪽부터 (한 장이면 그 깃발이 있는 쪽), 남는 판(xb)은 표의 차례대로
+        const E = [document.querySelector('#juncLabel'), document.querySelector('#juncLabel2')].filter((e) => e && R(e).width > 0 && e.innerHTML).sort((a, b) => R(a).left - R(b).left);
+        E.forEach((e, k) => { if (!e.querySelector('svg.jx-diag')) chk(e, E.length === 1 ? want[0] || want[1] : want[k], '큰 판' + k); });
+        qa('#juncCard .jx-xb').forEach((e, k) => { if (!e.querySelector('svg.jx-diag')) chk(e, kind((xbOf(row)[k] || [])[1]), '남는 판' + k); });
+        // 네이버 서용인분기점 '400 광주(경기도)': 이름 폭을 좁혀 방패가 들어간다 (글자 높이는 그대로 12px 이상)
+        if (id === 'mr03') { const b = qa('#juncCard .sg-cd')[0], s = b && b.parentElement.querySelector('.sg-shield svg'), fs = b ? parseFloat(getComputedStyle(b).fontSize) : 0; r.mr03 = [fs, b ? +(R(b).width / b.offsetWidth).toFixed(2) : 0, !!s && R(s).width > 0]; if (!(fs >= 12) || !r.mr03[2] || R(s).right > R(b).left + 1) why.push('400 방패'); }
         if (why.length) bad.push(row.id + ':' + why.join(' · '));
       }
-      if (r.n < 57) bad.push('rows');   // 판에 색 화살표가 있는 줄 (2026-12-28 쉰일곱)
+      if (r.n < 69) bad.push('rows');   // 색 화살표가 있는 줄 (2026-12-28 예순아홉)
     } finally { t.endNav(); await resetApp(); softReset(); }
     return { pass: !bad.length, detail: JSON.stringify({ bad, ...r }) };
   }
@@ -4261,7 +4269,7 @@
     { id: 'S219', name: "S219 the nine other places on the driver's own roads and 송파IC '송파' show the picture traced from Naver at that place (v443, driver 2026-12-26 '지금 돌려'): 성남IC, 판교IC, 팔당대교IC, 하남IC, 하남분기점 ×2, 신갈분기점, 평촌IC, 여수사거리 — day and night picture in Naver's lane colour, lane names, sign boards (drawn arrow boards, two small extra boards, four ↓), exit tabs; 송파IC has no picture when the route does not go on to 위례", fn: s219 },
     { id: 'S231', name: "S231 the going-side board is enlarged where Naver draws it tiny (v453, driver 2026-12-27 '가는 쪽 판 키우기': boards follow Naver's position and size, so far-away boards left the going-side name at 4.5–7.9 px): at fifteen places (서울교 · 녹사평역 · 탄천IC · 양화대교북단 · 성산대교북단 · 장안지하차도 · 중랑교 · 가양대교북단 · 반포 고가 옆길 둘, since v454 성수대교북단 둘 · 성수대교남단 · 양화교 '김포공항, 행주대교', and since v456 목동교, where the board is raised above the gantry because it cannot grow in its place) only the going-side board (sign flag gb) is larger than Naver's — exactly one per card, text at least 10.8 px (8.6 until v462), nothing spills out of it, it stays inside the picture, covers no text, number or arrow of the other boards and plates, is drawn above them and is not dimmed; the other boards keep Naver's size", fn: s231 },
     { id: 'S237', name: "S237 기장분기점 as the driver marked it (v462, driver 2026-12-28 wrote '작게' and '분홍' in red on our card, pointing at the big white arrow of the '창원 · 김해' board): two stacked names as large as the neighbour board's '기장' · '일광', the 600 shield to their right, one small pink arrow with a white outline in the corner, the board on Naver's place", fn: s237 },
-    { id: 'S238', name: "S238 board arrows in the colour of the guide line (v462, same mark): every place whose board carries flag pk (pink) or pg (half green, half pink) shows its arrow in that colour with a white outline, no taller than the text, inside the board, and no other board on the card has a coloured arrow", fn: s238 },
+    { id: 'S238', name: "S238 board arrows in the colour of the guide line (v462, same mark): every place whose board carries an arrow flag (pk pink, pg half green half pink, gr green, go hollow, sk sky blue, pt pink tail, gw first white then green; v465 also the extra boards) shows its arrow in that colour with a white outline, no taller than the text, inside the board, and no other board on the card has a coloured arrow", fn: s238 },
     { id: 'S239', name: "S239 every enlarged going-side board is readable on the car's screen (v462, driver 2026-12-27 '더 키우기'): text at least 10.8 px, one per card, inside the picture, nothing spills out, covers no text, number or arrow of other boards and plates, not dimmed; the board of the way not taken is not larger than 1.25 times the going one (capped by flag kNN), except the two blue road-name boards Naver draws large too", fn: s239 },
     { id: 'S241', name: "S241 the drawn-arrow boards (JX_DIAG) of the going side are readable on the car's screen too (v463, driver 2026-12-27 '더 키우기', second batch): the going-side names inside the drawn board are at least 10.8 px, no text touches the white frame line, no drawn line crosses it (v464), the board stays inside the picture, covers no other board's text, name plate or lane label, and reaches at most 3% of the card height below Naver's board so the painted way stays visible; the four drawn boards where Naver paints an arrow pink show it pink", fn: s241 },
     { id: 'S230', name: "S230 the recording's look in the real app (v452, driver 2026-12-26 sent a screen recording '이런느낌의 UI 가능?', then '내가 말한거 반영을 안한건가..?'): settings pick lists are sliding segmented buttons that still drive the select and its onchange (night map, route option) and follow the moon button, accent colour green/blue is remembered, pill switch with a glass thumb while pressed, − / + stepper, round sheets and map buttons; a hand-made day↔night change sweeps top to bottom but changes at once on the test page, while driving 20 km/h+, and when day/night stays the same", fn: s230 },
