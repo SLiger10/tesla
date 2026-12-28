@@ -139,6 +139,8 @@ def apply(d, spec=None):
                 e[2], e[3] = n['snap']
             if 'lv' in n and len(e) > 4:   # v380: 층 (4 = 지상 카메라 옆을 지하차도가 지나감 — OSM 단계가 지하차도를 35m 밖으로 재서 못 붙인 곳)
                 e[4] = n['lv']
+            if 'osm' in n and len(e) > 5 and n['osm'] in (d.get('osmNames') or []):   # v422: 옆 골목길 이름이 붙은 줄의 길 이름
+                e[5] = d['osmNames'].index(n['osm'])
         if 'arrow' in n and n['arrow'] is None:
             drop_arrow(d, i)
         report[key] = 'ok %d' % i

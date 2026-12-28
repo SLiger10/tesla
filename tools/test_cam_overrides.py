@@ -74,6 +74,8 @@ def revert(d, spec):
                 dirs[i][2], dirs[i][3] = w['snap']
             if 'lv' in w:   # v380: 층
                 dirs[i][4] = w['lv']
+            if 'osm' in w:   # v422: 길 이름
+                dirs[i][5] = d['osmNames'].index(w['osm'])
         if w.get('arrow'):
             names = d['arrowNames']
             ids = []

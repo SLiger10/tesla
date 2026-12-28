@@ -3,8 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="preconnect" href="https://oapi.map.naver.com"><link rel="preconnect" href="https://map.pstatic.net" crossorigin><link rel="preconnect" href="https://nrbe.pstatic.net" crossorigin>
 <title>지도 클러스터</title>
 <meta name="theme-color" content="#0b0d10">
+<!-- v459 UI 크기 (운전자 2026-12-27 '지금도 뭔가 시원해서 좋은데 그냥 UI 크기 설정할 수 있게 설정에 넣어주고'): 설정에서 '크게'·'더 크게'를 골라 둔 기기는
+     앱을 확대한 틀(zoom.html) 안에 띄운다. 이미 틀 안이거나(top 이 아님) 시험 페이지 · ?noframe · 값 없음 · 키울 자리가 없는 화면이면 아무것도 하지 않는다.
+     조건은 app.js 의 ui.can 과 같아야 한다 (크롬 128 이상 컴퓨터형 브라우저, 틀 안이 780×560 보다 작아지지 않게) -->
+<script>
+(function () {
+  try {
+    if (window.top !== window || /\/test\//.test(location.pathname) || /[?&]noframe\b/.test(location.search)) return;
+    var v = localStorage.getItem('tnc.uiScale');
+    if (v !== 'l' && v !== 'xl') return;
+    var m = /Chrome\/(\d+)/.exec(navigator.userAgent);
+    if (!m || +m[1] < 128 || /Mobile|Android|iPhone|iPad/.test(navigator.userAgent)) return;
+    var w = innerWidth, h = innerHeight;   // 아직 모르면(0) 작다고 보지 않는다 — 틀이 창 크기에 맞춰 알아서 줄인다
+    if (w > 0 && h > 0 && Math.min(w / 780, h / 560) < 1.08) return;
+    location.replace('zoom.html' + location.search + location.hash);
+  } catch (x) { /* 저장소 막힘: 그대로 연다 */ }
+})();
+</script>
 <!-- v230 (2026-11-24 운전자 '업데이트하고 브라우저 다시 켜질 때 다크모드 유지하고 있을 때 켜지면 다크모드에서 켜져야 해. 갑자기 너무 밝아'):
      CSS·글꼴·앱보다 먼저 밤인지 정해 <html> 에 boot-night 를 단다 — 설정이 늘 어둡게/늘 밝게면 그대로, 자동이면 마지막 위치(대략 0.1°, 없으면 서울)와
      지금 시각의 해 높이(앱의 sunElevation 과 같은 식, 지평선 아래 2° 보다 낮으면 밤). 바탕은 처음 그리는 순간부터 어둡다 -->
@@ -891,6 +909,7 @@
   #app.tesla .date { font-size: 16px; font-weight: 800; }
   #app.tesla .timebox { top: 22px; right: 38px; }
   #app.tesla .weather { top: 96px; right: 38px; font-size: 15px; font-weight: 700; }
+  #app.tesla:not(.show-clock) .weather { top: 22px; }   /* v431: 시계를 숨기면 날씨가 맨 위로 */
   #app.tesla .weather b { font-size: 19px; color: var(--ov-fg); }
   /* 날씨: 기온 바로 뒤에 아이콘. 테슬라 모드에서는 "구름 조금" 같은 글자 대신 아이콘만 크게 */
   .wxi .wxicon { margin: 0 2px 0 6px; }
@@ -1203,19 +1222,50 @@
   /* ================= 화면이 넓을 때 왼쪽 속도계 (2026-11-14 요청) =================
      테슬라 브라우저를 크게 펼치면(실측 1307×747) 차 화면의 속도계가 가려진다. 그때만 왼쪽(나침반 위)에 속도계를 띄운다.
      보통 크기(804×638)에서는 차 속도계가 보이므로 그대로 숨김 */
-  @media (min-width: 1000px) {
-    #app.tesla .speedbox {
-      display: block; position: absolute; left: 28px; bottom: 172px; z-index: 990; margin: 0; pointer-events: none;
-      color: var(--ov-fg); text-shadow: var(--ov-halo);
-    }
-    #app.tesla .speedbox .speedrow { gap: 14px; align-items: center; }
-    #app.tesla #speed { font-size: 88px; font-weight: 800; line-height: .9; }
-    #app.tesla #speed.over { color: var(--ov-bad); }
-    #app.tesla #speed.stale { color: var(--ov-sub); opacity: .7; }
-    #app.tesla .speedbox .limit { width: 60px; height: 60px; border-width: 6px; font-size: 24px; text-shadow: none; box-shadow: 0 3px 10px rgba(0, 0, 0, .3); }
-    /* 단위는 숫자 바로 오른쪽 아래쪽에 ('54 km/h', 2026-11-14 요청: 숫자 밑이 아니라 옆에) */
-    #app.tesla .speedbox .unit { align-self: flex-end; margin: 0 0 6px -8px; font-size: 22px; font-weight: 800; color: var(--ov-fg); }
+  /* v431 (운전자 2026-12-26 '왼쪽 아래 속도계는 안보이게 … 디폴트를, 옵션 들어가서 토글로 on off 가능으로'): 기본은 숨김.
+     설정 '속도계'를 켜면(#app.show-speed) 화면 폭과 상관없이 보인다. 1000px 보다 좁으면 숫자를 작게 */
+  #app.tesla.show-speed .speedbox {
+    display: block; position: absolute; left: 28px; bottom: 172px; z-index: 990; margin: 0; pointer-events: none;
+    color: var(--ov-fg); text-shadow: var(--ov-halo);
   }
+  #app.tesla.show-speed .speedbox .speedrow { gap: 14px; align-items: center; }
+  #app.tesla.show-speed #speed { font-size: 88px; font-weight: 800; line-height: .9; }
+  #app.tesla.show-speed #speed.over { color: var(--ov-bad); }
+  #app.tesla.show-speed #speed.stale { color: var(--ov-sub); opacity: .7; }
+  #app.tesla.show-speed .speedbox .limit { width: 60px; height: 60px; border-width: 6px; font-size: 24px; text-shadow: none; box-shadow: 0 3px 10px rgba(0, 0, 0, .3); }
+  /* 단위는 숫자 바로 오른쪽 아래쪽에 ('54 km/h', 2026-11-14 요청: 숫자 밑이 아니라 옆에) */
+  #app.tesla.show-speed .speedbox .unit { align-self: flex-end; margin: 0 0 6px -8px; font-size: 22px; font-weight: 800; color: var(--ov-fg); }
+  @media (max-width: 999px) {
+    #app.tesla.show-speed #speed { font-size: 60px; }
+    #app.tesla.show-speed .speedbox { left: 16px; }
+    #app.tesla.show-speed .speedbox .unit { font-size: 17px; margin-bottom: 3px; }
+    #app.tesla.show-speed .speedbox .limit { width: 48px; height: 48px; border-width: 5px; font-size: 19px; }
+  }
+  /* v431 시계·날짜도 기본은 숨김 (설정 '시계·날짜'). 시계가 없으면 날씨가 그 자리(맨 위)로 */
+  #app.tesla:not(.show-clock) #clock, #app.tesla:not(.show-clock) #dateText { display: none; }
+  /* v432 (운전자 2026-12-26 '검사가 안된 지역을 가는거면 한번 안내창 … 날짜쪽이나 가독성 좋은데에다가 … 처음 가는 길, 데이터 쌓는중'):
+     아직 네이버와 맞춰 보지 않은 길에 들어서면 오른쪽 위(날짜 자리)에 잠깐 뜬다. 시계·날씨를 켰으면 그 밑으로 */
+  .newroad {
+    position: absolute; top: 18px; right: 34px; z-index: 990; display: flex; align-items: center; gap: 12px; padding: 10px 18px 10px 12px;
+    border-radius: 18px; background: var(--nv-bg); color: var(--nv-fg); box-shadow: var(--nv-shadow); pointer-events: none; overflow: hidden;
+    -webkit-backdrop-filter: var(--nv-blur); backdrop-filter: var(--nv-blur); animation: nrIn .45s cubic-bezier(.2, .8, .2, 1);
+  }
+  .newroad[hidden] { display: none; }
+  .newroad.out { opacity: 0; transform: translateY(-8px); transition: opacity .4s ease, transform .4s ease; }
+  #app.tesla.show-clock .newroad { top: 92px; }
+  #app.tesla:has(#weather:not([hidden])) .newroad { top: 62px; }
+  #app.tesla.show-clock:has(#weather:not([hidden])) .newroad { top: 134px; }
+  @media (max-width: 640px) { #app.tesla .newroad.newroad { top: auto; bottom: 210px; right: 12px; } }   /* 휴대폰: 위쪽은 안내 카드 자리 */
+  .newroad .nr-ic { position: relative; flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: #03c75a; color: #fff; }
+  .newroad .nr-ic::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #03c75a; animation: nrPing 1.8s ease-out infinite; }
+  .newroad .nr-ic svg { width: 24px; height: 24px; display: block; }
+  .newroad .nr-t { display: flex; flex-direction: column; gap: 2px; white-space: nowrap; }
+  .newroad b { font-size: 19px; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; }
+  .newroad small { font-size: 14px; font-weight: 600; color: var(--nv-sub); line-height: 1.25; }
+  .newroad .nr-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: linear-gradient(90deg, rgba(3, 199, 90, 0), #03c75a, rgba(3, 199, 90, 0)); animation: nrScan 1.8s linear infinite; }
+  @keyframes nrIn { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
+  @keyframes nrPing { from { transform: scale(1); opacity: .8; } to { transform: scale(1.55); opacity: 0; } }
+  @keyframes nrScan { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
   /* ================= 주행 기록 글자만 검정 (2026-11-14 요청) =================
      주행 거리·주행 시간·평균 속도·최고 속도만 검정 글자에 얇은 흰 테두리. 밤(어두운 지도)에는 검정이 안 보이므로 흰 글자 그대로 */
   /* v206: 주행 기록은 유리 카드 안 (아래 v206 묶음) — 글자 테두리 대신 카드 색 */
@@ -1431,6 +1481,11 @@
   /* ================= 터널 (2026-11-14 요청: 터널 몇 m 남았는지) =================
      네이버 길찾기에는 터널 안내가 없어 OpenStreetMap 터널 도로로 찾는다. 3km 앞부터 '남한터널 진입 · 길이 1.2km',
      터널 안에서는 '출구까지 799m'와 지나온 만큼 밑에 초록 막대. 그다음 칸과 같은 모양(아이콘 + 굵은 거리) */
+  .passrow { display: flex; align-items: center; gap: 9px; padding: 8px 14px; background: #e3f8ec; color: #047a3a; font-size: 17px; font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
+  .passrow svg { width: 24px; height: 24px; flex: none; }
+  .passrow #passText { flex: 1; min-width: 0; }
+  .passrow b { font-weight: 800; }
+  body:has(#map.night) .passrow { background: #12351f; color: #5fe39a; }
   .tunnelrow {
     position: relative; display: flex; align-items: center; gap: 8px; padding: 5px 14px;
     border-top: 1px solid rgba(255,255,255,.08); font-variant-numeric: tabular-nums;
@@ -1552,32 +1607,19 @@
   body:has(#app.tesla):has(#map.night) #app.tesla .cd-in .camcard.mobile .cam-type { color: #82b1ff; }
   /* 톨게이트 표지: 밤에는 도로 부분을 조금 밝게 (어두운 패널 위에서 보이게) */
   body:has(#app.tesla):has(#map.night) svg.toll .tg-road { fill: #5b6676; }
-  /* ================= 분기점 그림 (2026-11-14 요청) =================
-     위에서 내려다본 단순한 갈림길: 회색 길·흰 가장자리, 가야 할 쪽 파랗게 + 흰 화살표. 방면 이름은 가는 쪽 위 모서리에
-     (고속도로·분기점이면 초록 표지, 아니면 파란 표지), 안내 지점 이름·남은 거리는 반대쪽 아래 모서리 */
+  /* ================= 갈림 그림 (v437: 그 자리의 네이버 화면을 따라 그린 그림만 — app.js ★ 고정 규칙) =================
+     그림(낮·밤) 위에, 그림 속 표지판 자리에 글자 표지(고속도로·도시고속도로는 초록, 일반도로는 파랑)와 차로마다 방면 글자를 얹는다 */
   .junccard { position: relative; border-radius: 12px; overflow: hidden; }
   #app.tesla #juncCard { order: -2; }   /* 서랍 맨 위 (내 속도 띠·단속 카드보다 위) */
   /* 서랍이 왼쪽 아래 주행 기록·나침반까지 내려오면 그동안 둘을 숨긴다 */
   #app.tesla .trip, #app.tesla .heading { transition: opacity .25s ease; }
   #app.tesla.trip-covered .trip, #app.tesla.trip-covered .heading { opacity: 0; }
   .jc-svg svg { display: block; width: 100%; height: auto; }
-  /* AI 분기점 장면 (8:3, 오른쪽으로 가는 그림 → 왼쪽이면 좌우 뒤집기). 낮·밤 두 장 중 지도에 맞는 것만 */
-  .jc-svg .jv-img { display: block; width: 100%; aspect-ratio: 8 / 3; object-fit: cover; }
+  /* 그림은 정사각형 AI 그림의 아래 3/4 (위 하늘을 잘라 4:3 — 네이버처럼 키 큰 그림). 낮·밤 두 장 중 지도에 맞는 것만. 뒤집지 않는다 (그 자리 그림 그대로) */
+  .jc-svg .jv-img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: 50% 100%; }
   .jc-svg .jv-night { display: none; }
   body:has(#map.night) .jc-svg .jv-day { display: none; }
   body:has(#map.night) .jc-svg .jv-night { display: block; }
-  .junccard.left .jv-img { transform: scaleX(-1); }
-  /* v133 본선 직진 그림(junc_main)은 연결로가 오른쪽: 본선이 오른쪽(연결로가 왼쪽)일 때만 뒤집는다. 표지는 본선 쪽 위, 지점 이름은 연결로 쪽 아래 (.left 와 같은 자리) */
-  .junccard.main .jv-img { transform: scaleX(-1); }
-  .junccard.main.left .jv-img { transform: none; }
-  /* 원근 그림 (2026-11-14 다시 그림): 하늘·땅 그라데이션, 흰 가장자리·어두운 도로·점선, 가는 차로는 파랗게 + 흰 화살표 */
-  .jc .jc-s1 { stop-color: #8fc3f0; } .jc .jc-s2 { stop-color: #e4f1fb; }
-  .jc .jc-g1 { stop-color: #c9dcbf; } .jc .jc-g2 { stop-color: #e2ecd9; }
-  .jc-edge { fill: #ffffff; }
-  .jc-road { fill: #3d4552; }
-  .jc-lane { fill: rgba(255, 255, 255, .85); }
-  .jc-hi { fill: #1d8cff; opacity: .92; }
-  .jc-arrow { fill: #ffffff; stroke: #0b5ed7; stroke-width: .7; stroke-linejoin: round; }
   /* 방면 표지판 (v115, 카카오·T맵처럼): 일반 도로 파랑·고속도로 초록, 안쪽 흰 테두리, 이름 + 가는 방향 화살표 (+ 고속도로 번호 방패) */
   .jc-label {
     position: absolute; top: 7px; right: 8px; max-width: 64%; display: flex; align-items: center; gap: 5px;
@@ -1585,51 +1627,63 @@
     outline: 1.5px solid rgba(255, 255, 255, .95); outline-offset: -4px; box-shadow: 0 2px 6px rgba(0, 0, 0, .35);
   }
   .junccard.hwy .jc-label { background: #0b7a43; }
+  .junccard.jx.wht .jc-label.jx-board { background: #fff; }   /* v446 흰 판 (네이버 전호IC) */
   .junccard.jx.brn .jc-label.jx-board { background: #683a24; }   /* v364 갈색 관광지 표지 (네이버 종합운동장분기점 '← 잠실한강공원') */
-  .junccard.left .jc-label { right: auto; left: 8px; flex-direction: row-reverse; padding: 5px 10px 5px 7px; }
   .sg-names { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
   .sg-names.one { flex-direction: row; gap: 7px; }
-  .junccard.left .sg-names { align-items: flex-end; }
   .sg-row { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: calc(14.5px * var(--sgk, 1)); font-weight: 800; line-height: 1.15; white-space: nowrap; letter-spacing: -.2px; }
   .sg-names.one .sg-row { font-size: calc(16px * var(--sgk, 1)); }
   .sg-row b { font-weight: 800; }
+  /* v450 네이버 판의 이름 칸: 흰 테두리(w) · 초록(g) · 갈색 관광지(n) — app.js '{w}안양' · '{g}신림동' · '{n}임진각' */
+  .sg-row b.sg-bx { box-shadow: 0 0 0 1px rgba(255, 255, 255, .95); border-radius: 1.5px; padding: 0 .16em; margin: 1.5px 0; }
+  .sg-row b.sg-bx-g { background: #0b7a43; }
+  .sg-row b.sg-bx-n { background: #683a24; }
+  .sg-row b.sg-bx-u { background: #2456c8; }   /* v450 파란 칸 (네이버 하남분기점 '서울양양 60' · v446 목감IC '제3경인고속화도로') */
+  .sg-row b.sg-bx-f { background: #fff; color: #0a5a33; box-shadow: none; display: inline-flex; align-items: center; gap: .14em; padding: 0 .2em; }   /* v450 흰 바탕 칸 (네이버 울산분기점 '경부고속도로 ①') */
+  .sg-row b.sg-bx-f .sg-after { margin-left: 0; }
   .sg-en { display: block; font-size: .5em; font-weight: 700; line-height: 1.05; letter-spacing: 0; opacity: .92; }   /* v318 네이버 일반도로 표지 영문 병기 */   /* v227: 자르지 않는다 (… 없음) — 들어가지 않으면 fitSigns 가 넓히고·줄이고·방패를 빼고·줄을 바꾼다 */
-  .sg-off { display: none !important; }
   .sg-noshield .sg-shield { display: none; }
   .sg-ln { flex: none; font-style: normal; font-weight: 800; font-size: .8em; line-height: 1.1; color: #1d1d1d; background: #f6c500; border-radius: 2px; padding: 0 .18em; }   /* v306 노란 노선 번호 칸 (네이버 판교IC '57 분당') */
+  .sg-road { flex: none; display: inline-block; line-height: 0; }   /* v439 국도 타원 · 시도 팔각 · 지방도 육각 번호 (네이버 표지처럼) */
+  .sg-road svg { display: block; width: 24px; height: 15.5px; width: calc(24px * var(--sgk, 1)); height: calc(15.5px * var(--sgk, 1)); }
+  .sg-road.sg-after, .sg-ln.sg-after { margin-left: 2px; }
+  .sg-shield, .sg-road { font-style: normal; }   /* 번호 글자가 비스듬하던 것을 바로 (네이버) */
   .sg-shield.sg-after { margin-left: 2px; }
-  .sg-wrap .sg-row, .sp-sign.sg-wrap { white-space: normal; }
-  .sg-wrap .sg-row b, .sp-sign.sg-wrap b { word-break: keep-all; overflow-wrap: anywhere; }
-  .junccard.sg-wide .jc-label { max-width: calc(100% - 16px); }
-  .junccard.nv.sg-wide .jc-label { max-width: calc(100% - 18px); }
+  .sg-wrap .sg-row { white-space: normal; }
+  .sg-wrap .sg-row b { word-break: keep-all; overflow-wrap: anywhere; }
   .sg-shield svg { display: block; width: 17px; height: 18px; }
   .sg-arrow { flex: none; }
   .sg-arrow svg { display: block; width: 17px; height: 22px; }
-  .junccard.left .sg-arrow svg { transform: scaleX(-1); }
-  /* v246: AI 그림 칸에서 가지 않는 갈래 표지 — 우리 표지 반대쪽 위, 흐리게 (운전자 '하남을 안 보여주는 건 아니야') */
-  .junccard:not(.nv):not(.plan):not(.jx) .jc-label.jc-other { right: auto; left: 8px; flex-direction: row; padding: 5px 7px 5px 10px; opacity: .78; filter: saturate(.5); box-shadow: none; max-width: 44%; }
-  .junccard.left:not(.nv):not(.plan):not(.jx) .jc-label.jc-other { left: auto; right: 8px; }
-  .junccard:not(.nv):not(.plan):not(.jx) .jc-label.jc-other .sg-arrow svg { transform: none; }
-  .junccard:not(.nv):not(.plan):not(.jx):has(.jc-other:not(:empty)) .jc-label:not(.jc-other) { max-width: 52%; }
   .jc-label.jc-other:empty { display: none; }
-  /* 2026-11-25 네이버식 분기점 그림 (jx, AI 그림 3:2): 운전자 '그냥 네이버지도처럼 — 자바스크립트로 그리지 말고 AI로'.
-     그림 속 빈 표지판 두 장 자리(app.js JX_BOARD)에 글자 표지를 얹는다: 판마다 같은 모양(네이버처럼), 화살표는 판의 바깥쪽.
-     초록 차로 아래에 방면 글자(네이버 '판교'), 다른 갈래 차로에는 지금 길 이름(옅게). 왼쪽으로 가면 그림만 좌우로 뒤집는다 */
+  /* 그림 속 빈 표지판 자리(app.js JX_SPOT boards)에 글자 표지를 얹는다: 판마다 같은 모양(네이버처럼), 화살표는 판의 바깥쪽.
+     차로 아래쪽에 방면 글자(네이버 '판교') */
   .junccard.jx .jc-svg { position: relative; container-type: inline-size; }
-  .junccard.jx .jc-svg .jv-img { aspect-ratio: 3 / 2; object-fit: cover; transform: none; }
-  /* v256 2판(jx2): 정사각형 AI 그림의 아래 3/4 (위 하늘을 잘라 4:3) — 네이버처럼 키 큰 그림 */
-  .junccard.jx.jx2 .jc-svg .jv-img { aspect-ratio: 4 / 3; object-position: 50% 100%; }
   /* 안내 카드(서랍) 폭에 꽉 차게: 서랍 안쪽 여백을 넘어 양옆·위까지 (네이버처럼 그림이 안내 칸 폭 전체) */
   #app.tesla .cd-in .junccard.jx { margin: -12px -14px -2px; border-radius: 0; }
   .junccard.jx.jx2 .jc-label.jx-board .sg-row { font-size: calc(18px * var(--sgk, 1)); }
   .junccard.jx.jx2 .jc-label.jx-board .sg-names.one .sg-row { font-size: calc(19px * var(--sgk, 1)); }
   .junccard.jx.jx2 .jc-label.jx-board .sg-arrow svg { width: 22px; height: 28px; }
-  /* 나들목 번호 띠 (네이버 '2B 성남'): 출구 쪽 표지판 위 왼쪽에 검은 띠 */
-  .jx-tab { position: absolute; transform: translateY(-100%); display: flex; align-items: center; gap: 4px; padding: 1px 5px 1px 3px; border-radius: 3px 3px 0 0;
-    background: #10161c; color: #fff; font-size: 11px; line-height: 1.25; white-space: nowrap; pointer-events: none; z-index: 2; }
-  .jx-tab b { background: #fff; color: #10161c; border-radius: 2px; padding: 0 3px; font-weight: 900; letter-spacing: -.2px; }
+  /* 나들목 번호 띠 (네이버 '2B 성남'): 출구 쪽 표지판 위 왼쪽에. v450: 네이버처럼 검은 번호 칸 + 초록 이름 칸 (전에는 검은 띠에 흰 번호 칸) */
+  .jx-tab { position: absolute; transform: translateY(-100%); display: flex; align-items: center; gap: 4px; padding: 1px 5px 1px 1px; border-radius: 3px 3px 0 0;
+    background: #0b7a43; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .9); color: #fff; font-size: 11px; line-height: 1.25; white-space: nowrap; pointer-events: none; z-index: 2; }
+  .jx-tab b { background: #10161c; color: #fff; border-radius: 2px; padding: 0 3px; font-weight: 900; letter-spacing: -.2px; }
   .jx-tab i { font-style: normal; font-weight: 800; }
-  .junccard.jx.jx-m .jc-svg .jv-img { transform: scaleX(-1); }
+  .jx-tab i.jx-tabl { font-size: 9px; }   /* v450 번호 뒤의 긴 이름 ('21 잠실대교 북단') — 빼지 않고 작게 */
+  .jx-tab.jx-tabn { border-radius: 3px; padding: 1px 6px; }   /* v438 번호 없는 띠 (네이버 판교IC '판교영업소진출차량' 초록 판) */
+  /* v441 칸에 맞춘 이름 띠 (네이버 장안지하차도 '동부간선도로 ↗' · 가양대교남단 · 성산대교북단). v450: 번호 · 파란 띠(u) · 번호를 오른쪽에(nr) · 오른쪽 끝 맞춤(ra)도 — 글자가 7.5px 아래로 줄지 않게 띠가 넓어진다 */
+  .jx-tab.jx-tabb { transform: none; justify-content: center; box-sizing: border-box; padding: 0 2px; line-height: 1.05; gap: 2px; border-radius: 2px; }
+  .jx-tab.jx-tabb b { border-radius: 0; border-right: 1px solid rgba(255, 255, 255, .9); padding: 0 .25em; align-self: stretch; display: flex; align-items: center; letter-spacing: 0; }   /* v446 번호 칸은 띠 테두리에 붙은 네모 칸 + 흰 금 (네이버 '23A | 여주분기점') */
+  .jx-tab.jx-tabb i { text-align: center; }   /* v450 두 줄 띠 */
+  .jx-tab.jx-tabb:not(.jx-tabn) { padding: 1px; gap: 0; justify-content: flex-start; }   /* 번호 칸은 띠 끝에, 이름은 남은 칸 가운데 (네이버 '13B | 신갈분기점') */
+  .jx-tab.jx-tabb:not(.jx-tabn) i { flex: 1; text-align: center; padding: 0 2px; }
+  .jx-tab.jx-tabnr b { order: 1; border-right: 0; border-left: 1px solid rgba(255, 255, 255, .9); }
+  .jx-tab.jx-tabu { background: #1d4fa3; }   /* v447 파란 띠 (네이버 율암IC '범물방향') */
+  .jx-tab.jx-tabbr { background: #683a24; }   /* v446 갈색 띠 (네이버 한남IC '한강공원') */
+  .jx-tab.jx-tabbn b { background: #1d4fa3; }   /* v450 파란 번호 칸 (네이버 고령분기점 '9') */
+  .jx-tab u { text-decoration: none; background: #683a24; border-radius: 1.5px; padding: 0 .16em; box-shadow: 0 0 0 .8px rgba(255, 255, 255, .9); }   /* v450 띠 글 안의 갈색 칸 ('무등산') */
+  .jx-oval { position: absolute; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 900; font-size: clamp(9px, 3.6cqw, 15px); letter-spacing: .12em; pointer-events: none; z-index: 2; text-shadow: 0 1px 1px rgba(0, 0, 0, .35); }   /* v439 요금소 지붕의 파란 타원 글자 (네이버 판교IC '판교') */
+  .junccard.jx .jc-label.jx-board.jx-sm { padding: 2px 3px; outline-offset: -2px; }   /* v440 판이 넷인 곳(판교IC 요금소)의 작은 판 */
+  .junccard.jx .jc-label.jx-board.jx-sm .sg-names.one { gap: .4em; }
   .junccard.jx .jc-label.jx-board { position: absolute; right: auto; bottom: auto; max-width: none; box-sizing: border-box; justify-content: center; gap: 6px;
     padding: 3px 7px; border-radius: 5px; outline-offset: -3px; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); flex-direction: row; overflow: hidden; opacity: 1; filter: none; }
   body:has(#map.night) .junccard.jx .jc-label.jx-board.bdn { left: var(--nl) !important; top: var(--nt) !important; width: var(--nw) !important; height: var(--nh) !important; }   /* v311 밤 그림 표지 자리 */
@@ -1641,9 +1695,12 @@
   .junccard.jx .jc-label.jx-board.jx-bl.jx-nf .sg-arrow { order: 0; }   /* v335 'nf': 왼쪽 판이어도 네이버 화살표 그대로 (성산대교북단 '강변북로(일산) ↗') */
   .junccard.jx .jc-label.jx-board.jx-bl.jx-nf .sg-arrow svg { transform: none; }
   .junccard.jx .jc-label.jx-board.sg-stack.jx-bl.jx-nf .sg-arrow { justify-content: flex-end; }
+  .junccard.jx .jc-label.jx-board.jx-al:not(.sg-stack) .sg-arrow { order: -1; }   /* v450 'al': 화살표를 왼쪽에, 뒤집지 않고 (네이버 문평IC — 825 아래 ↗) */
   .junccard.jx .jc-label.jx-board .sg-names { align-items: center; }
   /* v325 곳마다 그림 네이버 글자 표지(jx-keep, app.js jxFitKeep): 방패 · 화살표 · 틈도 글자 배율(--sgk)대로 줄어 방패가 남는다 (네이버 7번 '⑤⓪ 인천 원주 ↗') */
+  .junccard.jx .jc-label.jx-board .sg-row b.sg-cd { transform: scaleX(.78); margin: 0 calc(var(--cw) * -.11em); }   /* v465 폭을 좁힌 이름 (app.js '{c}이름') */
   .junccard.jx .jc-label.jx-board .sg-top { display: flex; align-items: center; justify-content: center; gap: calc(5px * var(--sgk, 1)); min-width: 0; }
+  .junccard.jx .jc-label.jx-board .jx-diag { width: 100%; height: 100%; display: block; }   /* v436 갈림 화살표가 그려진 표지판 (신남교차로) */
   .junccard.jx .jc-label.jx-board.jx-keep { gap: calc(6px * var(--sgk, 1)); }
   .junccard.jx .jc-label.jx-board.jx-keep .sg-shield svg { width: calc(17px * var(--sgk, 1)); height: calc(18px * var(--sgk, 1)); }
   .junccard.jx.jx2 .jc-label.jx-board.jx-keep .sg-arrow svg { width: calc(22px * var(--sgk, 1)); height: calc(28px * var(--sgk, 1)); }
@@ -1653,11 +1710,33 @@
   .junccard.jx .jc-label.jx-board.sg-stack { flex-direction: column; align-items: stretch; justify-content: center; gap: calc(2px * var(--sgk, 1)); }
   .junccard.jx .jc-label.jx-board.sg-stack .sg-arrow { order: 1; display: flex; justify-content: flex-end; }
   .junccard.jx .jc-label.jx-board.sg-stack.jx-bl .sg-arrow { justify-content: flex-start; }
+  .junccard.jx .jc-label.jx-board.sg-stack.jx-al .sg-arrow { justify-content: flex-start; }
   .junccard.jx .jc-label.jx-board.sg-stack .sg-arrow.sg-d3 { justify-content: space-evenly; }
+  /* v442 작은 판(sg-tiny, app.js jxFitKeep): 안쪽 여백 · 테두리 · 틈까지 줄여 글자가 판 안에 든다 (네이버의 멀리 있는 깨알 판 — 목동교 문형 넷, 성수대교남단 고가 위 둘) */
+  .junccard.jx .jc-label.jx-board.sg-tiny { padding: 1px 3px; outline-width: 1px; outline-offset: -1.5px; border-radius: 3px; }
+  .junccard.jx .jc-label.jx-board.sg-tiny .sg-row { gap: calc(4px * var(--sgk, 1)); letter-spacing: 0; }
+  .junccard.jx .jc-label.jx-board.sg-tiny .sg-names { gap: 0; }
+  .junccard.jx .jc-label.jx-board.sg-tiny .sg-after { margin-left: calc(2px * var(--sgk, 1)); }
   .junccard.jx .jc-label.jx-board.sg-stack .sg-d3 svg + svg { display: block; }
   .junccard.jx.jx2 .jc-label.jx-board.jx-keep.sg-stack .sg-arrow svg { width: calc(16px * var(--sgk, 1)); height: calc(20px * var(--sgk, 1)); }
+  /* v462 유도선 색 화살표(app.js signArrowC, 판 깃발 pk · pg): 글자 높이만 하게 — 나란히 놓을 때도 쌓을 때도 (네이버 기장분기점 '창원 김해' 판의 작은 분홍 ↗) */
+  .junccard.jx.jx2 .jc-label.jx-board.jx-keep .sg-arrow svg.sg-ac, .junccard.jx.jx2 .jc-label.jx-board.jx-keep.sg-stack .sg-arrow svg.sg-ac { width: calc(16px * var(--sgk, 1)); height: calc(16px * var(--sgk, 1)); }
+  .junccard.jx.jx2 .jc-label.jx-board.jx-keep .sg-arrow svg.sg-ac.sg-acs { height: calc(20px * var(--sgk, 1)); }   /* v465 곧은 ↑ 는 꼬리가 조금 길다 */
+  /* v467 화살표가 작아져도 흰 테두리는 차 화면(한 css px = 1.56 화소)에서 한 화소보다 가늘어지지 않는다 — 같이 줄이면 서초IC '사당역' · 송파IC '양재 성남' 판의 초록 화살표가 끊겨 보였다 */
+  .junccard.jx .jc-label.jx-board .sg-arrow svg.sg-ac { overflow: visible; }
+  .junccard.jx .jc-label.jx-board .sg-arrow svg.sg-ac path[stroke] { stroke-width: max(2.4px, calc(1.8px / var(--sgk, 1))); }
+  .junccard.jx .jc-label.jx-board .sg-arrow svg.sg-ac path[stroke][fill="none"] { stroke-width: max(1.7px, calc(1px / var(--sgk, 1))); }
   .junccard.jx .jc-label.jc-other.jx-board > :not(.sg-arrow) { opacity: .88; }
-  .junccard.jx .jc-head { display: none; }
+  /* v450 판마다 색 · 바탕 없는 칸 · 갈림 그림 판 (app.js 판 깃발 g · u · n · nb, 남는 판의 'dg_…') */
+  .junccard.jx .jc-label.jx-board.jx-cg { background: #0b7a43; }
+  .junccard.jx .jc-label.jx-board.jx-cu { background: #1d4fa3; }
+  .junccard.jx .jc-label.jx-board.jx-cn { background: #683a24; }
+  .junccard.jx .jc-label.jx-board.jx-nb { background: none; outline: none; box-shadow: none; }
+  .junccard.jx .jc-label.jx-board.jx-dg { padding: 0; }
+  .junccard.jx .jc-label.jc-other.jx-board.jx-dg > * { opacity: 1; }
+  /* v453 가는 쪽 판을 네이버보다 크게 (app.js 판 깃발 gb — 운전자 2026-12-27 '가는 쪽 판 키우기'): 옆 판 위에 그려지고 가는 테로 가름, 남는 판 자리에 있어도 글자를 흐리게 하지 않는다 */
+  .junccard.jx .jc-label.jx-board.jx-gb { z-index: 3; box-shadow: 0 0 0 1px rgba(0, 0, 0, .34), 0 1px 4px rgba(0, 0, 0, .45); }
+  .junccard.jx .jc-label.jc-other.jx-board.jx-gb > :not(.sg-arrow) { opacity: 1; }
   /* v249 차로마다 방면 글자 (네이버 '일산 일산 일산 일산 | 성남'): 바닥에 칠한 것처럼 납작하게, 두 줄까지. 갈 차로는 하얗게 크게 */
   /* v256 (부모 세션 점검표 3·4, 네이버처럼): 모든 차로에 굵은 흰 글씨 + 검은 테, 글자 높이 = 차로 폭(--lw, 그림 폭 비율)의 1/3 쯤, 차로 기울기대로(--sk) */
   .jx-lane { position: absolute; transform: translate(-50%, -50%) skewX(var(--sk, 0deg)) scaleY(.84); display: flex; flex-direction: column; align-items: center;
@@ -1683,82 +1762,7 @@
   /* v259: 이름이 없는 차로는 노선 방패 (차로를 비워 두지 않는다) */
   .jx-lane-sh .sg-shield { display: block; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .8)); }
   .jx-lane-sh .sg-shield svg { width: 28px; width: calc(var(--lw, .17) * 43cqw * var(--fk, 1)); height: auto; }
-  /* v249 AI 그림 칸의 다른 갈래 표지: 그 갈래가 왼쪽이면 화살표를 왼쪽에, 왼쪽 위를 가리키게 (신갈분기점 '↖ 인천 안산') */
-  .junccard:not(.nv):not(.plan):not(.jx) .jc-label.jc-other.oth-l .sg-arrow { order: -1; }
-  .junccard:not(.nv):not(.plan):not(.jx) .jc-label.jc-other.oth-l .sg-arrow svg { transform: scaleX(-1); }
-  .jx-road { position: absolute; transform: translate(-50%, -50%) scaleY(.6); color: #fff; font-size: 24px; font-weight: 900; letter-spacing: 2px;
-    white-space: nowrap; pointer-events: none; line-height: 1; text-shadow: 0 0 1px rgba(0, 0, 0, .25); }
-  .jx-road.ot { color: rgba(255, 255, 255, .86); font-size: 21px; }
-  .jc-head {
-    position: absolute; left: 10px; bottom: 8px; display: flex; gap: 6px; align-items: baseline; max-width: 46%;
-    padding: 3px 8px; border-radius: 7px; background: rgba(255, 255, 255, .88); color: #111; text-shadow: none;
-    font-variant-numeric: tabular-nums; white-space: nowrap;
-  }
-  .jc-head b { font-size: 14px; font-weight: 800; }
-  /* v227 위에서 내려다본 갈림 그림 (일반도로에서 들어가거나 크게 휘는 갈림): 바탕·길·우리 경로(파랑)·화살촉. 낮·밤 */
-  /* v238: 네이버 3D 지도처럼 비스듬히 내려다본 갈림 그림 (app.js planScene). 지도 같은 바탕, 지금 길·연결로는 흰(밤 어두운) 길 + 테두리,
-     갈 길은 고속도로 장면(.nv-go)과 같은 하늘색, 흰 화살표는 지도 위 회전 화살표처럼 검은 테두리 */
-  .jc-svg svg.plan .plan-ar { fill: #ffffff; stroke: #1c2530; stroke-width: 2.2; stroke-linejoin: round; }
-  body:has(#map.night) .jc-svg svg.plan .plan-ar { fill: #f2f6fb; stroke: #05080d; }
-  /* v240: 비스듬한 갈림 그림도 고속도로 장면처럼 문형 틀에 표지판 (갈 쪽 위, 다른 갈래는 반대쪽 흐리게). 길은 틀 아래에만 그린다 */
-  .junccard.plan .jc-label { top: 5px; max-width: 50%; padding: 4px 7px 4px 8px; border-radius: 4px; outline-offset: -3px; box-shadow: 0 2px 5px rgba(0, 0, 0, .3); }
-  .junccard.plan .jc-label.sl { left: 9px; right: auto; }
-  .junccard.plan .jc-label.sr { right: 9px; left: auto; }
-  .junccard.plan .jc-label.jc-other { opacity: .74; filter: saturate(.45); box-shadow: none; }
-  .junccard.plan .jc-label.jc-other .sg-arrow svg { transform: none; }
-  /* v242: 문형 띠 없이 그림 전체 높이 — 표지판은 길이 없는 모서리에 (app.js planSignPlace) */
-  .junccard.plan .jc-label.c-tl { top: 5px; bottom: auto; left: 9px; right: auto; }
-  .junccard.plan .jc-label.c-tr { top: 5px; bottom: auto; right: 9px; left: auto; }
-  .junccard.plan .jc-label.c-bl { bottom: 5px; top: auto; left: 9px; right: auto; }
-  .junccard.plan .jc-label.c-br { bottom: 5px; top: auto; right: 9px; left: auto; }
-  .junccard.plan .jc-head { display: none; }   /* 지점 이름은 위 안내 줄에 있다 */
-  .jc-head span { font-size: 15px; font-weight: 800; color: #1565c0; }
-  .jc-head b:empty { display: none; }
-  .jc-head:has(b:empty), .jc-label:empty { display: none; }
-  /* ================= v197 네이버식 분기점 장면 (2026-11-24 운전자 '이런거 참고해주고 적용해줘' — 네이버 신갈JC '571m 대전') =================
-     AI 풍경(낮·밤) 위에 app.js nvScene 이 그린 원근 도로: 아스팔트(먼 쪽이 옅게), 흰 차선, 갈 차로는 하늘색, 차로마다 흰 노면 화살표
-     (갈 차로는 하얗게, 나머지는 옅게), 맨 위 문형 표지 틀에 표지판 둘(경로 갈래 · 다른 갈래). 지점 이름은 위 안내 줄에 있으니 그림에서는 뺀다 */
-  .jc-svg.nv-has-bg { position: relative; }
-  .jc-svg.nv-has-bg svg.nv { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .jc-svg.nv-has-bg .nv-sky { display: none; }
-  .junccard.nv .jv-img { transform: none; }
-  .nv .nv-s1 { stop-color: #8cc4f2; } .nv .nv-s2 { stop-color: #e6f2fc; }
-  .nv .nv-g1 { stop-color: #b7d3a2; } .nv .nv-g2 { stop-color: #8fbb76; }
-  .nv .nv-a1 { stop-color: #8e96a1; } .nv .nv-a2 { stop-color: #3f4651; }
-  .nv .nv-go { fill: #22bff2; }   /* 네이버 분기점 그림의 밝은 하늘색 */
-  .nv .nv-ln { fill: #fff; }
-  .nv .nv-bus { fill: #2f6fe8; }
-  .nv .nv-ar { fill: #fff; }
-  .nv .nv-gan { fill: #7a8592; }
-  .nv .nv-gan .nv-beam { fill: #8e98a4; stroke: #6c7682; stroke-width: 1; }
-  body:has(#map.night) .nv .nv-s1 { stop-color: #0a1838; } body:has(#map.night) .nv .nv-s2 { stop-color: #25365c; }
-  body:has(#map.night) .nv .nv-g1 { stop-color: #1e2b2a; } body:has(#map.night) .nv .nv-g2 { stop-color: #18211f; }
-  body:has(#map.night) .nv .nv-a1 { stop-color: #343b49; } body:has(#map.night) .nv .nv-a2 { stop-color: #1b1f27; }
-  body:has(#map.night) .nv .nv-go { fill: #18aee6; }
-  body:has(#map.night) .nv .nv-ln, body:has(#map.night) .nv .nv-ar { fill: #eef3fa; }
-  body:has(#map.night) .nv .nv-gan { fill: #3c4451; }
-  body:has(#map.night) .nv .nv-gan .nv-beam { fill: #4a5361; stroke: #313844; }
-  /* 표지판: 문형 틀 밑에 매달린 모양, 경로 갈래 쪽(sl 왼쪽·sr 오른쪽)에 하나씩. 왼쪽으로 빠지는 표지(.al)는 화살표가 왼쪽 */
-  .junccard.nv .jc-label { top: 5px; max-width: 50%; padding: 4px 7px 4px 8px; border-radius: 4px; outline-offset: -3px; flex-direction: row; box-shadow: 0 2px 5px rgba(0, 0, 0, .3); }
-  .junccard.nv .jc-label.sl { left: 9px; right: auto; }
-  .junccard.nv .jc-label.sr { right: 9px; left: auto; }
-  .junccard.nv .jc-label.al { flex-direction: row; padding: 4px 8px 4px 7px; }
-  .junccard.nv .jc-label.al .sg-arrow { order: -1; }   /* 왼쪽 표지: 화살표 · 방패 · 방면 */
-  .junccard.nv .jc-label .sg-arrow svg { transform: none; }
-  .junccard.nv .jc-label.al .sg-arrow svg { transform: scaleX(-1); }
-  .junccard.nv .sg-names { align-items: flex-start; }
-  .junccard.nv .jc-label.al .sg-names { align-items: flex-end; }
-  .junccard.nv .sg-lead svg { width: 18px; height: 19px; }
-  .junccard.nv .jc-head { display: none; }
-  .junccard.left .jc-head { left: auto; right: 10px; }
-  body:has(#app.tesla):has(#map.night) .jc .jc-s1 { stop-color: #08111d; }
-  body:has(#app.tesla):has(#map.night) .jc .jc-s2 { stop-color: #1b2738; }
-  body:has(#app.tesla):has(#map.night) .jc .jc-g1 { stop-color: #18211b; }
-  body:has(#app.tesla):has(#map.night) .jc .jc-g2 { stop-color: #111813; }
-  body:has(#app.tesla):has(#map.night) .jc-road { fill: #444d5a; }
-  body:has(#app.tesla):has(#map.night) .jc-edge { fill: #c9d1db; }
-  body:has(#app.tesla):has(#map.night) .jc-head { background: rgba(0, 0, 0, .55); color: #fff; }
-  body:has(#app.tesla):has(#map.night) .jc-head span { color: #8ab4ff; }
+  .jc-label:empty { display: none; }   /* 글이 없는 표지는 숨긴다 */
   /* ================= 하이패스·톨게이트 다듬기 (2026-11-14 요청: 다른 내비처럼) =================
      길안내 패널: TG 표지 + 거리 + 굵은 통행료 ('800원 하남톨게이트').
      하이패스 칸: 한 줄로 — 왼쪽 'hi-pass' 표지, 가운데 톨게이트 이름·통행료와 '하이패스 차로로', 오른쪽 큰 거리 */
@@ -1889,7 +1893,7 @@
   #map.gl .me-arrow { transition: transform .3s linear; }
   #map.drive.gl .cammk, #map.drive.gl .bumpmk { transform: none; transition: none; }
   /* 다크 스타일을 못 받았을 때만: 지도 캔버스를 어둡게 (색은 뒤집지 않는다) */
-  #map.gldim .mapcanvas canvas { filter: brightness(.55) contrast(1.1); }
+  #map.gldim .mapcanvas canvas { filter: invert(1) hue-rotate(180deg) brightness(.95) contrast(.9); }   /* v433: 눌러 어둡게(회색으로 남아 눈부셨다) 대신 뒤집어 어둡게 */
   /* v230: 밤에 GL 지도를 만들면 다크 스타일이 준비될 때까지(최대 12초) 지도 그림을 숨긴다 — 낮 스타일이 먼저 번쩍이지 않게 (바탕은 어두운 #map) */
   #map.night-wait .mapcanvas canvas { visibility: hidden; }
   /* v193 (운전자 '가끔 주행 중 화면이 하얀색으로 번쩍 하는 현상'): 네이버 지도 칸은 바탕이 밝은 회색(인라인 rgb(248,249,250))이고
@@ -2010,43 +2014,8 @@
   @keyframes fbpRec { 0%, 100% { box-shadow: 0 0 0 0 rgba(3, 199, 90, .55); } 50% { box-shadow: 0 0 0 8px rgba(3, 199, 90, 0); } }
   .fbbtn.open { box-shadow: inset 0 0 0 2px var(--nv-green), 0 0 0 4px rgba(3, 199, 90, .18); }
 
-  /* ================= v207 색깔 유도선 = 갈림 그림 (2026-11-24 운전자 '분홍색을 첫 번째 있는 걸로 보여 주고 … 그림을 알려 주는 게 훨씬 더 좋아',
-     '굳이 그림이 표기돼 있으면은 분홍색 화살표로 안 바꿔도 돼', '우리가 가지 않는 방향이라고 해도 그림에서 표지판에 표기를 해 주는 게 좋아') =================
-     위에서 내려다본 작은 갈림: 아래 줄기가 둘로 갈라지고, 갈 갈래에 그 색 선. 갈래마다 표지 — 우리 갈래는 진한 초록(왼쪽 끝 색 띠), 다른 갈래는 흐린 회색.
-     오른쪽으로 가는 그림, 왼쪽은 그림만 좌우 뒤집고 표지 자리는 바꾼다. 거리는 왼쪽 아래 */
-  .colorrow.split { display: block; position: relative; padding: 6px 12px 4px; }
-  .colorrow.split .cl-sw, .colorrow.split .cl-sw:has(svg) { display: block; position: relative; width: auto; height: auto; }
-  .colorrow.split .cl-sw svg.sp-pic { display: block; width: 100%; height: auto; overflow: visible; transform: none; }
-  .colorrow.split.cl-left .cl-sw svg.sp-pic { transform: scaleX(-1); }
-  .sp-pic .sp-road { fill: none; stroke: #d3d8de; stroke-linecap: butt; }
-  .sp-pic .sp-edge { fill: none; stroke: #aeb5be; stroke-linecap: butt; }
-  body:has(#map.night) .sp-pic .sp-edge { stroke: #6a727d; }
-  .sp-pic .sp-oth { stroke: #e2e5e9; }
-  .sp-pic .sp-dash { fill: none; stroke: #fff; stroke-width: 1.8; stroke-dasharray: 5 5; }
-  .sp-pic .sp-band { fill: none; stroke: var(--cl, #ff4fa3); stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; }
-  body:has(#map.night) .sp-pic .sp-road { stroke: #4b525c; }
-  body:has(#map.night) .sp-pic .sp-oth { stroke: #3d434b; }
-  body:has(#map.night) .sp-pic .sp-dash { stroke: #c9cfd6; }
-  .sp-sign { position: absolute; top: 1px; display: inline-flex; align-items: center; gap: 3px; max-width: 47%; padding: 3px 7px; border-radius: 4px;
-    font-size: calc(13px * var(--sgk, 1)); line-height: 1.15; color: #fff; white-space: nowrap; box-shadow: 0 1px 3px rgba(0, 0, 0, .22); }
-  .sp-sign b { font-weight: 800; }   /* v227: 자르지 않는다 */
-  .sp-names { display: flex; flex-direction: column; gap: 1px; }
-  .sg-wide .sp-sign.sp-ours { max-width: calc(100% - 4px); }
-  .sp-sign .sg-shield { flex: none; display: block; }
-  .sp-sign .sg-shield svg { display: block; width: 16px; height: 17px; }
-  .sp-ours { background: #0b7a43; padding-left: 10px; box-shadow: inset 4px 0 0 var(--cl, #ff4fa3), 0 1px 3px rgba(0, 0, 0, .22); }
-  .sp-other { background: #6b7280; opacity: .72; font-size: 12px; box-shadow: none; }
-  .sp-other b { font-weight: 700; }
-  .sp-far { right: 2px; } .sp-mid { right: 54%; } .sp-far2 { left: 2px; }
-  .colorrow.cl-left .sp-far { right: auto; left: 2px; }
-  .colorrow.cl-left .sp-mid { right: auto; left: 54%; }
-  .colorrow.cl-left .sp-far2 { left: auto; right: 2px; }
-  .colorrow.split #colorDist { position: absolute; left: 14px; bottom: 6px; font-size: 21px; }
-  #app.tesla .colorrow.split { border-top: 0; border-bottom: 1px solid var(--nv-line); }
   /* v209 목적지가 어느 쪽인지: 곧은 초록 화살표 끝 옆에 빨간 핀 (안내 줄·그다음 칸) */
   .turnicon svg.goal-side, .nexticon svg.goal-side, #app.tesla .turnicon svg.goal-side, #app.tesla .nexticon svg.goal-side { stroke: none; }
-  /* 분기점 확대 그림도: 다른 갈래 표지는 흐리게(읽히게), 우리 갈래 표지가 진하다 */
-  .junccard.nv .jc-label.jc-other { opacity: .74; filter: saturate(.45); box-shadow: none; }
   /* ================= v212 왼쪽 아래 카드 넓게 + 속도와 간격 (2026-11-24 운전자 '너무 붙어있는 느낌이라 조금 와이드하게 UI 개선해주고 속도도 조금 갭을 줘') =================
      - 카드: 안쪽 여백·칸 사이를 넓히고 칸 폭을 고르게(최소 84px), 나침반 줄과 주행 기록 사이에 얇은 줄
      - 넓은 화면(1000px 넘게)의 큰 속도: 카드 높이(--trip-h, 앱이 잰다)만큼 위 + 18px 띄운다. 예전엔 바닥에서 172px 고정이라
@@ -2055,10 +2024,8 @@
   /* 높이는 조금만 늘린다(152 → 약 162px): 넓은 화면(1307×747) 길안내 중 '잘못된 정보 신고' 버튼 밑과 속도 숫자 사이가 10px 넘게 남도록 */
   #app.tesla .trip { padding: 10px 18px 10px 14px; gap: 7px 36px; grid-template-columns: repeat(2, minmax(84px, max-content)); }
   #app.tesla .trip > .heading { padding-bottom: 6px; border-bottom: 1px solid var(--nv-line); }
-  @media (min-width: 1000px) {
-    #app.tesla .speedbox { bottom: calc(24px + var(--trip-h, 162px) + 18px); transition: opacity .25s ease; }
-    #app.tesla.speed-covered .speedbox, #app.tesla.trip-covered .speedbox { opacity: 0; }
-  }
+  #app.tesla.show-speed .speedbox { transition: opacity .25s ease; }
+  #app.tesla.show-speed.speed-covered .speedbox, #app.tesla.show-speed.trip-covered .speedbox { opacity: 0; }
 
   /* ================= v263 운전자 피드백 (2026-11-26 밤 주행 v262, 부모 세션 정리) =================
      - 안내 카드: 남은 거리·시간·도착·안내 종료는 아래 가운데 띠로 (왼쪽 칸이 짧아져 분기점 그림·단속 카드와 겹치지 않게)
@@ -2223,9 +2190,6 @@
   #app.tesla.fb-open .fbcorner { z-index: 1120; }
   #app.tesla.fb-covered .fbcorner { opacity: 0; }
   #app.tesla.fb-covered .fbcorner .fbbtn { pointer-events: none; }
-  @media (min-width: 1000px) {
-    #app.tesla .speedbox { bottom: calc(24px + 50px + 18px); }
-  }
 
   /* ===================== v282 (운전자 2026-11-28 사진들) =====================
      '저 가운데 떠있는걸 독바처럼 좀 내리는게' — 길안내 중 아래 띠는 네이버처럼 화면 맨 밑에 붙은 한 줄(높이 --dock-h).
@@ -2269,8 +2233,6 @@
   /* 버튼판: 칸 하나 더('글로'), 칸 폭 72 → 66 */
   .fbp-btn { width: 66px; }
   .fbp-btn.text { background: var(--nv-soft); }
-  /* v297 x42c: 경로가 아닌 출구 차로 표지(인천 ↓)는 조금 흐리게 — 경로 차로 표지가 먼저 읽히게 */
-  #juncLabel3.jx-dim { opacity: .72; }
   .fbp-note { font-size: 11.5px; font-weight: 600; color: var(--nv-sub); padding: 0 4px; line-height: 1.3; word-break: keep-all; }
   .fbp-btn.rec.on span::before { content: '● '; color: #ffdede; }
 
@@ -2309,8 +2271,8 @@
   #app.tesla .fbpanel:not([hidden]) { left: calc(100% + 10px); right: auto; bottom: 0; width: calc(4 * 66px + 3 * 6px + 16px); }
   #app.tesla .fbcorner .fbp-row { flex-wrap: wrap; }
   @keyframes fbpIn { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
-  /* 넓은 화면의 큰 속도는 두 버튼 위로 */
-  @media (min-width: 1000px) { #app.tesla .speedbox { bottom: calc(var(--trip-b) + 50px + 16px); } }
+  /* 큰 속도(설정 '속도계')는 두 버튼 위로 */
+  #app.tesla.show-speed .speedbox { bottom: calc(var(--trip-b) + 50px + 16px); }
 
   /* v288 목적지 300m 안에서 블록을 도는 경로를 받았을 때: 아래 가운데 '목적지 근처예요 · 안내 종료' (누르면 도착으로 끝낸다) */
   .nearend {
@@ -2435,6 +2397,520 @@
   #fbTextSheet .fbt-stt.live::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #03c75a; margin-right: 7px; vertical-align: 1px; animation: fbpRec 1.1s ease-in-out infinite; }
   #fbTextSheet textarea { font-size: 20px; }
   .fbp-btn[data-k="text"] span { font-size: 12.5px; line-height: 1.12; white-space: normal; word-break: keep-all; text-align: center; padding: 0 2px; }
+  /* ================= 영상 느낌 (v452 · 길안내 중 화면의 우리 쪽 칸은 v455) =================
+     운전자 2026-12-26: 화면 영상(둥근 카드 · 알약 스위치 · 미끄러지는 선택 버튼 · 낮밤이 위에서 아래로 번지며 바뀜)을 보내며 '이런느낌의 UI 가능?',
+     그 뒤 '내가 말한거 반영을 안한건가..?' — 시안(ui/glass/)에만 있던 느낌을 실제 내비에 입힌다.
+     · 입히는 곳: 설정 · 검색 · 주행 기록 · 글 의견 창, 지도 버튼, 알림, 아래 버튼판 · 음량 막대, 경로 고르기 · 고른 자리 카드, 위치 안내 카드,
+       길안내 중 화면의 아래 띠 · 주행 정보 칸 (v455)
+     · 그대로 두는 곳: 길안내 내용(안내 칸 · 분기점 그림 · 표지판 · 차로 · 단속 카드 · 속도 띠 · 다음 안내 칩 · 오른쪽 경로 막대) — 네이버 화면대로
+     · 강조 색(--fx-ac): 초록(기본) / 파랑(영상) — 설정 '화면 표시 › 강조 색'. 스위치 · 체크 표시와 지도 위 카드의 주 버튼(안내 시작 · 여기로 안내)에 쓴다
+       (v459: 설정의 고르기 칸 손잡이 · 고른 갈래 · 고른 차 아이콘은 색을 칠하지 않고 밝은 유리 조각으로 — 아래 '설정: 비치는 유리'. v460: 창 안의 주 버튼 — 검색 · 보내기 — 도 밝은 유리 조각)
+     · 움직임: 살짝 튀었다 자리 잡는다(--fx-sp). '움직임 줄이기'를 켠 기기에서는 모두 끈다 */
+  :root {
+    --fx-ac: #03c75a; --fx-ac2: #34dd85; --fx-ac-ink: #00a64a; --fx-ac-rgb: 3, 199, 90;
+    --fx-sp: cubic-bezier(.3, 1.5, .5, 1);
+    --fx-in: #f1f4f8; --fx-ctl: #e3e8ef; --fx-off: #b9bec7;
+    --fx-sh: rgba(40, 55, 80, .2); --fx-sh2: rgba(40, 55, 80, .3); --fx-inset: rgba(30, 40, 60, .1);
+    --fx-edge: rgba(255, 255, 255, .95); --fx-ge: rgba(255, 255, 255, .95); --fx-lo: rgba(255, 255, 255, .35);
+    --fx-veil: rgba(212, 222, 236, .5);
+  }
+  :root[data-accent=blue] { --fx-ac: #2478f2; --fx-ac2: #5ab0ff; --fx-ac-ink: #1f6fe0; --fx-ac-rgb: 36, 120, 242; }
+  body:has(#map.night) {
+    --fx-ac-ink: #3ddc84; --fx-in: rgba(255, 255, 255, .055); --fx-ctl: rgba(255, 255, 255, .1); --fx-off: #4a4f57;
+    --fx-sh: rgba(0, 0, 0, .42); --fx-sh2: rgba(0, 0, 0, .55); --fx-inset: rgba(0, 0, 0, .32);
+    --fx-edge: rgba(255, 255, 255, .14); --fx-ge: rgba(255, 255, 255, .55); --fx-lo: rgba(255, 255, 255, .05);
+    --fx-veil: rgba(8, 10, 14, .55);
+  }
+  :root[data-accent=blue] body:has(#map.night) { --fx-ac: #3b8cff; --fx-ac2: #6fb1ff; --fx-ac-ink: #7db8ff; --fx-ac-rgb: 59, 140, 255; }
+
+  /* ----- 창(설정 · 검색 · 기록 · 글 의견): 더 둥글게, 부드러운 그림자, 살짝 튀며 뜬다. 뒤 지도는 낮에는 밝게, 밤에는 어둡게 흐린다 */
+  body:has(#app.tesla) .sheet { background: var(--fx-veil); -webkit-backdrop-filter: blur(6px) saturate(125%); backdrop-filter: blur(6px) saturate(125%); }
+  body:has(#app.tesla) .sheet-card {
+    border-radius: 28px;
+    box-shadow: inset 0 1.5px 1px var(--fx-edge), inset 0 0 0 1px var(--nv-glass-edge), 0 18px 48px var(--fx-sh2);
+    animation: fxPop .5s var(--fx-sp) both;
+  }
+  /* 넘겨 보는 막대: 화살표 없이 가늘게, 둥근 모서리에 닿지 않게 위아래를 띄운다 */
+  body:has(#app.tesla) .sheet-card::-webkit-scrollbar { width: 7px; height: 7px; }
+  body:has(#app.tesla) .sheet-card::-webkit-scrollbar-track { background: transparent; margin: 22px 0; }
+  body:has(#app.tesla) .sheet-card::-webkit-scrollbar-thumb { background: rgba(128, 136, 148, .45); border-radius: 4px; border: 2px solid transparent; background-clip: padding-box; }
+  body:has(#app.tesla) .sheet-card::-webkit-scrollbar-button { display: none; }
+  @keyframes fxPop { from { opacity: 0; translate: 0 16px; scale: .965; } }
+  body:has(#app.tesla) .sheet-card h2 { font-size: 24px; letter-spacing: -.02em; }
+  /* 누르는 것들: 알약 모양, 누르면 살짝 눌렸다 튄다 */
+  body:has(#app.tesla) .sheet-card button { border-radius: 26px; transition: transform .4s var(--fx-sp), background .2s, color .2s, box-shadow .2s; }
+  body:has(#app.tesla) .sheet-card button:active { transform: scale(.96); }
+  body:has(#app.tesla) .sheet-card .row > button { font-weight: 700; }
+  body:has(#app.tesla) .sheet-card button.primary {   /* v460: 초록 칠 대신 옆 버튼보다 밝고 살짝 떠 있는 유리 조각 */
+    background: var(--gl-pick); color: var(--text);
+    box-shadow: inset 0 1px 0 var(--gl-rim), inset 0 0 0 1px var(--gl-edge), var(--gl-sh);
+  }
+  body:has(#app.tesla) .sheet-card button.result, body:has(#app.tesla) .sheet-card button.qchip, body:has(#app.tesla) .sheet-card button.star { border-radius: 18px; }
+  body:has(#app.tesla) .sheet-card button.trip-head { border-radius: 0; }
+  body:has(#app.tesla) .sheet-card button.tev { border-radius: 12px; }
+  body:has(#app.tesla) .tripc { border-radius: 20px; background: var(--fx-in); }
+  body:has(#app.tesla) .sheet-card button.qchip { background: rgba(var(--fx-ac-rgb), .1); box-shadow: inset 0 0 0 1px rgba(var(--fx-ac-rgb), .45); }
+  body:has(#app.tesla) .sheet-card button.qchip.unset { background: var(--fx-in); box-shadow: none; }
+  body:has(#app.tesla) .qchip:not(.unset) .qic { background: rgba(var(--fx-ac-rgb), .16); color: var(--fx-ac); }
+  /* 글 넣는 칸: 알약 모양, 안으로 살짝 들어간 느낌 */
+  /* v460: 유리 창 위에서는 유리에 파인 칸(--gl-track). 고르면 초록 테 대신 칸이 밝아지고 가는 회색 테 하나 */
+  body:has(#app.tesla) .sheet-card input:not([type=checkbox]) {
+    border-radius: 27px; padding: 14px 20px; border: 0; background: var(--gl-track, var(--fx-in));
+    box-shadow: inset 0 1px 3px var(--fx-inset);
+  }
+  body:has(#app.tesla) .sheet-card input:not([type=checkbox]):focus { outline: none; background: var(--gl-pane); box-shadow: inset 0 0 0 1.5px var(--gl-ring); }
+  body:has(#app.tesla) #fbTextSheet textarea { border-radius: 18px; border-color: transparent; background: var(--gl-track, var(--fx-in)); color: inherit; box-shadow: inset 0 1px 3px var(--fx-inset); }
+  body:has(#app.tesla) #fbTextSheet textarea:focus { outline: none; background: var(--gl-pane); box-shadow: inset 0 0 0 1.5px var(--gl-ring); }
+
+  /* ----- 설정: 묶음 카드 */
+  .settings .set-group { margin-top: 14px; padding: 4px 18px 12px; border-radius: 22px; background: var(--gl-pane, var(--fx-in)); box-shadow: inset 0 1px 0 var(--gl-rim, transparent), inset 0 0 0 1px var(--gl-line, transparent); }
+  .settings .set-group.dev { box-shadow: inset 0 0 0 1px rgba(229, 72, 77, .35); }
+  .settings .set-group h3 { margin: 14px 0 2px; font-size: 18px; letter-spacing: -.01em; }
+  .settings .set-group:not(.dev) h3 { color: var(--nv-fg, inherit); }
+  .settings .set-group .lbl { font-size: 15px; font-weight: 700; color: var(--nv-fg2, inherit); margin: 12px 0 8px; }
+  .settings .tgl { min-height: 58px; font-weight: 600; }
+  /* 스위치: 알약 손잡이가 튀며 넘어간다. 누르는 동안(.fx-g)에는 손잡이가 유리알처럼 커진다 */
+  .tgl input { width: 62px; height: 34px; }
+  .tgl i { width: 62px; height: 34px; border-radius: 17px; background: var(--fx-off); transition: background .3s; }
+  .tgl i::after {
+    top: 3px; left: 3px; width: 34px; height: 28px; border-radius: 14px; box-shadow: 0 2px 5px var(--fx-sh2);
+    transition: transform .5s var(--fx-sp), background .3s, box-shadow .3s;
+  }
+  .tgl input:checked + i { background: var(--fx-ac); }
+  .tgl input:checked + i::after { transform: translateX(22px); }
+  .tgl input:focus-visible + i { box-shadow: 0 0 0 3px rgba(var(--fx-ac-rgb), .35); }
+  .tgl.fx-g i::after {
+    background: rgba(255, 255, 255, .38); -webkit-backdrop-filter: blur(2px) saturate(160%); backdrop-filter: blur(2px) saturate(160%);
+    box-shadow: inset 0 2px 1px var(--fx-ge), inset 0 -2px 3px rgba(255, 255, 255, .5), inset 0 0 0 1px rgba(255, 255, 255, .5), 0 8px 18px var(--fx-sh2);
+    transform: translateX(-4px) scale(1.42);
+  }
+  .tgl.fx-g input:checked + i::after { transform: translateX(26px) scale(1.42); }
+  /* 값 올리고 내리기: [ − 값 + ] 한 알약 */
+  .settings .stepper { gap: 0; }
+  .settings .stepper .st-name { margin-right: 12px; }
+  body:has(#app.tesla) .settings .stepper button {
+    width: 46px; height: 40px; min-width: 46px; max-height: 40px; aspect-ratio: auto; border-radius: 0;
+    font-size: 23px; font-weight: 500; line-height: 1; background: var(--gl-track, var(--fx-ctl)); box-shadow: none;
+  }
+  body:has(#app.tesla) .settings .stepper button:first-of-type { border-radius: 20px 0 0 20px; }
+  body:has(#app.tesla) .settings .stepper button:last-of-type { border-radius: 0 20px 20px 0; }
+  body:has(#app.tesla) .settings .stepper button:active { transform: none; background: var(--gl-pick, #fff); }
+  body:has(#app.tesla) .settings .stepper button:disabled { opacity: 1; color: var(--fx-off); background: var(--gl-track, var(--fx-ctl)); }
+  .settings .stepper b { min-width: 64px; height: 40px; line-height: 40px; background: var(--gl-track, var(--fx-ctl)); font-size: 16px; box-shadow: inset 1px 0 0 rgba(128, 136, 148, .28), inset -1px 0 0 rgba(128, 136, 148, .28); }
+  /* 고르기 칸(select) → 미끄러지는 선택 버튼. 원래 칸은 숨기고 값만 쓴다 (app.js fx.seg) */
+  select.fx-src { display: none !important; }
+  .fx-seg { position: relative; display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); padding: 4px; border-radius: 26px; background: var(--gl-track, var(--fx-ctl)); box-shadow: inset 0 1px 2px var(--fx-inset); }
+  .fx-seg .fx-th {
+    position: absolute; z-index: 0; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / var(--n, 3)); border-radius: 22px; pointer-events: none;
+    background: var(--gl-pick, #fff); box-shadow: inset 0 1px 0 var(--gl-rim, #fff), inset 0 0 0 1px var(--gl-edge, transparent), var(--gl-sh, 0 3px 10px var(--fx-sh));
+    transform: translateX(calc(100% * var(--i, 0))); transition: transform .55s var(--fx-sp), background .25s, opacity .3s;
+  }
+  .fx-seg.fx-g .fx-th { opacity: .74; animation: fxPuff .55s; }
+  @keyframes fxPuff { 45% { scale: 1.08 1.2; } }
+  body:has(#app.tesla) .sheet-card .fx-seg button {
+    position: relative; z-index: 1; min-height: 46px; padding: 0 4px; border-radius: 22px; background: none; box-shadow: none;
+    font-size: 16px; font-weight: 700; white-space: nowrap; color: var(--nv-fg2, inherit); transition: color .25s;
+  }
+  body:has(#app.tesla) .sheet-card .fx-seg button[aria-checked=true] { color: var(--nv-fg, inherit); font-weight: 800; }
+  body:has(#app.tesla) .sheet-card .fx-seg button:active { transform: none; }
+  /* 강조 색 고르기: 동그란 두 색 */
+  .fx-accent { display: flex; align-items: center; gap: 14px; min-height: 58px; font-size: 17px; font-weight: 600; border-top: 1px solid var(--soft-line, rgba(127, 127, 127, .2)); }
+  .fx-accent > span { flex: 1; min-width: 0; }
+  body:has(#app.tesla) .sheet-card .fx-accent button {
+    flex: none; width: 38px; height: 38px; min-height: 0; padding: 0; border-radius: 50%;
+    box-shadow: inset 0 2px 1px rgba(255, 255, 255, .6), 0 4px 10px var(--fx-sh2); outline: 3px solid transparent; outline-offset: 3px;
+  }
+  body:has(#app.tesla) .sheet-card .fx-accent button[data-ac=green] { background: linear-gradient(#34dd85, #03c75a); }
+  body:has(#app.tesla) .sheet-card .fx-accent button[data-ac=blue] { background: linear-gradient(#5ab0ff, #2478f2); }
+  body:has(#app.tesla) .sheet-card .fx-accent button[data-ac=green][aria-checked=true] { outline-color: #03c75a; }
+  body:has(#app.tesla) .sheet-card .fx-accent button[data-ac=blue][aria-checked=true] { outline-color: #2478f2; }
+  body:has(#app.tesla) .sheet-card .fx-accent button:active { transform: scale(1.16); }
+  /* 자동차 아이콘 칸 */
+  body:has(#app.tesla) #carIcons button.ci { border-radius: 18px; }
+  body:has(#app.tesla) #carIcons button.ci.on { border: 2px solid transparent; background: var(--gl-pick, #fff); box-shadow: inset 0 1px 0 var(--gl-rim, #fff), inset 0 0 0 1.5px var(--gl-ring, rgba(60, 70, 90, .4)), var(--gl-sh, 0 3px 10px var(--fx-sh)); }
+  .opt-link { color: var(--fx-ac-ink); }
+
+  /* ----- 설정 갈래 (v459, 운전자 2026-12-27 '설정쪽 너무 스크롤 내려서 보는건 못찾을 수 있으니까 좀 좋은 스타일로다가 잘 보여줘봐')
+     왼쪽: 갈래 목록(이름 + 안에 든 것) · 오른쪽: 고른 갈래의 내용과 늘 보이는 닫기. 고른 갈래 위로 손잡이가 튀며 옮겨 간다.
+     좁은 화면(720px 아래)은 갈래가 위쪽 한 줄. 스위치 · 글자 크기는 예전 그대로 (2026-12-03 '글씨가 작아') */
+  .sheet-card.settings {
+    width: min(900px, 100%); height: min(700px, 100%); max-height: 100%; padding: 0; overflow: hidden;
+    display: grid; grid-template-columns: 240px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+  }
+  /* 설정: 비치는 유리 (v459, 운전자 2026-12-27 설정 화면을 보고 '초록색 기반보다는 음.. 애플느낌 뭐라고하지 저걸 좀 자연스러운걸로 하면 좋은데'
+       + 유리 화면 사진 두 장 — 뿌연 유리판 위에 더 밝은 유리 칸, 고른 것은 색이 아니라 밝은 조각과 가는 빛 테두리)
+     · 창: 뒤 지도가 뿌옇게 비치는 유리 한 장. 뒤 흐림은 창이 직접 한다 — 가림막(#sheet)에 흐림이 걸려 있으면 그 안의 창은 지도까지 닿지 못해 가림막의 흐림은 끈다
+     · 갈래 목록 · 묶음: 그 위에 얹힌 더 밝은 유리 칸 + 가는 빛 테두리
+     · 고른 것(갈래 · 고르기 칸 손잡이 · 말하는 것 칩 · 차 아이콘): 색을 칠하지 않고 밝은 유리 조각
+     · 색은 작은 곳에만: 갈래 아이콘 동그라미(갈래마다 다른 색), 켜진 스위치, 칩의 체크
+     · 작은 글자(--muted)는 유리 위에서도 읽히게 조금 진하게 */
+  .sheet-card, body:has(#app.tesla) .sheet-card {   /* v460: 설정만 쓰던 값을 네 창(설정 · 검색 · 주행 기록 · 글 의견)이 같이 쓴다 */
+    --gl-card: rgba(230, 234, 241, .68); --gl-pane: rgba(255, 255, 255, .6); --gl-pick: rgba(255, 255, 255, .95);
+    --gl-rim: rgba(255, 255, 255, .92); --gl-edge: rgba(255, 255, 255, .5); --gl-line: rgba(70, 80, 100, .08); --gl-track: rgba(100, 110, 130, .17); --gl-ring: rgba(60, 70, 90, .42);
+    --gl-sh: 0 3px 10px rgba(40, 52, 76, .16), 0 1px 2px rgba(40, 52, 76, .1);
+    --muted: #6d7583;
+  }
+  body:has(#map.night) .sheet-card {
+    --gl-card: rgba(22, 25, 31, .68); --gl-pane: rgba(255, 255, 255, .07); --gl-pick: rgba(255, 255, 255, .2);
+    --gl-rim: rgba(255, 255, 255, .26); --gl-edge: rgba(255, 255, 255, .12); --gl-line: rgba(255, 255, 255, .07); --gl-track: rgba(0, 0, 0, .28); --gl-ring: rgba(255, 255, 255, .55);
+    --gl-sh: 0 3px 10px rgba(0, 0, 0, .32);
+    --muted: #a7aeb8;
+  }
+  body:has(#app.tesla) .sheet { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  body:has(#app.tesla) .sheet-card {
+    background-color: var(--gl-card);
+    -webkit-backdrop-filter: blur(30px) saturate(175%); backdrop-filter: blur(30px) saturate(175%);
+    box-shadow: inset 0 1.5px 1px var(--gl-rim), inset 0 0 0 1px var(--gl-edge), 0 22px 60px var(--fx-sh2);
+  }
+  .set-nav {
+    display: flex; flex-direction: column; min-width: 0; min-height: 0; margin: 10px 0 10px 10px; padding: 12px 9px 9px; border-radius: 20px;
+    background: var(--gl-pane); box-shadow: inset 0 1px 0 var(--gl-rim), inset 0 0 0 1px var(--gl-line);
+  }
+  .settings .set-nav h2 { flex: none; margin: 0 10px 12px; }
+  .set-tabs { position: relative; flex: 1; display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+  .set-tabs .set-th {
+    position: absolute; z-index: 0; left: 0; top: 0; width: var(--w, 100%); height: var(--h, 60px); border-radius: 18px; pointer-events: none;
+    background: var(--gl-pick); box-shadow: inset 0 1px 0 var(--gl-rim), inset 0 0 0 1px var(--gl-edge), var(--gl-sh);
+    transform: translate(var(--x, 0px), var(--y, 0px)); transition: transform .5s var(--fx-sp), width .25s, height .25s;
+  }
+  body:has(#app.tesla) .settings .set-tabs button, .settings .set-tabs button {
+    position: relative; z-index: 1; flex: none; display: flex; align-items: center; gap: 11px; width: 100%; min-height: 60px; padding: 6px 10px;
+    border: 0; border-radius: 18px; background: none; box-shadow: none; color: inherit; text-align: left; cursor: pointer;
+  }
+  body:has(#app.tesla) .settings .set-tabs button[hidden], .settings .set-tabs button[hidden] { display: none; }
+  body:has(#app.tesla) .settings .set-tabs button:active { transform: scale(.97); }
+  .sn-ic {
+    flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: #fff;
+    background: linear-gradient(180deg, var(--c2, #aeb2ba), var(--c1, #8e8e93)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .42), 0 1px 3px rgba(30, 40, 60, .2);
+  }
+  .sn-ic svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .set-tabs button[data-tab=sound] .sn-ic { --c1: #ff2d55; --c2: #ff6b88; }
+  .set-tabs button[data-tab=screen] .sn-ic { --c1: #0a7aff; --c2: #4da6ff; }
+  .set-tabs button[data-tab=cams] .sn-ic { --c1: #ff9500; --c2: #ffb84d; }
+  .set-tabs button[data-tab=guide] .sn-ic { --c1: #5856d6; --c2: #8583ff; }
+  .set-tabs button[data-tab=map] .sn-ic { --c1: #2fb350; --c2: #62d97e; }
+  .set-tabs button[data-tab=mine] .sn-ic { --c1: #e0a100; --c2: #ffcf40; }
+  .set-tabs button[data-tab=dev] .sn-ic { --c1: #48484a; --c2: #6f6f74; }
+  .sn-tx { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .sn-tx b { font-size: 17px; font-weight: 800; letter-spacing: -.01em; line-height: 1.2; }
+  .sn-tx small { font-size: 13px; font-weight: 600; color: var(--muted); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .set-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .set-head { flex: none; display: flex; align-items: center; gap: 12px; padding: 16px 16px 6px 26px; }
+  .set-head h3 { flex: 1; min-width: 0; margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
+  body:has(#app.tesla) .sheet-card .set-x, .sheet-card .set-x {
+    flex: none; width: 46px; height: 46px; min-height: 0; padding: 0; border-radius: 50%; display: grid; place-items: center; background: var(--gl-pane); color: inherit;
+    box-shadow: inset 0 1px 0 var(--gl-rim), inset 0 0 0 1px var(--gl-line), 0 2px 8px rgba(40, 52, 76, .1);
+  }
+  .set-x svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+  .set-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 18px 18px; container: setbody / inline-size; }
+  .settings .set-body .set-group { display: none; }
+  .settings .set-body .set-group.on { display: block; }
+  .settings .set-body .set-group[hidden] { display: none; }
+  .settings .set-body .set-group.solo { margin-top: 8px; padding-top: 6px; }
+  .settings .set-body .set-group.solo > h3 { display: none; }   /* 갈래에 묶음이 하나면 제목은 위의 큰 글자 하나로 */
+  body:has(#app.tesla) .set-body::-webkit-scrollbar, body:has(#app.tesla) .set-tabs::-webkit-scrollbar { width: 7px; height: 7px; }
+  body:has(#app.tesla) .set-body::-webkit-scrollbar-track, body:has(#app.tesla) .set-tabs::-webkit-scrollbar-track { background: transparent; margin: 8px 0; }
+  body:has(#app.tesla) .set-body::-webkit-scrollbar-thumb, body:has(#app.tesla) .set-tabs::-webkit-scrollbar-thumb { background: rgba(128, 136, 148, .45); border-radius: 4px; border: 2px solid transparent; background-clip: padding-box; }
+  body:has(#app.tesla) .set-body::-webkit-scrollbar-button, body:has(#app.tesla) .set-tabs::-webkit-scrollbar-button { display: none; }
+  /* 넓은 칸에서는 짧은 스위치를 두 줄로 나란히, 자동차 아이콘은 한 줄에 다섯 */
+  @container setbody (min-width: 470px) {
+    .tgl-2 { display: grid; grid-template-columns: 1fr 1fr; column-gap: 34px; }
+    .settings .caricons { grid-template-columns: repeat(5, 1fr); }
+  }
+  /* 낮은 화면(804×638 · UI '더 크게'): 창을 위아래로 더 채워 '지도' 갈래까지 넘기지 않고 보이게 */
+  @media (max-height: 700px) {
+    #sheet { padding: 8px; }
+    .set-head { padding-top: 10px; padding-bottom: 4px; }
+    .set-nav { margin: 8px 0 8px 8px; padding-top: 10px; }
+    .settings .tgl-2 .tgl { min-height: 52px; }
+    body:has(#app.tesla) #carIcons button.ci, #carIcons button.ci { padding: 8px 4px 6px; }
+  }
+  /* 안내 멘트 단계 (v459, 운전자 '없음 - 최소 - 중간 - 많음 식으로'): 고른 단계에서 말하는 것에 불이 들어온다 */
+  .talk-hint { margin: 12px 2px 0; font-size: 15.5px; font-weight: 700; line-height: 1.45; color: var(--nv-fg, inherit); }
+  .talk-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 14px; }
+  .talk-list .tk {
+    display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 13px 0 10px; border-radius: 18px; font-size: 15px; font-weight: 700; white-space: nowrap;
+    color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--gl-track); transition: background .25s, color .25s, box-shadow .25s;
+  }
+  .talk-list .tk::before { content: ''; flex: none; width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 2px currentColor; opacity: .5; }
+  .talk-list .tk.on { color: var(--nv-fg, inherit); background: var(--gl-pick); box-shadow: inset 0 1px 0 var(--gl-rim), inset 0 0 0 1px var(--gl-edge), var(--gl-sh); }
+  .talk-list .tk.on::before {
+    opacity: 1; box-shadow: none;
+    background: var(--fx-ac) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.3 5 8.7 9.5 3.7' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 11px no-repeat;
+  }
+  /* UI 크기: 고르는 글자도 그만큼 커진다 */
+  body:has(#app.tesla) .sheet-card #optUiScale + .fx-seg button[data-v=l], #optUiScale + .fx-seg button[data-v=l] { font-size: 18px; }
+  body:has(#app.tesla) .sheet-card #optUiScale + .fx-seg button[data-v=xl], #optUiScale + .fx-seg button[data-v=xl] { font-size: 20px; }
+  @media (max-width: 720px) {
+    .sheet-card.settings { height: 100%; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    .set-nav { margin: 8px 8px 0; padding: 6px; }
+    .settings .set-nav h2 { display: none; }
+    .set-tabs { flex-direction: row; overflow-x: auto; overflow-y: hidden; gap: 6px; padding-bottom: 2px; scrollbar-width: none; }
+    body:has(#app.tesla) .set-tabs::-webkit-scrollbar, .set-tabs::-webkit-scrollbar { display: none; }
+    body:has(#app.tesla) .settings .set-tabs button, .settings .set-tabs button { width: auto; min-height: 48px; padding: 4px 14px 4px 6px; }
+    .sn-ic { width: 34px; height: 34px; }
+    .sn-tx small { display: none; }
+    .sn-tx b { white-space: nowrap; }
+    .set-head { padding: 10px 12px 2px 18px; }
+    .set-head h3 { font-size: 21px; }
+    .set-body { padding: 0 12px 14px; }
+  }
+
+  /* ----- 검색 · 주행 기록 · 글 의견 창도 같은 유리로 (v460, 운전자 2026-12-27: 설정을 유리로 바꾼 뒤 '검색 · 주행 기록 · 의견 창도 같은 유리 모양으로 바꿀까요?' 에 '바꿔 줘')
+     · 창 · 가림막 · 색 값(--gl-*)은 위 '설정: 비치는 유리'를 네 창이 같이 쓴다
+     · 머리(늘 보임 — 검색 칸 · 제목, 오른쪽에 닫기 ✕)와 내용(넘치면 내용만 넘겨 본다)으로 나눴다. 예전에는 창 전체가 넘어가 닫기가 맨 아래에 있었다
+     · 줄 · 칸 · 버튼은 밝은 유리 칸, 주 버튼(검색 · 보내기)은 그보다 더 밝고 떠 있는 조각. 초록 칠(주 버튼 · 집 칸 · 지금 주행 테두리 · '과속 없음' 딱지 · 글 칸의 테)은 뺐다
+     · 색은 작은 곳에만: 집(파랑) · 회사(주황) 동그라미, 즐겨찾기 별, '과속' 딱지(빨강), 지금 주행 중 점(초록) */
+  .sheet-card.sh-glass { display: flex; flex-direction: column; overflow: hidden; padding: 18px 18px 0; }
+  .sh-head { flex: none; display: flex; align-items: center; gap: 10px; }
+  .sh-glass .sh-head h2 { flex: 1; min-width: 0; margin: 0 0 0 6px; }
+  .sh-body { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -18px; padding: 14px 18px 18px; }
+  .sh-body > :first-child { margin-top: 0; }
+  .sh-glass .results > * { flex: none; }   /* 목록이 창보다 길면 줄여 넣지 않고 넘겨 본다 — 없으면 옆으로 미는 줄(.qcats)이 납작하게 눌려 안 보인다 */
+  .sh-glass .hint, .sh-glass .rtitle, #fbTextSheet .fbt-note, #fbTextSheet .fbt-stt { margin-left: 6px; margin-right: 6px; }   /* 제목과 왼쪽 줄을 맞춘다 */
+  .sh-glass .rtitle { font-size: 14px; }
+  #fbTextSheet .fbt-note { font-size: 14px; color: var(--muted); }
+  body:has(#app.tesla) .sh-body::-webkit-scrollbar { width: 7px; height: 7px; }
+  body:has(#app.tesla) .sh-body::-webkit-scrollbar-track { background: transparent; margin: 4px 0 18px; }
+  body:has(#app.tesla) .sh-body::-webkit-scrollbar-thumb { background: rgba(128, 136, 148, .45); border-radius: 4px; border: 2px solid transparent; background-clip: padding-box; }
+  body:has(#app.tesla) .sh-body::-webkit-scrollbar-button { display: none; }
+  /* 누르는 것 · 줄: 밝은 유리 칸, 누르는 동안 더 밝게 (주 버튼 · 닫기 ✕ 는 저마다의 규칙이 이긴다) */
+  body:has(#app.tesla) .sh-glass button { background: var(--gl-pane); box-shadow: inset 0 1px 0 var(--gl-rim), inset 0 0 0 1px var(--gl-line); }
+  body:has(#app.tesla) .sh-glass button:not(.trip-head):not(.tev):active { background: var(--gl-pick); }
+  body:has(#app.tesla) .sh-glass button.star { background: var(--gl-pane); }
+  body:has(#app.tesla) .sh-glass button.trip-head { box-shadow: none; }
+  body:has(#app.tesla) .sh-glass button.tev { box-shadow: none; }
+  /* 검색 칸: 왼쪽에 돋보기 */
+  .searchrow.sh-head { position: relative; }
+  .searchrow.sh-head::before {
+    content: ''; position: absolute; left: 17px; top: 50%; width: 21px; height: 21px; margin-top: -10.5px; pointer-events: none; background: var(--muted);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.8'/%3E%3Cpath d='m15.6 15.6 5 5'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.8'/%3E%3Cpath d='m15.6 15.6 5 5'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  body:has(#app.tesla) .sheet-card .searchrow input:not([type=checkbox]) { padding-left: 46px; }
+  /* 자주 찾는 종류: 좁은 화면에서 옆으로 밀 때 창 가장자리까지 이어진다 */
+  .sh-glass .qcats { margin-left: -18px; margin-right: -18px; padding-left: 18px; padding-right: 18px; }
+  /* 검색: 집 · 회사 칸도 유리 칸 — 색은 동그라미에만 (정하지 않은 것은 회색) */
+  body:has(#app.tesla) .sh-glass button.qchip, body:has(#app.tesla) .sh-glass button.qchip.unset { background: var(--gl-pane); box-shadow: inset 0 1px 0 var(--gl-rim), inset 0 0 0 1px var(--gl-line); }
+  body:has(#app.tesla) .sheet-card.sh-glass .qchip .qic {
+    color: #fff; background: linear-gradient(180deg, var(--c2, #aeb2ba), var(--c1, #8e8e93)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .42), 0 1px 3px rgba(30, 40, 60, .2);
+  }
+  .sh-glass .qchip[data-q=home]:not(.unset) .qic { --c1: #0a7aff; --c2: #4da6ff; }
+  .sh-glass .qchip[data-q=work]:not(.unset) .qic { --c1: #ff9500; --c2: #ffb84d; }
+  body:has(#app.tesla) .sh-glass .ftag { color: inherit; background: var(--gl-track); }
+  /* 주행 기록: 주행마다 유리 칸. 지금 주행은 초록 테두리 대신 밝은 조각 + 작은 초록 점. '과속 없음'은 조용한 회색, '과속'만 빨강 */
+  body:has(#app.tesla) .sh-glass .tripc { background: var(--gl-pane); box-shadow: inset 0 1px 0 var(--gl-rim), inset 0 0 0 1px var(--gl-line); }
+  body:has(#app.tesla) .sh-glass .tripc.live { background: var(--gl-pick); box-shadow: inset 0 1px 0 var(--gl-rim), inset 0 0 0 1px var(--gl-edge), var(--gl-sh); }
+  .sh-glass .tripc.live .tc-top b::before {
+    content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; vertical-align: 1px; background: #34c759; box-shadow: 0 0 0 3px rgba(52, 199, 89, .22);
+  }
+  .sh-glass .tc-events { border-top-color: var(--gl-line); }
+  body:has(#app.tesla) .sh-glass .okb { background: var(--gl-track); color: var(--muted); }
+  /* 글 의견: 창이 좁다 */
+  #fbTextSheet .sh-body > textarea { display: block; }
+
+  /* ----- 지도 버튼: 동그란 유리 버튼, 검색은 알약. 누르면 살짝 커졌다 돌아온다 */
+  #app.tesla .btn { border-radius: 50%; }
+  #app.tesla .searchbtn { border-radius: 20px; }
+  #app.tesla .btn, #app.tesla .searchbtn {
+    box-shadow: inset 0 1.5px 1px var(--nv-glass-hi), inset 0 -1.5px 2px var(--fx-lo), inset 0 0 0 1px var(--nv-glass-edge), 0 6px 18px var(--fx-sh);
+    transition: transform .4s var(--fx-sp), background .2s, opacity .25s ease;
+  }
+  #app.tesla .btn:active, #app.tesla .searchbtn:active { transform: scale(1.14); }
+  #app.tesla #hupBtn.on { color: var(--fx-ac-ink); }
+  #app.tesla #locate.alert { background: var(--fx-ac); }
+
+  /* ----- 알림: 알약 모양, 아래에서 튀며 뜬다 */
+  #app.tesla .toast {
+    border-radius: 24px; padding: 11px 20px; background: rgba(36, 44, 60, .9);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 10px 26px var(--fx-sh2); animation: fxToast .55s var(--fx-sp) both;
+  }
+  body:has(#map.night) #app.tesla .toast { background: rgba(52, 56, 64, .82); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16), 0 10px 26px rgba(0, 0, 0, .5); }
+  @keyframes fxToast { from { opacity: 0; translate: 0 18px; scale: .9; } }
+
+  /* ----- 아래 버튼판 · 음량 막대 */
+  #app.tesla .navtray button { border-radius: 22px; }
+  #app.tesla .navtray.open button { transition: transform .4s var(--fx-sp); }
+  #app.tesla .navtray button:active { transform: scale(1.06); }
+  #app.tesla .navtray svg { color: var(--fx-ac-ink); }
+  #app.tesla .navtray button.on { color: var(--fx-ac-ink); box-shadow: inset 0 0 0 2px var(--fx-ac), inset 0 1px 0 var(--nv-glass-hi), var(--nv-shadow-lg); }
+  #app.tesla .navtray button.upd { background: var(--fx-ac); }
+  #app.tesla .navtray button.upd svg { color: #fff; }
+  /* v457 음량 칸 (운전자 2026-12-27 '음량 쪽 디자인도 리퀴드글래스 처럼 적용이 안된거 같아 애플 느낌이 났으면 좋겠어'):
+     흰 카드 + 초록 막대 + 흰 손잡이였던 것을 애플 제어 센터의 음량 막대처럼 — 카드를 없애고 비치는 유리 캡슐 하나.
+     채운 부분은 흰 유리, 아래에 스피커 그림(채운 부분 위에서는 어두운 색, 유리 위에서는 흰색 — 물결 수가 크기를 따라간다, 0% 는 x),
+     손잡이는 없다 (채운 끝이 곧 손잡이) — 잡고 움직이는 동안 캡슐이 옆으로 살짝 부풀고 숫자 알약이 커진다. 숫자는 위의 작은 유리 알약.
+     쓰는 법 · 크기 범위(0~200%, 가운데 눈금 100%)는 v300 그대로 */
+  :root { --fx-vol-track: rgba(92, 104, 126, .4); --fx-vol-fill: rgba(255, 255, 255, .96); --fx-vol-rim: rgba(255, 255, 255, .62); --fx-vol-hi: rgba(255, 255, 255, .85);
+    --fx-vol-ic: #fff; --fx-vol-ic2: #2a313c; --fx-vol-sh: rgba(30, 40, 60, .3); }
+  body:has(#map.night) { --fx-vol-track: rgba(255, 255, 255, .13); --fx-vol-fill: rgba(255, 255, 255, .9); --fx-vol-rim: rgba(255, 255, 255, .2); --fx-vol-hi: rgba(255, 255, 255, .34);
+    --fx-vol-ic: rgba(255, 255, 255, .92); --fx-vol-ic2: #1d222a; --fx-vol-sh: rgba(0, 0, 0, .55); }
+  #app.tesla .nt-vol {
+    width: 76px; padding: 0; gap: 9px; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+    animation: fxVolIn .5s var(--fx-sp);   /* 투명도는 움직이지 않는다 — 투명도가 걸린 칸 안에서는 캡슐의 뒤 흐림(backdrop-filter)이 지도까지 닿지 않는다 */
+  }
+  @keyframes fxVolIn { from { translate: 0 22px; scale: .82; } }
+  #app.tesla .nt-vol > b {
+    min-width: 62px; padding: 3px 12px 4px; border-radius: 16px; text-align: center; color: var(--nv-fg);
+    background-color: var(--nv-glass); -webkit-backdrop-filter: var(--nv-blur); backdrop-filter: var(--nv-blur);
+    box-shadow: inset 0 1.5px 1px var(--fx-edge), inset 0 0 0 1px var(--nv-glass-edge), 0 6px 16px var(--fx-sh);
+  }
+  #app.tesla .nv-bar {
+    width: 66px; height: 198px; border-radius: 33px; background: linear-gradient(180deg, rgba(255, 255, 255, .3), rgba(255, 255, 255, 0) 46%) var(--fx-vol-track);
+    -webkit-backdrop-filter: blur(16px) saturate(185%); backdrop-filter: blur(16px) saturate(185%);
+    box-shadow: 0 14px 32px var(--fx-vol-sh), 0 2px 6px var(--fx-vol-sh);
+    transition: transform .45s var(--fx-sp);
+  }
+  #app.tesla .nv-bar.drag { transform: scaleX(1.08); }   /* 옆으로만 부푼다 — 세로 크기는 손가락 높이를 음량으로 바꾸는 자라서 그대로 */
+  /* 유리 테두리와 반짝임은 맨 위에 덧그린다 (채운 부분 위에도 테두리가 이어지게) */
+  #app.tesla .nv-bar::after {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    box-shadow: inset 0 0 0 1px var(--fx-vol-rim), inset 0 2px 1.5px var(--fx-vol-hi), inset 0 -2px 2.5px rgba(255, 255, 255, .22);
+  }
+  #app.tesla .nv-bar i { overflow: hidden; background: linear-gradient(180deg, #fff, var(--fx-vol-fill) 60%); box-shadow: 0 -1px 6px rgba(255, 255, 255, .35); }
+  #app.tesla .nv-bar:not(.drag) i { transition: height .4s var(--fx-sp); }   /* 톡 눌러 옮기면 튀며 따라간다 (잡고 움직일 때는 손가락에 바로 붙는다) */
+  .nv-ic { display: none; }
+  #app.tesla .navtray svg.nv-ic { display: block; position: absolute; left: 50%; bottom: 15px; width: 28px; height: 28px; margin-left: -14px; pointer-events: none; color: var(--fx-vol-ic);
+    filter: drop-shadow(0 1px 1.5px rgba(20, 30, 50, .35)); }
+  #app.tesla .navtray .nv-bar i svg.nv-ic { color: var(--fx-vol-ic2); filter: none; }
+  .nv-ic .sp { fill: currentColor; stroke: currentColor; stroke-width: 1.2; stroke-linejoin: round; }
+  .nv-ic .w { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
+  .nv-ic .mx { display: none; }
+  .nv-bar[data-lv="0"] .nv-ic .w1, .nv-bar[data-lv="0"] .nv-ic .w2, .nv-bar[data-lv="0"] .nv-ic .w3, .nv-bar[data-lv="1"] .nv-ic .w2, .nv-bar[data-lv="1"] .nv-ic .w3, .nv-bar[data-lv="2"] .nv-ic .w3 { display: none; }
+  .nv-bar[data-lv="0"] .nv-ic .mx { display: block; }
+  /* 가운데 눈금(100%): 흰 채움 위에서도 유리 위에서도 보이게 밝은 줄 + 어두운 줄 */
+  #app.tesla .nv-bar u { left: 22px; right: 22px; height: 2px; margin-top: -1px; border-radius: 1px; background: rgba(255, 255, 255, .7); box-shadow: 0 1px 0 rgba(20, 30, 50, .28); opacity: 1; }
+  #app.tesla .nv-bar s { display: none; }   /* 손잡이는 없다 — 애플 막대처럼 채운 끝이 곧 손잡이 (잡는 동안은 캡슐이 부풀고 숫자 알약이 커진다) */
+  #app.tesla .nt-vol > b { transition: scale .4s var(--fx-sp); }
+  #app.tesla .nt-vol:has(.nv-bar.drag) > b { scale: 1.1; }
+  #app.tesla .nv-bar.drag::after { box-shadow: inset 0 0 0 1.5px var(--fx-vol-rim), inset 0 2.5px 2px var(--fx-vol-hi), inset 0 -2px 2.5px rgba(255, 255, 255, .3); }
+
+  /* ----- 경로 고르기 · 고른 자리 카드 · 위치 안내 카드 */
+  #app.tesla .routecard { border-radius: 26px; }
+  #app.tesla .routecard button { border-radius: 24px; transition: transform .4s var(--fx-sp), background .2s, box-shadow .2s; }
+  #app.tesla .routecard button:active { transform: scale(.96); }
+  #app.tesla .routecard button.alt { border-radius: 18px; }
+  #app.tesla .routecard button.alt.on { background: rgba(var(--fx-ac-rgb), .1); box-shadow: inset 0 0 0 2px var(--fx-ac); }
+  #app.tesla .alt.on .alt-label { color: var(--fx-ac-ink); }
+  #app.tesla .routecard button.pk-x { border-radius: 50%; }
+  #app.tesla .routecard button.primary {
+    background: linear-gradient(180deg, var(--fx-ac2), var(--fx-ac) 60%); color: #fff;
+    box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, .55), 0 6px 16px rgba(var(--fx-ac-rgb), .32);
+  }
+  .gpsnotice { border-radius: 26px; }
+  .gpsnotice ol { border-radius: 18px; background: var(--fx-in); }
+  .gpsnotice button { border-radius: 20px; transition: transform .4s var(--fx-sp); }
+  .gpsnotice button.gn-go { background: linear-gradient(180deg, var(--fx-ac2), var(--fx-ac) 60%); box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, .55), 0 6px 16px rgba(var(--fx-ac-rgb), .32); }
+
+  /* ----- 길안내 중 화면의 우리 쪽 칸 (v455, 운전자 2026-12-27 '바꿔 줘' — '길안내 중 화면의 아래 띠와 주행 정보 칸도 같은 느낌으로 바꿀까요?'에 대한 답)
+     자리와 크기는 그대로, 모양만 바꾼다. 길안내 내용(안내 칸 · 분기점 그림 · 표지판 · 차로 · 단속 카드 · 다음 안내 칩 · 오른쪽 경로 막대)은 손대지 않는다.
+     · 아래 띠: 맨 밑 한 줄 · 높이 40px 은 그대로 (v282 운전자 '독바처럼 좀 내리는게', 왼쪽 칸 바닥 계산 fitColumn 이 #navBar 높이를 쓴다).
+       지금 위치는 그 안의 알약 칸, '안내 종료'는 빨간 알약. (v455 는 바탕을 양옆 6px · 바닥 4px 띄운 유리 알약으로 그렸는데 v457 에서 다시 붙였다 — 아래)
+     · 주행 정보 칸: 크기 · 자리 · 비침은 그대로 (운전자 2026-11-26 '좀 작게 한 다음에 조금 투명하게 blur', 'GPS 는 그대로 밑에 두고') — 모서리만 더 둥글게, 나침반 줄은 알약 칸 */
+  :root { --fx-tile: rgba(110, 125, 150, .13); --fx-end: #e03131; --fx-end-bg: rgba(240, 62, 62, .12); --fx-end-ring: rgba(240, 62, 62, .3);
+    --fx-via: #d9480f; --fx-via-bg: rgba(247, 103, 7, .13); --fx-via-ring: rgba(247, 103, 7, .38); }
+  body:has(#map.night) { --fx-tile: rgba(255, 255, 255, .09); --fx-end: #ff6b6b; --fx-end-bg: rgba(255, 107, 107, .15); --fx-end-ring: rgba(255, 107, 107, .38);
+    --fx-via: #ffa94d; --fx-via-bg: rgba(255, 169, 77, .15); --fx-via-ring: rgba(255, 169, 77, .42); }
+  /* v457 (운전자 2026-12-27 '안내 종료가 오른쪽 끝에 있어서 누르기가 쉽지 않네 주소를 조금 줄이던가 해주고 하단바는 전으로 붙이고 디자인은 그대로 살려 줘'):
+     · 아래 띠는 다시 화면 맨 밑 · 양옆에 붙은 한 줄 (v282 모양, 높이 40px). v455 의 떠 있는 알약 바탕(::before)은 없앴다. 유리 바탕과 안쪽 알약 칸은 그대로
+     · '안내 종료': 오른쪽 끝에서 36px 안쪽으로 들이고 116x32 로 키웠다 (v455 는 80x28, 끝에서 10px). 누르는 자리는 띠 높이 전체(40px) · 양옆 8px 더.
+       지금 위치 칸은 그만큼 짧아진다
+     · 경유지가 있으면 남은 거리 옆에 주황 '경유지 넘어가기' (운전자 '경유 표시가 안보이고 다음 안내 누를 수 있게 해주고') — 네이버의 '이번 경유지 넘어가기' */
+  /* v461 (운전자 2026-12-28 '현재 위치 폭 줄이고 왼쪽 조금 갭 더 늘려줘볼래'): 지금 위치 칸은 남는 자리를 다 채우지 않고 400px(--loc-w), 화면 가운데에 둔다 (버튼판도 가운데에서 열린다).
+     · 왼쪽 글자와는 12px → 적어도 28px, 보통 75~95px. 띠 왼쪽 여백은 16 → 36px 로 오른쪽과 같다
+     · 자리가 모자라면(긴 글자 · 경유지 버튼 · 좁은 화면) 칸 오른쪽의 빈자리(::after)가 먼저 8px 까지 줄고, 그다음에 칸이 줄어든다
+     · 칸 양옆의 빈자리를 눌러도 전처럼 버튼판이 열린다 (app.js — 좁아진 것은 보이는 모양만). 띠가 누름을 받으므로 뒤의 지도가 눌리지 않는다 */
+  #app.tesla.docked .navbar.on {
+    --loc-w: 400px;
+    padding: 0 36px; pointer-events: auto;
+    background-color: var(--nv-glass); background-image: var(--nv-sheen); -webkit-backdrop-filter: var(--nv-blur); backdrop-filter: var(--nv-blur);
+    box-shadow: inset 0 1.5px 1px var(--fx-edge), 0 -1px 0 var(--nv-glass-edge), 0 -4px 14px var(--fx-sh);
+  }
+  #app.tesla.docked .navbar.on::after { content: ''; order: 2; flex: 0 1000 calc(50% - var(--loc-w) / 2 - 116px); min-width: 8px; }   /* 116px = '안내 종료' 너비 */
+  #app.tesla.docked .nb-meta #nbEta { margin-right: 28px; }
+  #app.tesla.docked .nb-meta:has(+ .nb-via:not([hidden])) #nbEta { margin-right: 12px; }
+  /* 지금 위치 칸: 보이는 알약은 30px, 누르는 자리는 띠 높이 전체(40px) — 위아래 5px 은 비치는 테두리로 남겨 바탕만 안쪽에 칠한다 */
+  #app.tesla.docked .navbar.on .road {
+    flex: 0 1 var(--loc-w); height: 100%; padding: 0 10px 0 14px; margin: 0 0 0 auto; border: solid transparent; border-width: 5px 0; border-radius: 15px / 20px;
+    background: var(--fx-ctl) padding-box; box-shadow: inset 0 1px 2px var(--fx-inset);
+    transition: transform .4s var(--fx-sp), background-color .2s;
+  }
+  #app.tesla.docked .navbar.on .road:active { transform: scale(.985); background-color: rgba(var(--fx-ac-rgb), .2); }
+  #app.tesla.docked .nb-meta button {
+    position: relative; min-height: 0; height: 32px; min-width: 116px; margin-left: 0; padding: 0 18px; border-radius: 16px; font-size: 15px;
+    color: var(--fx-end); background: var(--fx-end-bg); box-shadow: inset 0 0 0 1px var(--fx-end-ring);
+    transition: transform .4s var(--fx-sp), background-color .2s;
+  }
+  #app.tesla.docked .nb-meta button::after { content: ''; position: absolute; inset: -4px -8px; }   /* 누르는 자리: 띠 높이 전체 · 양옆 8px 더 (화면 모서리까지는 아니다 — 띠 오른쪽 끝 28px 은 비워 둔다) */
+  #app.tesla.docked .nb-meta button:active { transform: scale(.95); background-color: var(--fx-end-ring); }
+  .nb-via { display: none; }
+  #app.tesla.docked .navbar.on .nb-via:not([hidden]) {
+    display: inline-flex; align-items: center; position: relative; order: 1; flex: none; height: 30px; margin: 0 28px 0 0; padding: 0 13px; border: 0; border-radius: 15px;
+    font: inherit; font-size: 14px; font-weight: 800; white-space: nowrap; cursor: pointer; pointer-events: auto;
+    color: var(--fx-via); background: var(--fx-via-bg); box-shadow: inset 0 0 0 1px var(--fx-via-ring);
+    transition: transform .4s var(--fx-sp), background-color .2s;
+  }
+  #app.tesla.docked .navbar.on .nb-via::after { content: ''; position: absolute; inset: -5px -4px; }   /* 누르는 자리: 띠 높이 전체 */
+  #app.tesla.docked .navbar.on .nb-via:active { transform: scale(.95); background-color: var(--fx-via-ring); }
+  @media (max-width: 700px) {   /* 좁은 화면: 띠 양 끝 여백과 간격 · 버튼 너비를 줄여 한 줄에 들인다 (v460 까지와 같은 모양) */
+    #app.tesla.docked .navbar.on { padding: 0 8px 0 16px; }
+    #app.tesla.docked .navbar.on::after { flex-basis: 8px; }
+    #app.tesla.docked .nb-meta #nbEta { margin-right: 12px; }
+    #app.tesla.docked .navbar.on .nb-via:not([hidden]) { margin-right: 8px; }
+  }
+  @media (max-width: 560px) {   /* 휴대폰 세로: 경유지가 있는 동안 남은 시간 · 도착 시각은 뺀다 (도착 시각은 오른쪽 경로 막대에도 있다) — 다 넣으면 '안내 종료'가 화면 밖으로 밀렸다 */
+    #app.tesla.docked .nb-meta:has(+ .nb-via:not([hidden])) #nbTime, #app.tesla.docked .nb-meta:has(+ .nb-via:not([hidden])) #nbEta { display: none; }
+    #app.tesla.docked .nb-meta button { min-width: 0; padding: 0 12px; }
+  }
+  /* 길안내가 아닐 때의 지금 위치 띠: 알약 */
+  #app.tesla .road { border-radius: 18px; transition: transform .4s var(--fx-sp); }
+  #app.tesla .navbar:not(.on) .road {
+    box-shadow: inset 0 1.5px 1px var(--nv-glass-hi), inset 0 -1.5px 2px var(--fx-lo), inset 0 0 0 1px var(--nv-glass-edge), 0 6px 18px var(--fx-sh);
+  }
+  #app.tesla .navbar:not(.on) .road:active { transform: scale(.97); }
+  /* 주행 정보 칸 */
+  #app.tesla .trip {
+    border-radius: 20px;
+    box-shadow: inset 0 1.5px 1px var(--fx-edge), inset 0 0 0 1px var(--nv-glass-edge), 0 3px 12px var(--fx-sh);   /* 그림자는 작게 — 바로 밑 GPS 글자 뒤가 어두워지지 않게 */
+  }
+  #app.tesla .trip > .heading { margin: 0 -3px; padding: 2px 10px 2px 2px; border-bottom: 0; border-radius: 13px; background: var(--fx-tile); }   /* 양옆으로 3px 내밀어 값 글자와 왼쪽을 맞춘다 (칸 크기는 그대로) */
+  #app.tesla .trip .compass {
+    background: linear-gradient(180deg, var(--fx-ac2), var(--fx-ac) 70%); color: #fff;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 2px 5px rgba(var(--fx-ac-rgb), .35);
+  }
+  /* 왼쪽 아래 동그란 버튼(제보 · 의견 · 업데이트): 누르면 지도 버튼처럼 살짝 커졌다 돌아온다 */
+  #app.tesla .fbcorner .fbbtn, #app.tesla .fbcorner .cam-miss, #app.tesla .fbcorner .updbtn { transition: transform .4s var(--fx-sp), background-color .2s; }
+  #app.tesla .fbcorner .fbbtn:active, #app.tesla .fbcorner .cam-miss:active, #app.tesla .fbcorner .updbtn:active { transform: scale(1.1); }
+
+  /* ----- 낮밤이 바뀌는 움직임 (손으로 바꿀 때만, app.js feel.theme): 새 화면이 위에서 아래로 드러나고, 그 경계를 보랏빛 띠가 덮고 내려간다 (영상처럼).
+     띠는 화면 높이의 64% — 새 화면이 드러나는 흐린 경계(40%)를 늘 덮는다. html.fx-vt 는 그 움직임이 도는 동안만 붙는다. 길이는 --fx-dur (시험에서 늘려 본다) */
+  #fxAurora {
+    position: fixed; left: -5%; right: -5%; top: 0; height: 64%; z-index: 5000; pointer-events: none; opacity: 0; view-transition-name: fx-aurora;
+    background: linear-gradient(180deg, #5560f500 0, #5560f5 16%, #6f72ff 45%, #93a0ff 78%, #a9b6ff00 100%);   /* 파랑보라 띠 — 내려가는 동안 색이 분홍 · 살구로 옮겨 간다 (fxSweep) */
+  }
+  #fxAurora.on { opacity: 1; }
+  @property --fx-m { syntax: "<percentage>"; inherits: false; initial-value: -40%; }
+  ::view-transition { pointer-events: none; }
+  html.fx-vt::view-transition-group(root) { animation-duration: var(--fx-dur, 1.6s); }
+  html.fx-vt::view-transition-old(root) { animation: fxOld var(--fx-dur, 1.6s) both; mix-blend-mode: normal; }
+  html.fx-vt::view-transition-new(root) {
+    animation: fxNew var(--fx-dur, 1.6s) cubic-bezier(.45, .1, .4, 1) both; mix-blend-mode: normal;
+    -webkit-mask: linear-gradient(180deg, #000 var(--fx-m), transparent calc(var(--fx-m) + 40%)); mask: linear-gradient(180deg, #000 var(--fx-m), transparent calc(var(--fx-m) + 40%));
+  }
+  html.fx-vt::view-transition-group(fx-aurora) { animation: none; }
+  html.fx-vt::view-transition-old(fx-aurora) { display: none; }
+  html.fx-vt::view-transition-new(fx-aurora) { animation: fxSweep var(--fx-dur, 1.6s) cubic-bezier(.45, .1, .4, 1) both; mix-blend-mode: normal; }
+  @keyframes fxNew { from { --fx-m: -40%; } to { --fx-m: 100%; } }
+  @keyframes fxOld { to { filter: blur(7px); transform: scale(.985); } }
+  @keyframes fxSweep { from { transform: translateY(-100%); opacity: .96; filter: hue-rotate(0deg); } 82% { opacity: .9; } to { transform: translateY(160%); opacity: 0; filter: hue-rotate(135deg); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    body:has(#app.tesla) .sheet-card, #app.tesla .toast, .fx-seg.fx-g .fx-th { animation: none !important; }
+    #app.tesla .nt-vol { animation: none !important; }
+    .tgl i::after, .fx-seg .fx-th, .set-tabs .set-th, .talk-list .tk, .nv-bar s, #app.tesla .nv-bar, #app.tesla .nv-bar i, #app.tesla .nt-vol > b, #app.tesla .btn, #app.tesla .searchbtn, body:has(#app.tesla) .sheet-card button, #app.tesla .routecard button, #app.tesla .navtray.open button, .gpsnotice button,
+    #app.tesla .road, #app.tesla.docked .nb-meta button, #app.tesla.docked .navbar.on .nb-via, #app.tesla .fbcorner .fbbtn, #app.tesla .fbcorner .cam-miss, #app.tesla .fbcorner .updbtn { transition: none !important; }
+  }
+  /* ================= 영상 느낌 끝 ================= */
   /* 운전자 2026-12-16 '두두두둑 → 스르르': 달리는 동안은 움직이는 지도 위 유리 흐림을 끈다 (매 화면 다시 계산하느라 버거웠다). 바탕은 더 진하게 */
   #app.tesla.moving { --nv-blur: none; --nv-glass: rgba(255, 255, 255, .95); }
   #app.tesla.moving.ui-night { --nv-glass: rgba(34, 37, 42, .92); }
@@ -2461,7 +2937,7 @@
         <div id="limitSign" class="limit" hidden><span id="limitVal">60</span></div>
       </div>
     </div>
-    <div id="navBar" class="navbar"><div id="nbMeta" class="nb-meta" hidden><b id="nbRemain">-</b><span id="nbTime">-</span><span id="nbEta">-</span><button id="nbEnd" type="button">안내 종료</button></div><div id="roadName" class="road"></div></div>
+    <div id="navBar" class="navbar"><div id="nbMeta" class="nb-meta" hidden><b id="nbRemain">-</b><span id="nbTime">-</span><span id="nbEta">-</span><button id="nbEnd" type="button">안내 종료</button></div><button id="nbVia" class="nb-via" type="button" hidden>경유지 넘어가기</button><div id="roadName" class="road"></div></div>
     <!-- 경고 묶음: 일반 화면에서는 그대로 풀어 놓고(display: contents), 테슬라 모드에서는 길안내 패널 바로 밑에 세로로 쌓는다 -->
     <div class="alerts">
     <!-- 단속 서랍: 테슬라 모드에서는 길안내 패널 밑에서 스르륵 내려온다 (일반 화면에서는 그대로 풀어 놓음) -->
@@ -2470,7 +2946,7 @@
                갈 차로는 줄기와 이번 방향 가지가 파랗게. 직진이면 오른쪽에 남은 거리 -->
           <div id="laneRow" class="lanerow" hidden></div>
           <!-- 분기점 그림: 고속도로 진출입·갈림길 600m 앞부터 (v248, 예전 800m) (가야 할 쪽 파랗게, 위에 방면, 밑에 안내 지점·남은 거리) -->
-          <div id="juncCard" class="junccard" hidden><div id="juncSvg" class="jc-svg"></div><div id="juncLabel" class="jc-label"></div><div id="juncLabel2" class="jc-label jc-other"></div><div id="juncLabel3" class="jc-label jc-other" hidden></div><div class="jc-head"><b id="juncPlace"></b></div></div>
+          <div id="juncCard" class="junccard" hidden><div id="juncSvg" class="jc-svg"></div><div id="juncLabel" class="jc-label"></div><div id="juncLabel2" class="jc-label jc-other"></div></div>
           <div id="camCard" class="camcard" hidden>
             <div class="cam-sign"><i class="cam-ico" aria-hidden="true"></i><span id="camLimit">60</span></div>
             <div class="cam-info">
@@ -2551,6 +3027,7 @@
   <section id="map" aria-label="지도">
     <button id="searchBtn" class="searchbtn"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>목적지 검색</button>
     <div id="source" class="badge" hidden></div>
+    <div id="newRoad" class="newroad" role="status" hidden><span class="nr-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 3.5 4 20.5M15.5 3.5 20 20.5"/><path d="M12 4.5v2.6M12 10.7v2.6M12 16.9v2.6"/></svg></span><span class="nr-t"><b>처음 가는 길</b><small id="newRoadSub"></small></span><i class="nr-bar" aria-hidden="true"></i></div>
     <!-- 새 버전이 나와 있을 때만 보이는 작은 업데이트 버튼 (누르면 새 버전으로, 길안내 중이면 이어서 안내) -->
     <button id="updBtn" class="updbtn" hidden><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg><span>업데이트</span></button>
 
@@ -2580,6 +3057,8 @@
         </div>
         <span id="turnBadge" class="turnbadge" hidden>비보호</span>
       </div>
+      <!-- v433 (운전자 '첫번째 우회전 … 두번째 우회전 … 헷갈리는'): 나갈 출구 바로 앞의 다른 출구 -->
+      <div id="passRow" class="passrow" hidden aria-label="맨 오른쪽 차로 이용"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 22V13c0-5 4-6 12-6M14 3l4.5 4L14 11" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="passText"><b>맨 오른쪽 차로</b> 이용</span></div>
       <div id="nextTurn" class="nextturn" hidden aria-label="그다음 안내"><span id="nextLead" class="nextlead" hidden>이어서</span><span id="nextIcon" class="nexticon"></span><span id="nextDist"></span><span id="nextAfter" class="nextafter"></span><span id="nextChain" class="nextchain" hidden></span></div>
       <!-- v162 (2026-11-19 운전자 '녹색 분홍색 안내선'): 고속도로 분기점·나들목 바닥 색깔 유도선. 갈라지기 1km 앞부터 '분홍색 유도선 따라가기' -->
       <div id="colorRow" class="colorrow" hidden aria-label="노면 색깔 유도선"><span class="cl-sw" aria-hidden="true"><i></i></span><b id="colorDist"></b><span id="colorText" class="cl-text"></span></div>
@@ -2633,7 +3112,7 @@
       <button id="ntVia"><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><path d="M12 7.5v6M9 10.5h6"/></svg><span id="ntViaLabel">경유지 추가</span></button>
       <!-- v299 음량 (v300 운전자 'UI가 구려가지고 스와이프나 터치 잡고 올렸다 내렸다'): 누르면 버튼 위에 세로 막대 — 잡고 올리고 내리거나 톡 눌러 그 높이로 (0~200%, 가운데 눈금 100%) -->
       <div class="nt-volwrap"><button id="ntVol"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6"/><path d="M18 6.5a7.8 7.8 0 0 1 0 11"/></svg><span id="ntVolLabel">음량 100%</span></button>
-        <div id="ntVolBox" class="nt-vol" hidden><b id="ntVolPct">100%</b><div id="ntVolBar" class="nv-bar" role="slider" aria-label="음량" aria-valuemin="0" aria-valuemax="200" aria-valuenow="100"><i id="ntVolFill"></i><u></u><s id="ntVolKnob"></s></div></div></div>
+        <div id="ntVolBox" class="nt-vol" hidden><b id="ntVolPct">100%</b><div id="ntVolBar" class="nv-bar" role="slider" aria-label="음량" aria-valuemin="0" aria-valuemax="200" aria-valuenow="100" data-lv="2"><svg class="nv-ic" viewBox="0 0 24 24" aria-hidden="true"><path class="sp" d="M3.4 9.5h3.5l4.7-4.1v13.2l-4.7-4.1H3.4z"/><path class="w w1" d="M14.7 9.5a3.5 3.5 0 0 1 0 5"/><path class="w w2" d="M17 7.2a6.8 6.8 0 0 1 0 9.6"/><path class="w w3" d="M19.3 4.9a10 10 0 0 1 0 14.2"/><path class="w mx" d="M15.4 9.6l4.8 4.8m0-4.8l-4.8 4.8"/></svg><i id="ntVolFill"><svg class="nv-ic" viewBox="0 0 24 24" aria-hidden="true"><path class="sp" d="M3.4 9.5h3.5l4.7-4.1v13.2l-4.7-4.1H3.4z"/><path class="w w1" d="M14.7 9.5a3.5 3.5 0 0 1 0 5"/><path class="w w2" d="M17 7.2a6.8 6.8 0 0 1 0 9.6"/><path class="w w3" d="M19.3 4.9a10 10 0 0 1 0 14.2"/><path class="w mx" d="M15.4 9.6l4.8 4.8m0-4.8l-4.8 4.8"/></svg></i><u></u><s id="ntVolKnob"></s></div></div></div>
       <div id="ntVer" class="nt-ver"></div>
       <button id="ntSearch"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><span>목적지 검색</span></button>
       <!-- 새 버전이 나와 있을 때만: 누르면 새 버전으로 (길안내 중이었으면 같은 목적지로 이어서 안내) -->
@@ -2676,59 +3155,120 @@
 </div>
 
 <div id="searchSheet" class="sheet" hidden>
-  <div class="sheet-card" role="dialog" aria-label="목적지 검색">
-    <div class="searchrow">
+  <!-- v460: 유리 창. 머리(검색 칸 · 검색 · 닫기 ✕)는 늘 보이고, 목록(#results)만 넘겨 본다 — 예전 맨 아래 '닫기' 는 ✕ 로 -->
+  <div class="sheet-card sh-glass" role="dialog" aria-label="목적지 검색">
+    <div class="searchrow sh-head">
       <input id="q" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="장소 이름이나 주소">
       <button id="qBtn" class="primary">검색</button>
-      <button id="qClose" class="qclose" aria-label="검색창 닫기">✕</button>
+      <button id="searchClose" type="button" class="set-x" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
     <pre id="qLog" hidden style="margin:4px 12px;font:12px/1.35 monospace;color:#9fe;white-space:pre-wrap;max-height:180px;overflow:auto"></pre>
-    <div id="results" class="results"></div>
-    <div class="row end"><button id="searchClose">닫기</button></div>
+    <div id="results" class="results sh-body"></div>
   </div>
 </div>
 
 <!-- v282 글로 의견 (운전자 '음성으로 하면 사생활 침해당했다 생각할 수 있으니 텍스트로 남길 수 있는'): 의견 버튼판의 '글로' 칸 -->
 <div id="fbTextSheet" class="sheet" hidden>
-  <div class="sheet-card" role="dialog" aria-label="텍스트로 의견 보내기">
-    <h2>텍스트로 보내기</h2>
-    <textarea id="fbText" maxlength="500" rows="3" placeholder="예: 이 카메라는 실제로 50m 앞에 있어요"></textarea>
-    <p id="fbTextStt" class="fbt-stt" hidden></p>
-    <p class="fbt-note">글자만 보내요. 녹음하지 않아요. '의견'을 누른 때의 위치와 떠 있던 안내가 함께 가요.</p>
-    <div class="row end"><button id="fbTextCancel" type="button">취소</button><button id="fbTextRedo" type="button" hidden>다시</button><button id="fbTextSend" type="button" class="primary">보내기</button></div>
+  <div class="sheet-card sh-glass" role="dialog" aria-label="텍스트로 의견 보내기">
+    <header class="sh-head"><h2>텍스트로 보내기</h2></header>
+    <div class="sh-body">
+      <textarea id="fbText" maxlength="500" rows="3" placeholder="예: 이 카메라는 실제로 50m 앞에 있어요"></textarea>
+      <p id="fbTextStt" class="fbt-stt" hidden></p>
+      <p class="fbt-note">글자만 보내요. 녹음하지 않아요. '의견'을 누른 때의 위치와 떠 있던 안내가 함께 가요.</p>
+      <div class="row end"><button id="fbTextCancel" type="button">취소</button><button id="fbTextRedo" type="button" hidden>다시</button><button id="fbTextSend" type="button" class="primary">보내기</button></div>
+    </div>
   </div>
 </div>
 
 <!-- 주행 기록: 주행마다 거리·시간·속도, 누르면 과속한 곳 목록 -->
 <div id="tripSheet" class="sheet" hidden>
-  <div class="sheet-card" role="dialog" aria-label="주행 기록">
-    <h2>주행 기록</h2>
-    <p id="tripSum" class="hint"></p>
-    <div id="tripList" class="trips"></div>
-    <div class="row end"><button id="tripClear">기록 지우기</button><button id="tripClose" class="primary">닫기</button></div>
+  <!-- v460: 유리 창. 제목과 닫기 ✕ 는 늘 보이고 목록만 넘겨 본다. '기록 지우기' 는 예전처럼 목록 맨 아래 -->
+  <div class="sheet-card sh-glass" role="dialog" aria-label="주행 기록">
+    <header class="sh-head"><h2>주행 기록</h2><button id="tripClose" type="button" class="set-x" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+    <div class="sh-body">
+      <p id="tripSum" class="hint"></p>
+      <div id="tripList" class="trips"></div>
+      <div class="row end"><button id="tripClear" type="button">기록 지우기</button></div>
+    </div>
   </div>
 </div>
 
 <div id="sheet" class="sheet" hidden>
   <!-- v172 (2026-11-20 운전자 빨간 펜): 설정을 묶음 카드 + 큰 스위치로. 네이버 Client ID 칸은 없앰(서버 키를 씀),
        서버 주소·진단·데모·아이콘 관리·소리 테스트·운영자 토큰은 '정보'의 버전 글자를 5번 누르면 열리는 개발자 메뉴로.
-       v173: 자료별 출처 문단은 뺐다(운전자 '악용한다고') — OSM(ODbL)·공공데이터 이름만 지도 출처 표시 옆에 -->
-  <div class="sheet-card settings" role="dialog" aria-label="설정">
-    <h2>설정</h2>
+       v173: 자료별 출처 문단은 뺐다(운전자 '악용한다고') — OSM(ODbL)·공공데이터 이름만 지도 출처 표시 옆에
+       v459 (운전자 2026-12-27 '설정쪽 너무 스크롤 내려서 보는건 못찾을 수 있으니까 좀 좋은 스타일로다가 잘 보여줘봐'):
+       한 줄로 길게 내려 보던 것을 갈래(왼쪽 목록: 이름과 안에 든 것) + 고른 갈래의 내용(오른쪽)으로 나눴다. 닫기는 오른쪽 위에 늘 보인다.
+       묶음(section.set-group)의 data-tab 이 갈래 — 고른 갈래의 묶음만 보인다 (app.js setTab). '내 신고'·'개발자' 갈래는 그 묶음이 보일 때만 -->
+  <div class="sheet-card settings" role="dialog" aria-label="설정" data-tab="sound">
+    <nav class="set-nav" aria-label="설정 갈래">
+      <h2>설정</h2>
+      <div class="set-tabs" role="tablist">
+        <i class="set-th" aria-hidden="true"></i>
+        <button type="button" role="tab" data-tab="sound" aria-selected="true"><span class="sn-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.3a8 8 0 0 1 0 11.4"/></svg></span><span class="sn-tx"><b>소리</b><small>안내 멘트 · 경고음</small></span></button>
+        <button type="button" role="tab" data-tab="screen" aria-selected="false"><span class="sn-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12.5" rx="2.5"/><path d="M8.5 20.5h7M12 17v3.5"/></svg></span><span class="sn-tx"><b>화면</b><small>UI 크기 · 속도계 · 색</small></span></button>
+        <button type="button" role="tab" data-tab="cams" aria-selected="false"><span class="sn-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="8" width="13" height="9" rx="2.2"/><path d="m15.5 11.3 5.5-3v8.4l-5.5-3"/><path d="M6 8V5.5h4"/></svg></span><span class="sn-tx"><b>단속 · 경고</b><small>카메라 · 방지턱 · 표지</small></span></button>
+        <button type="button" role="tab" data-tab="guide" aria-selected="false"><span class="sn-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 20.5v-7.2a4.3 4.3 0 0 1 4.3-4.3H18"/><path d="m14.2 5 4 4-4 4"/></svg></span><span class="sn-tx"><b>길안내</b><small>분기점 · 차로 · 경로</small></span></button>
+        <button type="button" role="tab" data-tab="map" aria-selected="false"><span class="sn-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 6.6 9 4l6 2.6L21 4v13.4L15 20l-6-2.6L3 20z"/><path d="M9 4v13.4M15 6.6V20"/></svg></span><span class="sn-tx"><b>지도</b><small>야간 · 방향 · 차 아이콘</small></span></button>
+        <button type="button" role="tab" data-tab="mine" aria-selected="false" hidden><span class="sn-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5.5 21V4"/><path d="M5.5 5h11.2l-2.2 3.6 2.2 3.6H5.5"/></svg></span><span class="sn-tx"><b>내 신고</b><small>고친 카메라 · 지점</small></span></button>
+        <button type="button" role="tab" data-tab="info" aria-selected="false"><span class="sn-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M12 11v5.6M12 7.4v.4"/></svg></span><span class="sn-tx"><b>정보</b><small>보내는 정보 · 버전</small></span></button>
+        <button type="button" role="tab" data-tab="dev" aria-selected="false" hidden><span class="sn-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 8 4.2 4L5 16M12.5 16.5H19"/></svg></span><span class="sn-tx"><b>개발자</b><small>서버 · 진단 · 데모</small></span></button>
+      </div>
+    </nav>
+    <div class="set-main">
+      <header class="set-head"><h3 id="setTitle">소리</h3><button id="closeSheet" type="button" class="set-x" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+      <div class="set-body">
 
-    <section class="set-group" aria-label="소리">
+    <section class="set-group" data-tab="sound" aria-label="소리">
       <h3>소리</h3>
-      <label class="tgl"><span>음성 안내</span><input type="checkbox" id="optVoice"><i aria-hidden="true"></i></label>
+      <!-- v459 (운전자 2026-12-27 '안내 멘트 너무 많이 알려주는데 없음 - 최소 - 중간 - 많음 식으로 좀 해줘 뭔가 지금은 많음인거 같긴 해'):
+           예전 '음성 안내' 스위치 자리. 없음 = 음성 끔. 밑의 칩은 고른 단계에서 말하는 것 (app.js TALK_FROM · renderTalk) -->
+      <label class="lbl" for="optTalk">안내 멘트</label>
+      <select id="optTalk">
+        <option value="0" data-s="없음">없음</option>
+        <option value="1" data-s="최소">최소</option>
+        <option value="2" data-s="중간">중간</option>
+        <option value="3" data-s="많음">많음</option>
+      </select>
+      <p id="talkHint" class="talk-hint"></p>
+      <div id="talkList" class="talk-list" aria-label="이 단계에서 말하는 것"></div>
       <label class="tgl"><span>경고음</span><input type="checkbox" id="optBeep"><i aria-hidden="true"></i></label>
       <p id="voiceState" class="hint warnline" hidden></p>
     </section>
 
-    <section class="set-group" aria-label="단속·경고">
+    <!-- v459 UI 크기 (운전자 2026-12-27 '지금도 뭔가 시원해서 좋은데 그냥 UI 크기 설정할 수 있게 설정에 넣어주고'): 키울 수 있는 화면에서만 보인다 (app.js ui.can) -->
+    <section id="uiScaleGroup" class="set-group" data-tab="screen" aria-label="UI 크기" hidden>
+      <h3>UI 크기</h3>
+      <label class="lbl" for="optUiScale">글자 · 버튼 · 그림 크기</label>
+      <select id="optUiScale">
+        <option value="1" data-s="기본">기본</option>
+        <option value="l" data-s="크게">크게</option>
+        <option value="xl" data-s="더 크게">더 크게</option>
+      </select>
+      <p class="hint">키우면 지도는 그만큼 덜 보여요. 화면이 예전보다 작아 보이면 '더 크게'가 예전 크기예요.</p>
+    </section>
+
+    <section class="set-group" data-tab="screen" aria-label="화면 표시">
+      <h3>화면 표시</h3>
+      <label class="tgl"><span>속도계</span><input type="checkbox" id="optSpeedo"><i aria-hidden="true"></i></label>
+      <label class="tgl"><span>시계·날짜</span><input type="checkbox" id="optClock"><i aria-hidden="true"></i></label>
+      <label class="tgl"><span>날씨</span><input type="checkbox" id="optWeather"><i aria-hidden="true"></i></label>
+      <div class="fx-accent" role="radiogroup" aria-label="강조 색"><span>강조 색</span><button type="button" role="radio" data-ac="green" aria-label="초록" aria-checked="true"></button><button type="button" role="radio" data-ac="blue" aria-label="파랑" aria-checked="false"></button></div>
+      <label class="lbl" for="optRes">지도 그리기 해상도</label>
+      <select id="optRes">
+        <option value="0.8" data-s="가장 부드럽게">가장 부드럽게 (흐림)</option>
+        <option value="1" data-s="부드럽게">부드럽게 (기본)</option>
+        <option value="1.4" data-s="보통">보통</option>
+        <option value="0" data-s="선명하게">선명하게 (화면 그대로)</option>
+      </select>
+    </section>
+
+    <section class="set-group" data-tab="cams" aria-label="단속·경고">
       <h3>단속·경고</h3>
       <label class="tgl"><span>단속 카메라 경고</span><input type="checkbox" id="optCams"><i aria-hidden="true"></i></label>
       <div class="stepper sub" role="group" aria-label="과속 경고음 설정">
         <span class="st-name">과속 경고음 설정<small id="camKmhHint"></small></span>
-        <button type="button" id="camKmhDn" aria-label="1 km/h 줄이기">◀</button><b id="camKmhVal">끔</b><button type="button" id="camKmhUp" aria-label="1 km/h 늘리기">▶</button>
+        <button type="button" id="camKmhDn" aria-label="1 km/h 줄이기">−</button><b id="camKmhVal">끔</b><button type="button" id="camKmhUp" aria-label="1 km/h 늘리기">+</button>
       </div>
       <label class="tgl"><span>제한속도 없는 신호 전용 카메라 알림</span><input type="checkbox" id="optSigCams"><i aria-hidden="true"></i></label>
       <label class="tgl"><span>과속방지턱 알림</span><input type="checkbox" id="optBumps"><i aria-hidden="true"></i></label>
@@ -2736,55 +3276,48 @@
       <label class="tgl"><span>주의 표지 알림</span><input type="checkbox" id="optSigns"><i aria-hidden="true"></i></label>
     </section>
 
-    <section class="set-group" aria-label="길안내 화면">
+    <section class="set-group" data-tab="guide" aria-label="길안내 화면">
       <h3>길안내 화면</h3>
       <label class="tgl"><span>분기점 표시</span><input type="checkbox" id="optJunction"><i aria-hidden="true"></i></label>
       <label class="tgl"><span>차로 안내(회전·직진)</span><input type="checkbox" id="optLanes"><i aria-hidden="true"></i></label>
       <label class="tgl"><span>고속도로 휴게소</span><input type="checkbox" id="optRest"><i aria-hidden="true"></i></label>
-      <label class="tgl"><span>날씨 표시</span><input type="checkbox" id="optWeather"><i aria-hidden="true"></i></label>
     </section>
 
-    <section class="set-group" aria-label="지도">
-      <h3>지도</h3>
-      <label class="lbl" for="optNight">야간 지도</label>
-      <select id="optNight">
-        <option value="auto">자동 (해 지면 어둡게)</option>
-        <option value="on">항상 어둡게</option>
-        <option value="off">항상 밝게</option>
-      </select>
-      <p class="hint">자동이면 지금 위치의 해 지는 시각에 맞춰 지도를 어둡게 바꿉니다. 터널 안에서도 어둡게 바뀌고, 나오면 돌아옵니다. 지도 위 달·해 버튼으로도 자동 → 항상 어둡게 → 항상 밝게 순서로 바꿀 수 있습니다.</p>
-      <label class="tgl"><span>진행 방향이 위로</span><input type="checkbox" id="optHup"><i aria-hidden="true"></i></label>
-      <label class="tgl"><span>실시간 교통</span><input type="checkbox" id="optTraffic"><i aria-hidden="true"></i></label>
-      <label class="tgl"><span>벡터 지도</span><input type="checkbox" id="optGl"><i aria-hidden="true"></i></label>
-      <label class="lbl" for="optRes">지도 그리기 해상도</label>
-      <select id="optRes">
-        <option value="0.8">가장 부드럽게 (흐림)</option>
-        <option value="1">부드럽게 (기본)</option>
-        <option value="1.4">보통</option>
-        <option value="0">선명하게 (화면 그대로)</option>
-      </select>
-      <p class="hint">테슬라 화면은 지도를 화면 점의 약 4배로 그려 무거워요. 낮출수록 글자가 조금 덜 또렷한 대신 지도가 부드럽게 움직여요.</p>
-      <label class="tgl"><span>멈추면 북쪽 위로</span><input type="checkbox" id="optStopNorth"><i aria-hidden="true"></i></label>
-      <label class="tgl"><span>3D 기울기</span><input type="checkbox" id="optTilt"><i aria-hidden="true"></i></label>
-      <div class="opt-sub">자동차 아이콘</div>
-      <div id="carIcons" class="caricons" role="group" aria-label="자동차 아이콘"></div>
-    </section>
-
-    <section class="set-group" aria-label="경로">
+    <section class="set-group" data-tab="guide" aria-label="경로">
       <h3>경로</h3>
       <label class="lbl" for="optRoute">경로 옵션</label>
       <select id="optRoute">
-        <option value="traoptimal">추천 (실시간 최적)</option>
-        <option value="trafast">빠른 길</option>
-        <option value="tracomfort">편한 길</option>
-        <option value="traavoidtoll">무료 도로 우선</option>
+        <option value="traoptimal" data-s="추천">추천 (실시간 최적)</option>
+        <option value="trafast" data-s="빠른 길">빠른 길</option>
+        <option value="tracomfort" data-s="편한 길">편한 길</option>
+        <option value="traavoidtoll" data-s="무료 도로">무료 도로 우선</option>
       </select>
       <p class="hint">경로를 벗어나면 같은 목적지를 추천 경로로 다시 찾습니다.</p>
       <label class="tgl"><span>경로를 고르고 출발하면 3초 뒤 자동으로 안내 시작</span><input type="checkbox" id="optAutoGo"><i aria-hidden="true"></i></label>
     </section>
 
+    <section class="set-group" data-tab="map" aria-label="지도">
+      <h3>지도</h3>
+      <label class="lbl" for="optNight">야간 지도</label>
+      <select id="optNight">
+        <option value="auto" data-s="자동">자동 (해 지면 어둡게)</option>
+        <option value="on" data-s="항상 어둡게">항상 어둡게</option>
+        <option value="off" data-s="항상 밝게">항상 밝게</option>
+      </select>
+      <p class="hint">자동이면 해가 지거나 긴 터널에 들어가면 어둡게 바뀌어요. 지도 위 달·해 버튼으로도 바꿀 수 있어요.</p>
+      <div class="tgl-2">
+        <label class="tgl"><span>진행 방향이 위로</span><input type="checkbox" id="optHup"><i aria-hidden="true"></i></label>
+        <label class="tgl"><span>실시간 교통</span><input type="checkbox" id="optTraffic"><i aria-hidden="true"></i></label>
+        <label class="tgl"><span>벡터 지도</span><input type="checkbox" id="optGl"><i aria-hidden="true"></i></label>
+        <label class="tgl"><span>멈추면 북쪽 위로</span><input type="checkbox" id="optStopNorth"><i aria-hidden="true"></i></label>
+        <label class="tgl"><span>3D 기울기</span><input type="checkbox" id="optTilt"><i aria-hidden="true"></i></label>
+      </div>
+      <div class="opt-sub">자동차 아이콘</div>
+      <div id="carIcons" class="caricons" role="group" aria-label="자동차 아이콘"></div>
+    </section>
+
     <!-- v341 (운전자 '일반 사용자들이 설정에 보면 내가 신고한 내역 같은게 있는데 이것도 안보이게'): 운영자 토큰이 있는 차에서만 보인다 (app.js renderDevMenu) -->
-    <section id="mineGroup" class="set-group mine" aria-label="내 신고" hidden>
+    <section id="mineGroup" class="set-group mine" data-tab="mine" aria-label="내 신고" hidden>
       <h3>내 신고</h3>
       <p id="myEmpty" class="hint">아직 없어요. 빨간 '제보'를 누르면 여기에 모여요.</p>
       <!-- v169/v171: '놓침'으로 고친 카메라와 신고한 단속 지점 (이 기기에만 저장) — 상태와 되돌리기 -->
@@ -2801,7 +3334,7 @@
       </div>
     </section>
 
-    <section class="set-group info" aria-label="정보">
+    <section class="set-group info" data-tab="info" aria-label="정보">
       <h3>정보</h3>
       <div hidden><!-- 2026-12-16 운전자 '혼자 쓰니까 지워 줘': 신고 위치·통계·주행 경로 보내기는 끔 (app.js prefs) -->
       <label class="tgl"><span>신고 위치 보내기</span><input type="checkbox" id="optShare"><i aria-hidden="true"></i></label>
@@ -2823,7 +3356,7 @@
       </ul>
     </section>
 
-    <section id="devMenu" class="set-group dev" aria-label="개발자 메뉴" hidden>
+    <section id="devMenu" class="set-group dev" data-tab="dev" aria-label="개발자 메뉴" hidden>
       <h3>개발자 메뉴</h3>
       <label class="lbl" for="adminInput">운영자 토큰 (운전자 차에만 · 이 기기에만 저장)</label>
       <input id="adminInput" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Worker Secret ADMIN_TOKEN 과 같은 값">
@@ -2851,13 +3384,16 @@
       <div class="row"><button id="devHide" type="button">개발자 메뉴 숨기기</button></div>
     </section>
 
-    <div class="row end"><button id="closeSheet" type="button">닫기</button></div>
+      </div>
+    </div>
   </div>
 </div>
 
+<div id="fxAurora" aria-hidden="true"></div>
+
 <!-- 버전을 붙여 새 index.html 이 예전 app.js(브라우저 캐시)와 섞여 로딩되지 않게 한다. 배포 때마다 올린다. -->
-<script src="icons.js?v=2026.11.16-412"></script>
-<script src="img/ai/picks.js?v=2026.11.16-412"></script>
-<script src="app.js?v=2026.11.16-412"></script>
+<script src="icons.js?v=2026.11.16-467"></script>
+<script src="img/ai/picks.js?v=2026.11.16-467"></script>
+<script src="app.js?v=2026.11.16-467"></script>
 </body>
 </html>

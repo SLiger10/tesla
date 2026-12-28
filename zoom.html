@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>지도 클러스터</title>
+<meta name="theme-color" content="#0b0d10">
+<!-- v459 UI 크기 (운전자 2026-12-27 '지금도 뭔가 시원해서 좋은데 그냥 UI 크기 설정할 수 있게 설정에 넣어주고'):
+     설정에서 '크게'·'더 크게'를 고른 기기가 앱을 여는 틀. 앱(index.html)을 화면 가득한 iframe 으로 띄우고 그 iframe 에 CSS zoom 을 준다.
+     틀 안의 앱에게는 화면 폭이 그만큼 좁고(1010 → 804) 촘촘한 화면으로 보여, 글자 · 버튼 · 그림이 함께 커지고 배치 규칙(@media)도 그 폭대로 맞는다.
+     · 크기: l 1.13배(설정 '크게') · xl 1.2564배('더 크게' — 테슬라 브라우저가 2026-12-25 에 바뀌기 전의 크기, 1010×809 → 804×644).
+       안쪽이 780×560 보다 작아지지 않게 줄여 맞춘다 (창 크기가 바뀌면 다시). index.html 맨 위 스크립트 · app.js ui.can 과 같은 조건
+     · 앱과 주고받기: window.__tncHost — 앱이 틀 안에서 열렸는지 알고, 설정에서 크기를 바꾸면 그 자리에서 다시 맞춘다 (set)
+     · 지킴이: 고른 값이 없으면 틀 없이 연다. 이 브라우저가 iframe 안쪽까지 키우지 못하거나(안쪽 폭이 그대로) 앱이 뜨지 않으면
+       틀 없이 다시 열고(?noframe), 두 번 이어 그러면 고른 값을 지워 다음부터 기본 크기로 연다.
+       1분이 지나도록 앱이 안 뜨면(느린 통신일 수 있다) 이번만 틀 없이 연다 — 실패로 세지 않고 고른 값도 그대로 둔다 -->
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0d10; }
+  #f { position: fixed; left: 0; top: 0; width: 100%; height: 100%; border: 0; }
+</style>
+</head>
+<body>
+<iframe id="f" title="지도 클러스터" allow="geolocation; microphone; fullscreen; screen-wake-lock; autoplay; clipboard-write" allowfullscreen></iframe>
+<script>
+(function () {
+  var Z = { l: 1.13, xl: 1.2564 };
+  var MIN_W = 780, MIN_H = 560;        // 틀 안쪽이 이보다 작아지지 않게
+  var LOAD_MS = 60000, UP_MS = 15000;  // 앱이 뜨기까지 기다리는 시간: 연 때부터 · 앱 페이지가 다 온(load) 때부터
+  var f = document.getElementById('f');
+  var gone = false, upT = 0, loadT = 0;
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function put(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* 저장소 막힘 */ } }
+  function query(drop, add) {
+    var p = new URLSearchParams(location.search);
+    for (var i = 0; i < drop.length; i++) p.delete(drop[i]);
+    if (add) p.set(add, '1');
+    var s = p.toString();
+    return (s ? '?' + s : '') + location.hash;
+  }
+  // 틀 없이 연다. how: 0 그냥 연다(고른 값이 없다) · 1 실패로 센다(두 번 이어 실패하면 고른 값을 지운다) · 2 세지 않는다(느린 통신일 수 있다).
+  //   1 · 2 는 ?noframe 을 붙여 연다 — 붙이지 않으면 고른 값이 남아 있어 index.html 이 다시 이 틀로 보내고, 같은 자리를 맴돈다
+  function bare(why, how) {
+    if (gone) return;
+    gone = true; clearTimeout(upT); clearTimeout(loadT);
+    if (how === 1) {
+      var n = (parseInt(get('tnc.uiFail'), 10) || 0) + 1;
+      if (n >= 2) { put('tnc.uiScale', null); put('tnc.uiFail', null); } else put('tnc.uiFail', String(n));
+    }
+    if (how) { try { sessionStorage.setItem('tnc.uiWhy', why); } catch (e) { /* 저장소 막힘 */ } }
+    location.replace('./' + query(['noframe', 'ui'], how ? 'noframe' : ''));
+  }
+  var asked = /[?&]ui=(l|xl)(&|$)/.exec(location.search);   // 주소로 고른 크기 (시험용): zoom.html?ui=xl
+  var key = asked ? asked[1] : get('tnc.uiScale');
+  if (key !== 'l' && key !== 'xl') { bare('nokey', 0); return; }
+  var cm = /Chrome\/(\d+)/.exec(navigator.userAgent);
+  if (!cm || +cm[1] < 128) { bare('browser', 1); return; }
+
+  function zMax() { return Math.min(innerWidth / MIN_W, innerHeight / MIN_H); }
+  function fit() {
+    var want = Z[host.key] || 1, z = Math.max(1, Math.min(want, zMax()));
+    if (z > 1.001) z = innerWidth / Math.round(innerWidth / z);   // 안쪽 폭이 딱 떨어지는 값으로 (1010 → 804)
+    host.z = z;
+    f.style.zoom = z > 1.001 ? String(z) : '';
+  }
+  function isUp() { try { return !!f.contentWindow.__tncUp; } catch (e) { return false; } }
+  function settled() { clearTimeout(upT); clearTimeout(loadT); put('tnc.uiFail', null); }
+  var host = window.__tncHost = {
+    ver: 1, key: key, z: 1,
+    size: function () { return [innerWidth, innerHeight, window.devicePixelRatio || 1]; },
+    set: function (k) { host.key = k === 'l' || k === 'xl' ? k : ''; fit(); return host.z; },
+    ready: function () { settled(); },   // 앱이 다 떴다고 알린다
+  };
+  fit();
+  addEventListener('resize', fit);
+  f.addEventListener('load', function () {
+    if (gone) return;
+    clearTimeout(loadT);
+    // 이 브라우저가 iframe 안쪽 화면까지 키웠나: 안쪽 폭 × 배율 = 바깥 폭 이어야 한다
+    var iw = 0;
+    try { iw = f.contentWindow.innerWidth; } catch (e) { iw = 0; }
+    if (host.z > 1.02 && iw && Math.abs(iw * host.z - innerWidth) > innerWidth * 0.04) { bare('nozoom', 1); return; }
+    try { f.contentWindow.focus(); } catch (e) { /* 그대로 */ }
+    if (isUp()) { settled(); return; }
+    clearTimeout(upT);
+    upT = setTimeout(function () { if (isUp()) settled(); else bare('noapp', 1); }, UP_MS);
+  });
+  loadT = setTimeout(function () { if (!isUp()) bare('noload', 2); }, LOAD_MS);   // 느린 통신일 수 있다 — 실패로 세지 않고, 이번만 틀 없이
+  f.src = './' + query(['noframe'], '');
+})();
+</script>
+</body>
+</html>

@@ -314,6 +314,10 @@ try:
     MLIM = json.load(open(os.path.join(ROOT, 'tools', 'mobile_coords_fix.json'), encoding='utf-8')).get('limit', [])
 except (OSError, ValueError):
     MLIM = []
+try:
+    MMOVE = json.load(open(os.path.join(ROOT, 'tools', 'mobile_coords_fix.json'), encoding='utf-8')).get('move', [])
+except (OSError, ValueError):
+    MMOVE = []
 _mfixed = 0
 for p_ in pts:
     f_ = MFIX.get(p_['src'] + '|' + p_['id'])
@@ -405,6 +409,10 @@ def add_row(p_, limit, hwy, ends):
     for lf in MLIM:
         if abs(p_['lat'] - lf['lat']) < 3e-5 and abs(p_['lng'] - lf['lng']) < 3e-5 and int(limit) == lf['was']:
             limit = lf['limit']
+    # v421: 분기점 갈림 바로 뒤 본선 부스가 빠지는 길에서도 울리던 곳 — 본선 안에서 옆으로 옮긴다 (tools/mobile_coords_fix.json move)
+    for mv in MMOVE:
+        if abs(p_['lat'] - mv['lat']) < 3e-6 and abs(p_['lng'] - mv['lng']) < 3e-6:
+            p_['lat'], p_['lng'] = mv['to']
     row = [round(p_['lat'], 6), round(p_['lng'], 6), int(limit), 1 if p_['booth'] else 8, 0, 0, 2 if p_['school'] else 0, -1,
            1 if hwy else 4, 1 if one or (hd is not None) else 3, 2 if p_['booth'] else 0]
     if one:

@@ -31,6 +31,7 @@ ap.add_argument('repo')
 ap.add_argument('--only', default='')
 ap.add_argument('--speed', type=float, default=1.1)
 ap.add_argument('--wav', default=r'D:\melotts\wav')
+ap.add_argument('--model', default='')   # 받아 둔 모델 폴더 (myshell-ai/MeloTTS-Korean · kykim/bert-kor-base) — 그 폴더에서 돌리면 허깅페이스에 붙지 않는다
 a = ap.parse_args()
 
 SRC = r'D:\melotts\src\MeloTTS-main'
@@ -85,6 +86,9 @@ import numpy as np
 import soundfile as sf
 import pyloudnorm as pyln
 import librosa
+if a.model:
+    a.repo, a.wav = os.path.abspath(a.repo), os.path.abspath(a.wav)
+    os.chdir(a.model)   # 글자 나누기도 불러올 때 그 폴더에서 읽는다
 from melo.api import TTS
 
 with open(os.path.join(a.repo, 'data', 'voice_clips.json'), encoding='utf-8') as fh:
@@ -93,7 +97,11 @@ if a.only:
     want = set(a.only.split(','))
     clips = [c for c in clips if c['id'] in want]
 
-model = TTS(language='KR', device='cpu')
+if a.model:
+    _m = os.path.join(a.model, 'myshell-ai', 'MeloTTS-Korean')
+    model = TTS(language='KR', device='cpu', config_path=os.path.join(_m, 'config.json'), ckpt_path=os.path.join(_m, 'checkpoint.pth'))
+else:
+    model = TTS(language='KR', device='cpu')
 spk = model.hps.data.spk2id['KR']
 SR_IN = model.hps.data.sampling_rate
 SR = 24000

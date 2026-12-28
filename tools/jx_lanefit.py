@@ -1,4 +1,4 @@
-"""고른 2판 분기점 그림(jx2)마다 실제 차로 가운데·폭 (v263, 2026-11-26 운전자 신갈 사진: 둘째 '신갈' 글자가 차로 한쪽 선에 붙어 있다 —
+"""고른 곳마다 그림(jxs_<곳>)마다 실제 차로 가운데·폭 (v263, 2026-11-26 운전자 신갈 사진: 둘째 '신갈' 글자가 차로 한쪽 선에 붙어 있다 —
 부모 세션 '차로 글자는 그림의 실제 차로 모양으로 가운데에')
 
 AI 그림은 밑그림의 차로 자리를 대체로 지키지만 몇 % 씩 비켜 그린다. 밑그림 자리(app.js JX2_LANES)에 글자를 두면 선 위에 놓이는 차로가 생긴다.
@@ -8,7 +8,7 @@ AI 그림은 밑그림의 차로 자리를 대체로 지키지만 몇 % 씩 비�
   - 차로마다(밑그림 글자 자리 순서) 그 자리 바로 왼쪽·오른쪽 차선 사이의 가운데와 폭. 둘 다 찾지 못하거나 폭이 밑그림의 0.6~1.5 배가 아니면 밑그림 자리
 결과: img/ai/jx2_lanes.json {그림 파일: [[가운데 x, 폭, 기울기°, 맞춤 0 밑그림·1 찾음·2 눈금자], …] (JX2_LANES 차례, 그림 폭 비율)}
   — 색 바꾼 그림(_b, _gpp …)도 같은 자리. 앱은 낮·밤 그림마다 따로 글자를 얹는다
-사용:  py -X utf8 tools\\jx_lanefit.py            (img/ai/picks.js 의 jx2_* 그림)
+사용:  py -X utf8 tools\\jx_lanefit.py            (img/ai/picks.js 의 jxs_* 그림 — v437: 옛 2판 모양별 공용 그림 jx2_* 은 없앴다)
        py -X utf8 tools\\jx_lanefit.py --sheet <png>   (검사용 모아 보기: 찾은 차선·글자 자리)
 """
 import json
@@ -155,18 +155,9 @@ MANUAL = {
     'jxs_s151_day__sunburst26t__1': [12.5, 33.3, 54.2, 70.8, 89.6],
     'jxs_tc1_dayfix__flare26t__2': [12.5, 30.2, 57.8, 77.6],
     'jxs_tc2_day__sunburst26t__1': [33.3, 50.0, 69.8],
-    'jx2_x31_day__sunburst26e__2': [24.0, 44.0, 61.5, 83.0],
-    'jx2_x22_day__sunburst26e__1': [20.5, 40.5, 60.0, 81.5],
-    'jx2_x22_night__sunburst26e__1': [-3.0, 32.0, 65.0, 95.0],
-    'jx2_f22_day__flare26e__2': [15.0, 38.0, 62.0, 87.0],
-    'jx2_f22_night__sunburst26e__2': [12.0, 37.0, 61.5, 85.0],
-    'jx2_f22k_day__flare26e__1': [5.0, 35.0, 65.0, 95.0],
-    'jx2_f22k_night__sunburst26e__1': [16.0, 39.0, 60.0, 82.0],
-    'jx2_s41_night__sunburst26e__2': [12.0, 30.5, 50.5, 70.5, 91.0],
     # v298 판교분기점 서울 유지 낮: AI 가 차로를 밑그림보다 넓게 그려 글자 줄에서 본선 첫 차로·출구 셋째 차로가 그림 밖 — 찾기가 두 쌍을 같은 자리로 잡았다
     'jxs_1020k_day__sunburst26e__2': [-5.0, 14.0, 32.5, 51.0, 69.0, 87.5, 105.0],
-    # v298b 휘는 출구 밤 그림 둘 (x42c · 303): 찾기가 출구 두 차로를 같은 자리(87%)로 잡아 글자가 겹치고 작아졌다 — 실선 67% · 출구 사이 81.5% · 오른쪽 끝 98.5%
-    'jx2_x42c_night__flare26n__2': [8.8, 25.4, 41.7, 58.2, 74.0, 89.5],
+    # v298b 휘는 출구 밤 그림 (303): 찾기가 출구 두 차로를 같은 자리(87%)로 잡아 글자가 겹치고 작아졌다 — 실선 67% · 출구 사이 81.5% · 오른쪽 끝 98.5%
     'jxs_303_night__flare26n__2': [8.7, 25.3, 41.8, 58.2, 75.0, 91.5],   # v310 다시 잼: 실선 66.4% · 출구 사이 83.5% · 오른쪽 끝 99.4%
     # v298b 서하남IC 낮: 출구 두 차로를 73.5 · 83.4% 로 잡아 '강동 서하남' 둘이 맞붙었다 — 실선 72% · 출구 사이 90% · 오른쪽 끝은 그림 밖
     'jxs_839_day__flare26e__1': [0.5, 22.0, 42.5, 62.5, 81.0, 98.0],
@@ -384,8 +375,8 @@ def main():
     out, sheet = {}, []
     jp = os.path.join(ROOT, 'img', 'ai', 'jx2_lanes.json')
     old = json.load(open(jp, encoding='utf-8')) if os.path.exists(jp) else {}
-    for slot, f in re.findall(r'"((?:jx2|jxs)_[a-z0-9]+_(?:day|night))": "([^"]+)"', picks):   # v298: 곳마다 그림 jxs_<id> 도
-        shape = (slot[4:] if slot.startswith('jx2_') else slot).rsplit('_', 1)[0]
+    for slot, f in re.findall(r'"(jxs_[a-z0-9]+_(?:day|night))": "([^"]+)"', picks):
+        shape = slot.rsplit('_', 1)[0]
         src = os.path.join(ROOT, 'tools', 'icon-src', 'ai', f[:-5] + '.png')
         if ((f[:-5] in MANUAL and len(MANUAL[f[:-5]]) != len(S.lane_anchors(shape))) or shape in KEEP_OLD) and f in old:
             # v318: 밑그림을 새로 그렸는데 아직 옛 그림을 쓰는 곳 — 옛 맞춤 그대로 (새 그림을 고르면 그때 다시)

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ko" data-t="day"><head><meta charset="utf-8"><title>내비 유리 느낌 시안</title><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{--a:#03b757;--a2:#2fdd83;--a3:#e4f8ed;--card:#ffffffeb;--in:#f3f5f8;--ink:#17191c;--sub:#6a727d;--line:#e6e9ee;--off:#b9bec7;--gl:rgba(255,255,255,.34);--ge:rgba(255,255,255,.95);--gs:rgba(40,55,80,.28);--pill:linear-gradient(180deg,#dfe3e9,#f6f7f9 45%,#fff);--sp:cubic-bezier(.3,1.5,.5,1)}
+:root[data-t=night]{--a3:#0d3a25;--card:#1b1d21eb;--in:#26292e;--ink:#f3f5f7;--sub:#9aa2ad;--line:#33373e;--off:#4a4f57;--gl:rgba(255,255,255,.2);--ge:rgba(255,255,255,.55);--gs:rgba(0,0,0,.5);--pill:linear-gradient(180deg,#4a4e56,#3a3e45 50%,#474b52)}
+:root[data-c=blue]{--a:#2478f2;--a2:#5ab0ff;--a3:#e6f2ff}:root[data-c=blue][data-t=night]{--a3:#143356}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;color:var(--ink);font:16px/1.45 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;letter-spacing:-.02em;overflow-x:clip}
+#map{position:fixed;inset:0;z-index:-1;background:#dfe6ee url(day.jpg) center/cover}
+[data-t=night] #map{background:#202226 url(night.jpg) center/cover}
+main{max-width:920px;margin:auto;padding:16px 16px 40px}
+header{display:flex;justify-content:flex-end;align-items:center;gap:12px;min-height:76px}
+button,select,input{font:inherit;color:inherit;letter-spacing:inherit}
+button{border:0;cursor:pointer}
+.glass{background:var(--gl);backdrop-filter:blur(14px) saturate(180%);-webkit-backdrop-filter:blur(14px) saturate(180%);box-shadow:inset 0 1.5px 1px var(--ge),inset 0 -1.5px 2px rgba(255,255,255,.35),inset 0 0 0 1px rgba(255,255,255,.28),0 8px 22px var(--gs)}
+#sun{flex:none;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;transition:transform .45s var(--sp)}#sun:active{transform:scale(1.18)}
+#sun svg{width:26px;height:26px}[data-t=day] .su,[data-t=night] .mo{display:none}
+#nr{position:relative;display:flex;align-items:center;gap:12px;padding:10px 20px 10px 11px;border-radius:30px;overflow:hidden;animation:drop .7s var(--sp)}
+[data-t=day] #nr{background:rgba(255,255,255,.72)}[data-t=night] #nr{background:rgba(38,41,46,.68)}
+#nr i{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(180deg,var(--a2),var(--a));box-shadow:inset 0 1.5px 1px rgba(255,255,255,.7),0 4px 12px var(--gs)}
+#nr b{display:block;font-size:18px;font-weight:800;line-height:1.2}#nr small{font-size:14px;font-weight:600;color:var(--sub)}
+#nr::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.65) 50%,transparent 65%);animation:shine 2.6s .5s ease-in-out infinite;pointer-events:none}
+[data-t=night] #nr::after{opacity:.35}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;margin-top:14px}
+section{background:var(--card);border-radius:28px;padding:20px 22px 22px;box-shadow:0 10px 30px var(--gs)}
+h2{font-size:20px;font-weight:800;line-height:1.25;margin:0}h2+p{margin:3px 0 14px;font-size:15px;color:var(--sub)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:58px;font-size:17px;font-weight:650;cursor:pointer}.row+.row{border-top:1px solid var(--line)}
+.sw{position:relative;flex:none;width:62px;height:34px}
+.sw input{position:absolute;inset:-8px;width:78px;height:50px;opacity:0;margin:0;cursor:pointer;z-index:1}
+.sw span{position:absolute;inset:0;border-radius:17px;background:var(--off);transition:background .3s}
+.sw i{position:absolute;left:3px;top:3px;width:34px;height:28px;border-radius:14px;background:#fff;box-shadow:0 2px 5px var(--gs);transition:transform .5s var(--sp),background .3s,box-shadow .3s}
+.sw input:checked~span{background:var(--a)}.sw input:checked~i{transform:translateX(22px)}
+.sw.g i{background:rgba(255,255,255,.38);backdrop-filter:blur(2px) saturate(160%);-webkit-backdrop-filter:blur(2px) saturate(160%);box-shadow:inset 0 2px 1px var(--ge),inset 0 -2px 3px rgba(255,255,255,.5),inset 0 0 0 1px rgba(255,255,255,.5),0 8px 18px var(--gs);transform:translateX(-4px) scale(1.42)}
+.sw.g input:checked~i{transform:translateX(26px) scale(1.42)}
+.sw input:focus-visible~span{outline:3px solid var(--a);outline-offset:3px}
+#seg{position:relative;display:flex;gap:4px;background:var(--in);border-radius:24px;padding:4px}
+#seg button{position:relative;flex:1 1 auto;min-height:48px;padding:0 6px;border-radius:22px;background:none;font-size:16px;font-weight:700;white-space:nowrap;transition:color .25s}
+#seg button[aria-pressed=true]{color:#fff}
+#th{position:absolute;top:4px;left:0;height:48px;border-radius:24px;background:linear-gradient(180deg,var(--a2),var(--a) 55%);box-shadow:inset 0 1.5px 1px rgba(255,255,255,.65),0 5px 14px var(--gs);transition:transform .55s var(--sp),width .55s var(--sp),background .25s,opacity .3s}
+#th.g{opacity:.72;animation:puff .55s}
+@keyframes puff{45%{scale:1.1 1.22}}
+#v{display:flex;justify-content:space-between;align-items:baseline;font-size:17px;font-weight:650}#v b{font-size:22px;font-weight:800;color:var(--a);font-variant-numeric:tabular-nums}
+#vol{appearance:none;-webkit-appearance:none;width:100%;height:48px;margin:0;background:none;cursor:pointer}
+#vol::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--a) var(--p),var(--off) var(--p))}
+#vol::-webkit-slider-thumb{-webkit-appearance:none;width:44px;height:28px;margin-top:-9px;border-radius:14px;background:#fff;box-shadow:0 3px 8px var(--gs);transition:transform .4s var(--sp),background .25s,box-shadow .25s}
+#vol:active::-webkit-slider-thumb{transform:scale(1.5);background:rgba(255,255,255,.3);box-shadow:inset 0 2px 1px var(--ge),inset 0 -2px 3px rgba(255,255,255,.45),inset 0 0 0 1px rgba(255,255,255,.55),0 8px 18px var(--gs)}
+#vol::-moz-range-track{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--a) var(--p),var(--off) var(--p))}#vol::-moz-range-thumb{width:44px;height:28px;border:0;border-radius:14px;background:#fff;box-shadow:0 3px 8px var(--gs)}
+.dd{position:relative}.dd.open{z-index:5}
+#db{width:100%;min-height:54px;padding:0 20px;border-radius:27px;display:flex;justify-content:space-between;align-items:center;font-size:17px;font-weight:700;background:var(--pill);box-shadow:inset 0 2px 5px rgba(30,40,60,.16),inset 0 -1px 1px var(--ge),0 5px 14px var(--gs);transition:transform .4s var(--sp)}#db:active{transform:scale(1.03)}
+#db svg{transition:transform .4s var(--sp)}.open #db svg{transform:rotate(180deg)}
+#dm{position:absolute;left:0;right:0;top:62px;padding:6px;border-radius:26px;background:var(--card);box-shadow:inset 0 1.5px 1px var(--ge),0 18px 44px var(--gs);transform-origin:50% 0;transform:scale(.86,.2);opacity:0;filter:blur(10px);pointer-events:none;visibility:hidden;transition:transform .45s var(--sp),opacity .22s,filter .3s,visibility 0s .3s}
+.open #dm{transform:none;opacity:1;filter:none;pointer-events:auto;visibility:visible;transition-delay:0s}
+#dm button{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:50px;padding:0 16px;border-radius:20px;background:none;font-size:16px;font-weight:650;text-align:left}#dm button[aria-checked=true]{background:var(--a3)}#dm button[aria-checked=true]::after{content:"✓";color:var(--a);font-weight:800}
+.col{display:flex;gap:10px}.col button{width:48px;height:48px;border-radius:50%;box-shadow:inset 0 2px 1px rgba(255,255,255,.6),0 4px 10px var(--gs);transition:transform .45s var(--sp)}.col button[aria-pressed=true]{outline:3px solid currentColor;outline-offset:3px}.col button:active{transform:scale(1.2)}
+.bot{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+footer{margin:18px auto 0;padding:12px 18px;border-radius:20px;background:var(--card);font-size:15px;color:var(--sub)}
+:focus-visible{outline:3px solid var(--a);outline-offset:3px}
+#au{position:fixed;inset:-10% -10%;pointer-events:none;opacity:0;view-transition-name:au;z-index:9;background:linear-gradient(180deg,transparent 0,#5db0ff00 6%,#6fa4ff 24%,#8d5bff 40%,#c94dff 54%,#ff5fd2 68%,#ffc3c9 84%,#fff0 100%)}
+@property --m{syntax:"<percentage>";inherits:false;initial-value:-40%}
+::view-transition-group(root){animation-duration:1.25s}
+::view-transition-old(root){animation:od 1.25s both;mix-blend-mode:normal}
+::view-transition-new(root){animation:nw 1.25s cubic-bezier(.45,.1,.4,1) both;mix-blend-mode:normal;-webkit-mask:linear-gradient(180deg,#000 var(--m),transparent calc(var(--m) + 40%));mask:linear-gradient(180deg,#000 var(--m),transparent calc(var(--m) + 40%))}
+::view-transition-group(au){animation:none}::view-transition-old(au){display:none}
+::view-transition-new(au){animation:sw 1.25s cubic-bezier(.45,.1,.4,1) both;mix-blend-mode:normal}
+@keyframes nw{from{--m:-40%}to{--m:100%}}
+@keyframes od{to{filter:blur(7px);transform:scale(.985)}}
+@keyframes sw{from{transform:translateY(-105%);opacity:.95}80%{opacity:.85}to{transform:translateY(80%);opacity:0}}
+@keyframes drop{from{transform:translateY(-70px) scale(.7);opacity:0;filter:blur(8px)}}
+@keyframes shine{from{transform:translateX(-100%)}60%,to{transform:translateX(100%)}}
+@media(max-width:480px){section{padding:18px 16px 20px}#seg button{font-size:15px}#nr b{font-size:17px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after,::view-transition-group(*),::view-transition-new(*),::view-transition-old(*){animation:none!important;transition:none!important}}
+</style></head><body><div id="map"></div><main>
+<header><div id="nr" class="glass" role="status"><i><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M8.5 3.5 4 20.5M15.5 3.5 20 20.5M12 4.5v2.6M12 10.7v2.6M12 16.9v2.6"/></svg></i><div><b>처음 가는 길</b><small>점검 전 · 데이터 쌓는 중</small></div></div>
+<button id="sun" class="glass" aria-label="낮·밤 바꾸기"><svg class="mo" viewBox="0 0 24 24" fill="#1c2f55"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.8 6.8 0 0 0 10.5 10.500z"/></svg><svg class="su" viewBox="0 0 24 24" fill="#ffd977" stroke="#ffd977" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.400M17.3 17.3l1.4 1.400M5.3 18.7l1.4-1.400M17.3 6.7l1.4-1.4"/></svg></button></header>
+<div class="grid">
+<section><h2>화면 표시</h2><p>지도 위에 띄울 것을 고르세요</p>
+<label class="row">속도계<span class="sw"><input type="checkbox" id="s1"><span></span><i></i></span></label>
+<label class="row">시계·날짜<span class="sw"><input type="checkbox" id="s2"><span></span><i></i></span></label>
+<label class="row">날씨<span class="sw"><input type="checkbox" id="s3"><span></span><i></i></span></label></section>
+<section><h2>소리</h2><p>안내 음성과 경고음</p>
+<label class="row">음성 안내<span class="sw"><input type="checkbox" id="s4" checked><span></span><i></i></span></label>
+<div class="row" id="v" style="cursor:default"><label for="vol">안내 음량</label><b id="vt">100%</b></div>
+<input type="range" id="vol" min="0" max="200" step="5" value="100"></section>
+<section><h2>경로 옵션</h2><p>어떤 길로 안내할까요?</p><div id="seg" role="group" aria-label="경로 옵션"><div id="th"></div><button aria-pressed="true">추천</button><button>빠른 길</button><button>편한 길</button><button>무료 도로</button></div></section>
+<section><h2>야간 지도</h2><p>해가 지면 지도를 어둡게 바꿔요</p><div class="dd" id="dd"><button id="db" aria-expanded="false"><span>자동</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></button><div id="dm" role="menu"><button role="menuitemradio" aria-checked="true">자동</button><button role="menuitemradio" aria-checked="false">항상 어둡게</button><button role="menuitemradio" aria-checked="false">항상 밝게</button></div></div></section>
+<section class="bot" style="grid-column:1/-1"><div><h2>강조 색</h2><p style="margin:3px 0 0">지금 앱은 초록, 영상은 파랑이에요</p></div><div class="col"><button id="cg" aria-label="초록" aria-pressed="true" style="background:linear-gradient(#2fdd83,#03b757)"></button><button id="cb" aria-label="파랑" aria-pressed="false" style="background:linear-gradient(#5ab0ff,#2478f2)"></button></div></section>
+</div><footer>눌러 보는 시안이에요. 실제 내비 설정은 바뀌지 않아요. 오른쪽 위 달·해 버튼을 누르면 낮과 밤이 바뀌어요.</footer>
+</main><div id="au"></div>
+<script>{
+const $=i=>document.getElementById(i),R=document.documentElement;
+let busy=0;const theme=async n=>{if(R.dataset.t===n||busy)return;if(!document.startViewTransition||matchMedia('(prefers-reduced-motion:reduce)').matches){R.dataset.t=n;return}busy=1;const v=document.startViewTransition(()=>{R.dataset.t=n;$('au').style.opacity=1});try{await v.finished}catch(e){}$('au').style.opacity='';busy=0};
+$('sun').onclick=()=>theme(R.dataset.t==='day'?'night':'day');
+document.querySelectorAll('.sw').forEach(s=>{let t;const on=()=>{clearTimeout(t);s.classList.add('g')},off=d=>{clearTimeout(t);t=setTimeout(()=>s.classList.remove('g'),d)};const r=s.closest('.row');r.onpointerdown=on;r.onpointerup=()=>off(420);r.onpointerleave=r.onpointercancel=()=>off(120);s.querySelector('input').onchange=()=>{on();off(380)}});
+const vol=$('vol'),vs=()=>{const p=vol.value/200;$('vt').textContent=vol.value==0?'끔':vol.value+'%';vol.style.setProperty('--p',`calc(${p*100}% + ${22-44*p}px)`)};vol.oninput=vs;vs();
+const seg=$('seg'),th=$('th'),bs=[...seg.querySelectorAll('button')];const place=()=>{const b=bs.find(x=>x.getAttribute('aria-pressed')==='true');th.style.width=b.offsetWidth+'px';th.style.transform=`translateX(${b.offsetLeft}px)`};
+bs.forEach(b=>b.onclick=()=>{bs.forEach(x=>x.setAttribute('aria-pressed',x===b));th.classList.remove('g');void th.offsetWidth;th.classList.add('g');place();setTimeout(()=>th.classList.remove('g'),560)});
+const ro=new ResizeObserver(place);ro.observe(seg);document.fonts?.ready.then(place);
+const dd=$('dd'),open=o=>{dd.classList.toggle('open',o);$('db').setAttribute('aria-expanded',o)};$('db').onclick=()=>open(!dd.classList.contains('open'));document.addEventListener('click',e=>{if(!dd.contains(e.target))open(false)});document.addEventListener('keydown',e=>{if(e.key==='Escape')open(false)});
+$('dm').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{$('dm').querySelectorAll('button').forEach(x=>x.setAttribute('aria-checked',x===b));$('db').firstChild.textContent=b.textContent;setTimeout(()=>open(false),160);if(i)setTimeout(()=>theme(i===1?'night':'day'),380)});
+for(const[i,c]of[['cg',''],['cb','blue']])$(i).onclick=()=>{R.dataset.c=c;$('cg').setAttribute('aria-pressed',i==='cg');$('cb').setAttribute('aria-pressed',i==='cb')};
+}</script></body></html>
