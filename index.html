@@ -1710,6 +1710,10 @@
   /* v462 유도선 색 화살표(app.js signArrowC, 판 깃발 pk · pg): 글자 높이만 하게 — 나란히 놓을 때도 쌓을 때도 (네이버 기장분기점 '창원 김해' 판의 작은 분홍 ↗) */
   .junccard.jx.jx2 .jc-label.jx-board.jx-keep .sg-arrow svg.sg-ac, .junccard.jx.jx2 .jc-label.jx-board.jx-keep.sg-stack .sg-arrow svg.sg-ac { width: calc(16px * var(--sgk, 1)); height: calc(16px * var(--sgk, 1)); }
   .junccard.jx.jx2 .jc-label.jx-board.jx-keep .sg-arrow svg.sg-ac.sg-acs { height: calc(20px * var(--sgk, 1)); }   /* v465 곧은 ↑ 는 꼬리가 조금 길다 */
+  /* v467 화살표가 작아져도 흰 테두리는 차 화면(한 css px = 1.56 화소)에서 한 화소보다 가늘어지지 않는다 — 같이 줄이면 서초IC '사당역' · 송파IC '양재 성남' 판의 초록 화살표가 끊겨 보였다 */
+  .junccard.jx .jc-label.jx-board .sg-arrow svg.sg-ac { overflow: visible; }
+  .junccard.jx .jc-label.jx-board .sg-arrow svg.sg-ac path[stroke] { stroke-width: max(2.4px, calc(1.8px / var(--sgk, 1))); }
+  .junccard.jx .jc-label.jx-board .sg-arrow svg.sg-ac path[stroke][fill="none"] { stroke-width: max(1.7px, calc(1px / var(--sgk, 1))); }
   .junccard.jx .jc-label.jc-other.jx-board > :not(.sg-arrow) { opacity: .88; }
   /* v450 판마다 색 · 바탕 없는 칸 · 갈림 그림 판 (app.js 판 깃발 g · u · n · nb, 남는 판의 'dg_…') */
   .junccard.jx .jc-label.jx-board.jx-cg { background: #0b7a43; }
@@ -3338,8 +3342,8 @@
 <div id="fxAurora" aria-hidden="true"></div>
 
 <!-- 버전을 붙여 새 index.html 이 예전 app.js(브라우저 캐시)와 섞여 로딩되지 않게 한다. 배포 때마다 올린다. -->
-<script src="icons.js?v=2026.11.16-466"></script>
-<script src="img/ai/picks.js?v=2026.11.16-466"></script>
-<script src="app.js?v=2026.11.16-466"></script>
+<script src="icons.js?v=2026.11.16-467"></script>
+<script src="img/ai/picks.js?v=2026.11.16-467"></script>
+<script src="app.js?v=2026.11.16-467"></script>
 </body>
 </html>

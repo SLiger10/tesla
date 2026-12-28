@@ -1162,6 +1162,9 @@
           const fs = parseFloat(getComputedStyle(e.querySelector('.sg-row b')).fontSize), ac = A.filter((x) => x.classList.contains('sg-ac'));
           if (A.some((x) => !qa('path', x).some((y) => y.getAttribute('stroke') === '#fff'))) why.push(nm + ' 테두리');
           if (ac.some((x) => R(x).height > fs * 1.15)) why.push(nm + ' 크다 ' + R(ac[0]).height.toFixed(1) + '/' + fs);
+          // 차 화면은 한 css px 가 1.56 화소: 테두리가 그보다 가늘면(0.64px) 끊겨 보인다 (서초IC '사당역' 판의 6px 화살표) — 색을 칠한 화살표는 테두리 반이 칠 밑에 숨는다
+          for (const x of A) { const P = qa('path', x).filter((y) => y.getAttribute('stroke')), u = P.length ? Math.hypot(P[0].getScreenCTM().a, P[0].getScreenCTM().b) : 0, sw = (y) => parseFloat(getComputedStyle(y).strokeWidth), k = x.classList.contains('sg-ac');
+            const v = P.length ? u * (k ? (P[0].getAttribute('fill') === 'none' ? sw(P[0]) : sw(P[0]) / 2) : (sw(P[0]) - sw(P[P.length / 2])) / 2) : 0; r.ol = Math.min(r.ol || 9, +v.toFixed(2)); if (v < 0.64) why.push(nm + ' 테두리 ' + v.toFixed(2) + 'px'); }
           if (!jxInside(e)) why.push(nm + ' 넘침');
         };
         // 큰 판 둘을 왼쪽부터 (한 장이면 그 깃발이 있는 쪽), 남는 판(xb)은 표의 차례대로
