@@ -1211,6 +1211,8 @@
   async function s241() {
     const t = T(), r = { n: 0, min: 99 }, bad = [], qa = (x, e) => [...(e || document).querySelectorAll(x)], R = (e) => e.getBoundingClientRect(), vis = (e) => R(e).width > 0 && R(e).height > 0;
     const hit = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5, LOW = { mr11: 0.06 };
+    // v464 그림 안의 줄(칸막이 · 갈림 줄기)은 하얀 테두리(바깥 끝에서 1.5~3px) 밖으로 나오지 않는다
+    const over = () => qa('#juncCard .jc-label.jx-board').filter(vis).reduce((n, e) => { const z = R(e); return n + qa('svg.jx-diag path', e).filter((x) => { const q = R(x); return getComputedStyle(x).stroke !== 'none' && (q.width || q.height) && Math.min(q.left - z.left, q.top - z.top, z.right - q.right, z.bottom - q.bottom) < 1.3; }).length; }, 0);
     const dg = (c) => c.dgb || (c.br[0].xb || c.xb || []).some((x) => typeof x[1][0] === 'string' && / gb /.test(' ' + (x[1][3] || '') + ' '));
     try {
       await waitFor(() => t.jdData.loaded, 15000);
@@ -1228,6 +1230,7 @@
         const ob = B.filter((e) => e !== g).flatMap((e) => qa('.sg-row b, .sg-arrow svg, .sg-road, .sg-shield, .sg-ln, svg.jx-diag text', e)).concat(qa('#juncSvg .jx-tab'), qa('#juncCard .jx-lane b')).filter((e) => vis(e) && hit(R(e), b));
         if (ob.length) why.push('덮음 ' + ob.map((e) => e.textContent.trim().slice(0, 10) || e.tagName).join(','));
         if (getComputedStyle(g).zIndex !== '3' || [...g.children].some((c) => +getComputedStyle(c).opacity !== 1)) why.push('흐림');
+        if (over()) why.push('줄이 테두리 밖');
         if (why.length) bad.push(row.id + ':' + why.join(' · '));
       }
       if (r.all < 80) bad.push('줄 수 ' + r.all);
@@ -1239,6 +1242,7 @@
       for (const id of ['mr25', 'mr26', 'mr72', 'mr75']) {
         const e = await showJxRow(t.JX_SPOT.find((c) => c.id === id), FX.s[id], id), pk = qa('#juncCard svg.jx-diag path').filter((x) => vis(x) && [getComputedStyle(x).fill, getComputedStyle(x).stroke].indexOf('rgb(251, 152, 190)') >= 0);
         if (e || !pk.length) bad.push(id + ' 분홍 화살표 ' + (e || '없음'));
+        if (over()) bad.push(id + ' 줄이 테두리 밖');
       }
     } finally { t.endNav(); await resetApp(); softReset(); }
     return { pass: !bad.length, detail: JSON.stringify({ bad, ...r }) };
@@ -3190,6 +3194,7 @@
 
   // S22: 경로 색 — 교통 정보 없는 길 파랑, 원활 초록, 정체 빨강 (지도 경로선과 왼쪽 막대 모두)
   async function s22() {
+    await waitFor(() => T().getMap(), 10000, 100);   // 지도가 뜬 뒤 (묶음의 첫 시험일 때)
     const t = T(), R = buildNavRoute();   // 테스트로 cong 1(원활) 0~5점, 율곡로 cong 3(정체) 5~9점
     await planAndStart(R);
     feed(pointAt(R, 15).p, 15, 0);
@@ -3295,6 +3300,7 @@
   // S18: 길안내 중에는 안내 경로 위 카메라만 (경고·지도 표시·'다음 단속' 모두). 길안내가 없으면 앞쪽 카메라 아무거나
   async function s18() {
     const t = T(), C = CAM_ISO_B;
+    await waitFor(() => t.getMap(), 10000, 100);   // 지도가 뜬 뒤 (묶음의 첫 시험일 때)
     const start = dest(C, 180, 1000);
     // (a) 경로는 동쪽으로 가는데 차는 북쪽(카메라 정면)으로 달린다 = 경로 밖 카메라
     const raw = [];
@@ -4257,7 +4263,7 @@
     { id: 'S237', name: "S237 기장분기점 as the driver marked it (v462, driver 2026-12-28 wrote '작게' and '분홍' in red on our card, pointing at the big white arrow of the '창원 · 김해' board): two stacked names as large as the neighbour board's '기장' · '일광', the 600 shield to their right, one small pink arrow with a white outline in the corner, the board on Naver's place", fn: s237 },
     { id: 'S238', name: "S238 board arrows in the colour of the guide line (v462, same mark): every place whose board carries flag pk (pink) or pg (half green, half pink) shows its arrow in that colour with a white outline, no taller than the text, inside the board, and no other board on the card has a coloured arrow", fn: s238 },
     { id: 'S239', name: "S239 every enlarged going-side board is readable on the car's screen (v462, driver 2026-12-27 '더 키우기'): text at least 10.8 px, one per card, inside the picture, nothing spills out, covers no text, number or arrow of other boards and plates, not dimmed; the board of the way not taken is not larger than 1.25 times the going one (capped by flag kNN), except the two blue road-name boards Naver draws large too", fn: s239 },
-    { id: 'S241', name: "S241 the drawn-arrow boards (JX_DIAG) of the going side are readable on the car's screen too (v463, driver 2026-12-27 '더 키우기', second batch): the going-side names inside the drawn board are at least 10.8 px, no text touches the white frame line, the board stays inside the picture, covers no other board's text, name plate or lane label, and reaches at most 3% of the card height below Naver's board so the painted way stays visible; the four drawn boards where Naver paints an arrow pink show it pink", fn: s241 },
+    { id: 'S241', name: "S241 the drawn-arrow boards (JX_DIAG) of the going side are readable on the car's screen too (v463, driver 2026-12-27 '더 키우기', second batch): the going-side names inside the drawn board are at least 10.8 px, no text touches the white frame line, no drawn line crosses it (v464), the board stays inside the picture, covers no other board's text, name plate or lane label, and reaches at most 3% of the card height below Naver's board so the painted way stays visible; the four drawn boards where Naver paints an arrow pink show it pink", fn: s241 },
     { id: 'S230', name: "S230 the recording's look in the real app (v452, driver 2026-12-26 sent a screen recording '이런느낌의 UI 가능?', then '내가 말한거 반영을 안한건가..?'): settings pick lists are sliding segmented buttons that still drive the select and its onchange (night map, route option) and follow the moon button, accent colour green/blue is remembered, pill switch with a glass thumb while pressed, − / + stepper, round sheets and map buttons; a hand-made day↔night change sweeps top to bottom but changes at once on the test page, while driving 20 km/h+, and when day/night stays the same", fn: s230 },
     { id: 'S232', name: "S232 the recording's look on the driving screen (v455, driver 2026-12-27 '바꿔 줘' to '길안내 중 화면의 아래 띠와 주행 정보 칸도 같은 느낌으로 바꿀까요?'): the bottom bar keeps its place and size (full-width row, 40 px, at the very bottom — v282) but is a glass bar (v455 drew it as a floating pill; v457 docked it again) with the current-road pill and a red pill 안내 종료 whose touch area is not the screen corner; the trip box keeps its place, size and translucency with rounder corners and an accent compass badge; guidance content (turn panel, route strip) keeps its own shape", fn: s232 },
     { id: 'S233', name: "S233 bottom bar docked again, bigger 안내 종료, waypoint pin and 경유지 넘어가기, Apple-like glass volume (v457, driver 2026-12-27 '경유 표시가 안보이고 다음 안내 누를 수 있게 해주고 안내 종료가 오른쪽 끝에 있어서 누르기가 쉽지 않네 주소를 조금 줄이던가 해주고 하단바는 전으로 붙이고 디자인은 그대로 살려 줘 … 음량 쪽 디자인도 리퀴드글래스 처럼 … 애플 느낌'): the bar is flush with the bottom and sides (no floating pill) and keeps its glass; 안내 종료 is at least 116x32, more than 28 px in from the right edge, pressable over the whole bar height; with a waypoint the map carries one 경유 pin and the bar an orange 경유지 넘어가기 that stays during junction time and, pressed, re-plans without the waypoint; the volume box is a card-less frosted capsule with a white fill and a speaker glyph that follows the level, same handling and text size; v461 (driver 2026-12-28 '현재 위치 폭 줄이고 왼쪽 조금 갭 더 늘려줘볼래'): the location pill is 400 px in the middle of the screen, at least 28 px from the text on its left, and the empty bar on both sides of it still opens the button tray", fn: s233 },
@@ -13995,7 +14001,7 @@
   }
   // v462: 그림 줄(app.js JX_SPOT gp)의 자리를 그 방향으로 곧게 지나는 짧은 길을 만들어 그 카드를 띄운다 — 경로 파일 없이 줄의 자리 · 방향과 안내 글(fixtures/jx-guide-texts.json)만으로.
   //   다음 안내에 묶인 줄(nx)은 그 글의 안내를 160 m 뒤에 하나 더. 앞 출구가 남은 동안의 그림(pre)은 안내 420 m 앞에서. 돌려주는 값: '' = 떴다, 아니면 까닭
-  const JX_REAL = { scx1: ['route-seocho-exit2.json', '서초IC에서', 420] };   // 앞 출구를 길 자료에서 찾는 곳은 실제 경로로
+  const JX_REAL = { scx1: ['route-seocho-exit2.json', '서초IC에서', 420], snx1: ['route-sinnam.json', '신남교차로에서', 420] };   // 앞 출구를 길 자료에서 찾는 곳은 실제 경로로
   async function showJxRow(row, s, id) {
     if (!s) return '안내 글이 없다 (fixtures/jx-guide-texts.json)';
     const t = T(), c = { lat: row.at[0], lng: row.at[1] }, before = row.pre ? 420 : 100, lead = before + 140, n0 = lead / 20;
